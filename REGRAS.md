@@ -159,8 +159,8 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
   O número que fica é quanto a loja ainda precisa vender. Como usa o mesmo
   valor do card, se o card avançou para outra semana, o desconto acompanha.
   Sem saldo disponível (sessão vencida, erro), o card mostra o valor cheio e a
-  etiqueta some. O segundo número (próxima semana) não muda. Não desconta
-  taxas de venda da InfinitePay.
+  etiqueta some. O segundo número só muda com o check de contas cobertas
+  (abaixo). Não desconta taxas de venda da InfinitePay.
 - **A receber:** ao lado do Saldo, no mesmo estilo, um segundo bloco mostra
   quanto a InfinitePay vai depositar **de amanhã até amanhã + 3 dias** (4 dias
   corridos, no fuso de São Paulo); o período não aparece na tela. Os
@@ -176,8 +176,9 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
   cada dia** (`acumulado`: `since` = amanhã, `until` = o dia, uma requisição por
   dia); se alguma delas falhar, o acumulado não vem e o check não conta com
   dinheiro a receber.
-- **Check de contas cobertas:** um ✅ verde aparece ao lado do primeiro número
-  de Contas a Pagar quando todas as pendências dele (atrasadas + semana
+- **Check de contas cobertas:** um ✅ verde aparece **no lugar** do primeiro
+  número de Contas a Pagar (o rótulo continua, e a etiqueta *−R$ X do Saldo*
+  some) quando todas as pendências dele (atrasadas + semana
   mostrada) estão cobertas pelo dinheiro que a loja já tem ou vai receber até
   o vencimento de cada uma. As pendências são somadas em ordem de data, e a
   soma até cada conta precisa caber no disponível naquele dia:
@@ -194,6 +195,17 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
   disponível, ele vale zero. Aproximação: se o `until` da API não incluir o
   último dia, o acumulado sai menor que o real, e o check pode deixar de
   aparecer, mas nunca aparece a mais.
+- **Sobra no segundo número:** com o check ativo, o que sobra do Saldo + todo o
+  A receber depois de pagar o primeiro número é descontado do segundo número,
+  que ganha abaixo do rótulo a etiqueta *−R$ X da sobra*:
+
+  ```
+  sobra    = max(max(saldo_infinitepay, 0) + a_receber_total − primeiro_card, 0)
+  desconto = min(sobra, segundo_card)
+  ```
+
+  `primeiro_card` já tem o aluguel sem o Caixa Casa; a sobra do Caixa Casa não
+  entra. Sem o check, o segundo número fica cheio e a etiqueta some.
 - **Validade da sessão:** abaixo do saldo, só aparece quando a sessão vence em
   até 3 dias (amarelo) ou já venceu (vermelho); usa a data que vence primeiro
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as
