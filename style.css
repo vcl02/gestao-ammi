@@ -412,6 +412,17 @@ button[type="submit"]:disabled {
   gap: var(--espaco-minimo);
 }
 
+/* Primeiro número de Contas a Pagar com o check de contas cobertas ao lado */
+.contas-pagar-valor-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-minimo);
+}
+
+.contas-pagar-coberto {
+  font-size: var(--fonte-titulo);
+}
+
 /* Rodapé do card: etiquetas de abatimento */
 .saldo-bloco > .caixa-casa-abatimento-aluguel,
 .saldo-bloco > .contas-pagar-abatimento-infinitepay {

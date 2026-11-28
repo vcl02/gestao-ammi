@@ -171,7 +171,29 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
   (diferente do `balance`, em centavos). Se a resposta vier em outro formato,
   o bloco mostra *Resposta em formato desconhecido* e a função registra a
   estrutura (só chaves e tipos) no log. Não confirmado: se o `until` inclui o
-  último dia. Não entra no desconto de Contas a Pagar.
+  último dia. Não entra no desconto de Contas a Pagar, só no check de contas
+  cobertas (abaixo). Para esse check, a função também devolve o **acumulado até
+  cada dia** (`acumulado`: `since` = amanhã, `until` = o dia, uma requisição por
+  dia); se alguma delas falhar, o acumulado não vem e o check não conta com
+  dinheiro a receber.
+- **Check de contas cobertas:** um ✅ verde aparece ao lado do primeiro número
+  de Contas a Pagar quando todas as pendências dele (atrasadas + semana
+  mostrada) estão cobertas pelo dinheiro que a loja já tem ou vai receber até
+  o vencimento de cada uma. As pendências são somadas em ordem de data, e a
+  soma até cada conta precisa caber no disponível naquele dia:
+
+  ```
+  disponível(dia) = max(saldo_infinitepay, 0) + acumulado_a_receber(até o dia)
+  coberta         = para toda conta: soma das contas até ela ≤ disponível(data dela)
+  ```
+
+  O aluguel entra já com o Caixa Casa descontado (ver [Abatimento do Caixa Casa
+  no aluguel](#abatimento-do-caixa-casa-no-aluguel)), então ele usa o Caixa e
+  completa com o Saldo. Contas vencidas ou de hoje contam só com o saldo; contas
+  depois do último dia do A receber contam com o total dele. Sem saldo
+  disponível, ele vale zero. Aproximação: se o `until` da API não incluir o
+  último dia, o acumulado sai menor que o real, e o check pode deixar de
+  aparecer, mas nunca aparece a mais.
 - **Validade da sessão:** abaixo do saldo, só aparece quando a sessão vence em
   até 3 dias (amarelo) ou já venceu (vermelho); usa a data que vence primeiro
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as

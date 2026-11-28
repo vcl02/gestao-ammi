@@ -277,7 +277,7 @@ function periodoAReceber(agora = new Date()) {
     data.setUTCDate(data.getUTCDate() + dias);
     return data.toISOString().slice(0, 10);
   };
-  return { since: somarDias(1), until: somarDias(RECEBIVEIS_DIAS) };
+  return { since: somarDias(1), until: somarDias(RECEBIVEIS_DIAS), dias: Array.from({ length: RECEBIVEIS_DIAS }, (_, i) => somarDias(i + 1)) };
 }
 
 // Descreve o formato da resposta (chaves e tipos, sem valores) para ajustar a leitura depois.
@@ -301,18 +301,23 @@ function extrairAReceber(corpo: Record<string, any>): number | null {
 }
 
 // Busca o total a receber no período, com o mesmo JWT do saldo. Nunca derruba o saldo.
+// Também devolve o acumulado até cada dia (since = amanhã, until = o dia), para
+// Contas a Pagar saber quanto já terá entrado até o vencimento de cada conta.
 async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, string>) {
   const periodo = periodoAReceber();
+  const headers: Record<string, string> = {
+    accept: '*/*',
+    origin: `https://${INFINITEPAY_HOST}`,
+    referer: `https://${INFINITEPAY_HOST}/`,
+    authorization: `Bearer ${jwt}`,
+  };
+  if (cabecalhosBalance['user-agent']) headers['user-agent'] = cabecalhosBalance['user-agent'];
   try {
     const url = `${RECEBIVEIS_URL}?since=${periodo.since}&until=${periodo.until}`;
-    const headers: Record<string, string> = {
-      accept: '*/*',
-      origin: `https://${INFINITEPAY_HOST}`,
-      referer: `https://${INFINITEPAY_HOST}/`,
-      authorization: `Bearer ${jwt}`,
-    };
-    if (cabecalhosBalance['user-agent']) headers['user-agent'] = cabecalhosBalance['user-agent'];
-    const resposta = await fetch(url, { headers });
+    const [resposta, acumulado] = await Promise.all([
+      fetch(url, { headers }),
+      buscarAReceberAcumulado(periodo.dias.slice(0, -1), periodo.since, headers),
+    ]);
     if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare', periodo };
     if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', status: resposta.status, periodo };
     if (!resposta.ok) return { estado: 'erro', status: resposta.status, periodo };
@@ -323,10 +328,29 @@ async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, str
       console.log('payments_overview formato', JSON.stringify(formato));
       return { estado: 'formato_desconhecido', formato, periodo };
     }
-    return { estado: 'ok', valor, periodo };
+    // O último dia do período é o próprio total; sem algum dia, o acumulado não vai.
+    const acumuladoCompleto = acumulado ? { ...acumulado, [periodo.until]: valor } : null;
+    return { estado: 'ok', valor, periodo, ...(acumuladoCompleto ? { acumulado: acumuladoCompleto } : {}) };
   } catch (erro) {
     console.error('payments_overview', erro);
     return { estado: 'erro', periodo };
+  }
+}
+
+// Acumulado a receber de amanhã até cada dia pedido: { 'AAAA-MM-DD': valor }.
+// Se o until da API não incluir o último dia, o valor sai menor que o real (nunca maior).
+// Qualquer falha devolve null, e o app não conta com dinheiro a receber por dia.
+async function buscarAReceberAcumulado(dias: string[], since: string, headers: Record<string, string>) {
+  try {
+    const valores = await Promise.all(dias.map(async (dia) => {
+      const resposta = await fetch(`${RECEBIVEIS_URL}?since=${since}&until=${dia}`, { headers });
+      return resposta.ok ? extrairAReceber(await resposta.json()) : null;
+    }));
+    if (valores.some((valor) => valor === null)) return null;
+    return Object.fromEntries(dias.map((dia, i) => [dia, valores[i]]));
+  } catch (erro) {
+    console.error('payments_overview acumulado', erro);
+    return null;
   }
 }
 
