@@ -879,8 +879,9 @@ Conferido em 2026-11-28: `total_due` 26196 = R$ 261,96, igual ao painel.
   com a data e hora da leitura e o motivo, e ele continua contando nas
   semanas. Sem nenhuma leitura guardada, o bloco mostra o aviso e o cartão
   fica fora dos totais.
-- **Histórico antigo:** os movimentos manuais em `cartao_credito_lancamentos`
-  continuam no banco, mas o app não os lê nem mostra mais.
+- **Histórico antigo:** a tabela dos movimentos manuais
+  (`cartao_credito_lancamentos`) saiu na migration 023; o backup está na pasta
+  do projeto e o histórico, na `auditoria_db`.
 
 ---
 
@@ -1000,15 +1001,16 @@ botão para somar valor) deixou de existir. As contas pessoais foram apagadas e 
 coluna `contas_pagar.pessoal` foi removida. Os lançamentos que os pagamentos
 delas tinham criado no Salário e no Caixa Casa foram mantidos como lançamentos
 manuais, sem vínculo, para não alterar saldos. Toda conta agora é comum. As
-colunas `conta_pagar_id`/`data_ocorrencia` de `salario_lancamentos` continuam no
-banco, sem uso.
+colunas `conta_pagar_id`/`data_ocorrencia` de `salario_lancamentos`, que
+sobraram, saíram na migration 023.
 
 ### Calculadora de preço (2026-11-15)
 
 Sugeria preços por faixa de lucro a partir do histórico de vendas, contas fixas
 e impostos. Saiu junto com o campo "Tipo de gasto" do cadastro de contas.
-Ficaram no banco, sem uso, a coluna `contas_pagar.categoria` (padrão `fixa`) e a
-tabela `calculadora_config` (migration 019).
+A coluna `contas_pagar.categoria` e a tabela `calculadora_config` (migration
+019) saíram do banco na migration 023; o backup está na pasta do projeto
+(`backups/2026-11-28-banco-sem-uso.json`).
 
 ---
 
