@@ -344,6 +344,28 @@ Quando você lança uma venda:
 O botão "Salvar" mostra em tempo real a comissão que será gravada
 (ex.: venda de R$ 100,00 mostra `Salvar — R$ 15,00`), para conferência antes de confirmar.
 
+### Puxar as vendas da InfinitePay
+
+Ao lado do campo Valor da aba *Vendas Hoje*, o link **Puxar da InfinitePay**
+busca o **valor líquido** vendido na data do formulário e preenche o campo com
+ele. Nada é gravado: o botão Salvar continua mostrando a comissão (15%, com o
+teto), e o valor pode ser mudado antes de salvar (por exemplo, para lançar só
+uma parte). Abaixo do campo aparece a conferência (*11 venda(s), líquido
+R$ 407,23*). Trocar a data esconde a conferência; o valor fica como está.
+
+- Vem da requisição `sales-index/v1/sales/counted` do painel, com o mesmo
+  token do saldo (Edge Function `infinitepay-saldo`, ação `vendas`). O dia vai
+  de 00:00 a 23:59:59,999 de São Paulo, convertido para UTC
+  (28/11 → `2026-11-28T03:00:00.000Z` a `2026-11-29T02:59:59.999Z`).
+- Líquido = soma de `statuses[].net_amount` (centavos) dos status `paid` e
+  `approved`; bate com o *Valor líquido* do painel (R$ 407,23 em 28/11/2026).
+  Inclui o que foi registrado como dinheiro na maquininha (`paid`). Vendas em
+  dinheiro não registradas na InfinitePay não aparecem.
+- Outros status (ex.: estorno) ficam fora da soma e aparecem na conferência,
+  em vermelho, para o usuário decidir.
+- Sessão vencida ou erro na consulta aparecem no lugar da conferência, com as
+  mesmas mensagens do saldo, e o campo não é alterado.
+
 ### Sem movimento no Empréstimo ao salvar uma venda
 
 Salvar uma venda registra somente a comissão da gerente. O valor bruto da venda
@@ -394,6 +416,11 @@ Se a loja **não abriu** naquele dia, informa-se `0`. O botão passa a dizer
 descrição `Loja fechada`. Ela não muda o saldo, mas registra o dia: ele deixa de
 ser cobrado pelo aviso nas próximas sessões. O banco aceita valor `0` somente em
 vendas (migration 017); pagamentos continuam exigindo valor positivo.
+
+O mesmo link **Puxar da InfinitePay** fica no modal e preenche o valor do dia
+mostrado (ver [Puxar as vendas da InfinitePay](#puxar-as-vendas-da-infinitepay)).
+Dia sem nenhuma venda na InfinitePay vem como `0,00` e o botão passa a dizer
+"Salvar — loja fechada"; cada dia só é gravado ao clicar em Salvar.
 
 O botão de salvar mostra previamente o valor da comissão. O modal pode ser
 fechado sem preencher todos os dias e aparece no máximo uma vez por sessão.

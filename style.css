@@ -297,6 +297,17 @@ button[type="submit"]:disabled {
   font-size: var(--fonte-rotulo);
 }
 
+/* Resumo das vendas puxadas da InfinitePay, abaixo do campo de valor do Salário */
+.salario-infinitepay-resumo {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-rotulo);
+}
+
+.salario-infinitepay-resumo-alerta {
+  color: var(--perigo);
+}
+
 /* ===================== LOGIN ===================== */
 .login-marca {
   display: flex;

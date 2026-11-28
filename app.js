@@ -145,6 +145,20 @@ function valorVendaEsquecidaValido(vendaBase) {
   return Number.isFinite(vendaBase) && vendaBase >= 0;
 }
 
+// Converte a resposta das vendas do dia na InfinitePay em valor para o campo e texto de conferência.
+// alerta = algo a conferir (erro na consulta ou status de venda que ficou fora da soma).
+function resumoVendasInfinitepay(resposta) {
+  if (resposta?.estado !== 'ok') {
+    return { valor: null, texto: INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
+  }
+  const ignorados = resposta.status_ignorados || [];
+  const partes = [`${resposta.quantidade} venda(s), líquido ${formatMoney(resposta.liquido)}`];
+  if (ignorados.length) {
+    partes.push(`fora da soma: ${ignorados.map((item) => `${item.status} ${formatMoney(item.liquido)}`).join(', ')}`);
+  }
+  return { valor: resposta.liquido, texto: partes.join(' · '), alerta: ignorados.length > 0 };
+}
+
 function calcularSaldoSalario(lancamentos) {
   return round2(lancamentos.reduce((acc, item) => {
     return acc + (item.tipo === 'venda' ? Number(item.valor) : -Number(item.valor));
@@ -981,6 +995,42 @@ function atualizarRotuloBotaoSalvarVendaSalario() {
 salarioVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaSalario);
 salarioVendaDataCampo.addEventListener('change', atualizarRotuloBotaoSalvarVendaSalario);
 
+const salarioVendaInfinitepayBotaoElemento = document.getElementById('salario-venda-infinitepay-botao');
+const salarioVendaInfinitepayResumoElemento = document.getElementById('salario-venda-infinitepay-resumo');
+const salarioAvisoDiasSemVendaInfinitepayBotaoElemento = document.getElementById('salario-aviso-dias-sem-venda-infinitepay-botao');
+const salarioAvisoDiasSemVendaInfinitepayResumoElemento = document.getElementById('salario-aviso-dias-sem-venda-infinitepay-resumo');
+
+// Busca na InfinitePay o líquido vendido na data e preenche o campo de valor.
+// Não grava nada: o usuário confere (e pode mudar) o valor antes de clicar em Salvar.
+async function preencherValorComVendasInfinitepay(data, valorCampo, botaoElemento, resumoElemento) {
+  const textoBotao = botaoElemento.textContent;
+  botaoElemento.disabled = true;
+  botaoElemento.textContent = 'Buscando…';
+  const { valor, texto, alerta } = resumoVendasInfinitepay(await chamarInfinitepay({ acao: 'vendas', data }));
+  botaoElemento.disabled = false;
+  botaoElemento.textContent = textoBotao;
+  resumoElemento.textContent = texto;
+  resumoElemento.classList.toggle('salario-infinitepay-resumo-alerta', alerta);
+  resumoElemento.hidden = false;
+  if (valor === null) return;
+  valorCampo.value = formatarValorCampo(valor);
+  valorCampo.dispatchEvent(new Event('input'));
+}
+
+salarioVendaInfinitepayBotaoElemento.addEventListener('click', () => {
+  preencherValorComVendasInfinitepay(
+    salarioVendaDataCampo.value, salarioVendaValorCampo, salarioVendaInfinitepayBotaoElemento, salarioVendaInfinitepayResumoElemento,
+  );
+});
+salarioVendaDataCampo.addEventListener('change', () => { salarioVendaInfinitepayResumoElemento.hidden = true; });
+
+salarioAvisoDiasSemVendaInfinitepayBotaoElemento.addEventListener('click', () => {
+  preencherValorComVendasInfinitepay(
+    diasSemVendaPendentes[0], salarioAvisoDiasSemVendaValorCampo,
+    salarioAvisoDiasSemVendaInfinitepayBotaoElemento, salarioAvisoDiasSemVendaInfinitepayResumoElemento,
+  );
+});
+
 function atualizarVendaEsquecidaAtual() {
   const data = diasSemVendaPendentes[0];
   if (!data) {
@@ -994,6 +1044,7 @@ function atualizarVendaEsquecidaAtual() {
   salarioAvisoDiasSemVendaValorCampo.value = '';
   salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Salvar';
   salarioAvisoDiasSemVendaErroElemento.hidden = true;
+  salarioAvisoDiasSemVendaInfinitepayResumoElemento.hidden = true;
   salarioAvisoDiasSemVendaValorCampo.focus({ preventScroll: true });
 }
 
@@ -1186,6 +1237,7 @@ bloquearDuranteSubmit(salarioVendaFormularioElemento, async (e) => {
 
   salarioVendaFormularioElemento.reset();
   salarioVendaDataCampo.value = hojeISO();
+  salarioVendaInfinitepayResumoElemento.hidden = true;
   atualizarRotuloBotaoSalvarVendaSalario();
   await carregarSalario();
 });
@@ -3324,6 +3376,15 @@ function executarTestes() {
     const desconhecido = textoAReceberInfinitepay({ estado: 'formato_desconhecido' });
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
+  });
+  teste('InfinitePay — vendas do dia preenchem o líquido e avisam o que ficou fora da soma', () => {
+    const ok = resumoVendasInfinitepay({ estado: 'ok', liquido: 407.23, quantidade: 11, status_ignorados: [] });
+    igualJson(ok, { valor: 407.23, texto: `11 venda(s), líquido ${formatMoney(407.23)}`, alerta: false });
+    const comIgnorado = resumoVendasInfinitepay({ estado: 'ok', liquido: 0, quantidade: 0, status_ignorados: [{ status: 'refunded', liquido: 10 }] });
+    igual(comIgnorado.valor, 0);
+    igual(comIgnorado.alerta, true);
+    igualJson(resumoVendasInfinitepay({ estado: 'sessao_expirada' }), { valor: null, texto: 'Sessão expirada, cole o cURL de novo', alerta: true });
+    igual(document.querySelectorAll('#salario-venda-infinitepay-botao, #salario-aviso-dias-sem-venda-infinitepay-botao').length, 2);
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
