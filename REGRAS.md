@@ -104,8 +104,8 @@ A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 *Authentication → Sessions → Time-box user sessions*). Sem esse ajuste, o
 Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
-No mobile, após entrar ou restaurar uma sessão, a tela inicial é o formulário
-**Pagamento** do Salário, já na aba de saque. No desktop, a tela inicial
+No mobile, após entrar ou restaurar uma sessão, a tela inicial é o
+**Salário**, com o salário de hoje e o botão *Registrar pagamento*. No desktop, a tela inicial
 continua sendo a Home com os quatro módulos.
 
 ### Aplicação instalável
@@ -318,7 +318,7 @@ já gravada.
 
 A comissão somada de um mês nunca passa de **R$ 800** (`TETO_COMISSAO_MES`),
 valor definido a partir dos custos mensais da Isabella (~R$ 593: unha, cílios,
-Senac e almoços) mais uma folga para ela. Ao salvar uma venda, o sistema busca
+Senac e almoços) mais uma folga para ela. Ao registrar uma venda, o sistema busca
 no banco a comissão já gravada no **mês da data da venda** e grava:
 
 ```
@@ -326,8 +326,8 @@ comissão = mínimo(15% da venda, R$ 800 − comissão já gravada no mês)
 ```
 
 Batido o teto, as vendas seguintes daquele mês são registradas com comissão
-`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o formulário de
-venda e para a venda esquecida.
+`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o Registrar
+pagamento de hoje e para os dias do aviso de pagamentos não registrados.
 
 O teto vale para vendas com data a partir de **01/12/2026**
 (`TETO_COMISSAO_INICIO`). Vendas de novembro/2026 ou antes têm 15% sem limite:
@@ -335,24 +335,27 @@ novembro começou com comissão de 25% e, contando essas comissões, o teto já
 estava praticamente batido no dia 20.
 Não há como alterar pela interface — mudar exige editar o código.
 
-Quando você lança uma venda:
+### Salário de hoje e Registrar pagamento
 
-- O campo "Valor" é o **total vendido**, não a comissão.
-- O sistema calcula a comissão e é **ela** que vai para `valor` no banco.
-- O total vendido é preservado em `venda_base`, para rastreabilidade.
+O Salário não tem mais formulários de venda nem de pagamento (retirados em
+28/11/2026, sem mudança no banco). No lugar deles:
 
-O botão "Salvar" mostra em tempo real a comissão que será gravada
-(ex.: venda de R$ 100,00 mostra `Salvar — R$ 15,00`), para conferência antes de confirmar.
+- **Salário de hoje:** 15% (com o teto) do **líquido vendido hoje** na
+  InfinitePay. Sessão vencida ou erro aparecem no lugar do valor.
+- **Registrar pagamento:** busca de novo o líquido de hoje e abre a confirmação
+  com o pagamento pré-preenchido com o salário de hoje. O valor pode ser
+  mudado (pagar menos, ou `0` para só registrar a venda). Ao confirmar, grava
+  numa só requisição a **venda** do dia (comissão em `valor`, líquido em
+  `venda_base`) e o **pagamento** (descrição `Pagamento`), na data de hoje.
+  Pagando o salário inteiro, o saldo não muda; pagando menos, a diferença fica
+  no saldo. O pagamento de verdade é feito fora do app (no banco).
+- O botão fica desativado sem vendas hoje, com erro na consulta, ou quando
+  hoje já tem venda registrada (passa a dizer *Pagamento de hoje registrado*):
+  um registro por dia. Vendas feitas depois do registro não entram; por isso,
+  o ideal é registrar no fim do dia.
+- Não há mais pagamento avulso (ex.: quitar saldo antigo) pela interface.
 
-### Puxar as vendas da InfinitePay
-
-Ao lado do campo Valor da aba *Vendas Hoje*, o link **Puxar da InfinitePay**
-busca o **valor líquido** vendido na data do formulário e preenche o campo com
-ele. Nada é gravado: o botão Salvar continua mostrando a comissão (15%, com o
-teto), e o valor pode ser mudado antes de salvar (por exemplo, para lançar só
-uma parte). Quando dá certo, nada mais aparece na tela; abaixo do campo só
-surge um aviso em vermelho se houver algo a conferir (abaixo). Trocar a data
-esconde o aviso; o valor fica como está.
+### Vendas da InfinitePay
 
 - Vem da requisição `sales-index/v1/sales/counted` do painel, com o mesmo
   token do saldo (Edge Function `infinitepay-saldo`, ação `vendas`). O dia vai
@@ -361,28 +364,17 @@ esconde o aviso; o valor fica como está.
 - Líquido = soma de `statuses[].net_amount` (centavos) dos status `paid` e
   `approved`; bate com o *Valor líquido* do painel (R$ 407,23 em 28/11/2026).
   Inclui o que foi registrado como dinheiro na maquininha (`paid`). Vendas em
-  dinheiro não registradas na InfinitePay não aparecem.
-- Outros status (ex.: estorno) ficam fora da soma e aparecem no aviso
-  (*Fora da soma: refunded R$ 10,00*), para o usuário decidir.
-- Sessão vencida ou erro na consulta aparecem no aviso, com as mesmas
-  mensagens do saldo, e o campo não é alterado.
+  dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
+  estorno) ficam fora da soma.
+- O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
+  do Saldo InfinitePay e do A receber (consultado ao abrir a Home ou o
+  Salário e no botão de atualizar).
 
-### Sem movimento no Empréstimo ao salvar uma venda
+### Sem movimento no Empréstimo ao registrar uma venda
 
-Salvar uma venda registra somente a comissão da gerente. O valor bruto da venda
+Registrar uma venda grava somente a comissão da gerente. O valor da venda
 não é usado para reduzir nenhum Empréstimo. Os movimentos do Empréstimo são
 registrados manualmente em seu bloco próprio.
-
-### Pagamento
-
-Um pagamento é dinheiro entregue à gerente, que **abate** o saldo devido.
-Descrição tem default `Pagamento` e é obrigatória (se esvaziada, volta a `Pagamento`).
-
-O link **Pagar tudo**, ao lado do campo Valor, preenche o valor com o saldo
-atual do Salário, já no formato digitado (ex.: `1.234,50`). Ele não grava nada:
-data e descrição continuam editáveis e o pagamento só é registrado ao clicar em
-Salvar. Com saldo zerado ou negativo, o link não aparece.
-No mobile, esta é a aba aberta automaticamente ao entrar no sistema.
 
 ### Saldo
 
@@ -401,30 +393,28 @@ Uma venda sem descrição aparece como `Comissão (venda de R$ X)`, onde X é o
 `venda_base`. Com descrição preenchida, a descrição substitui esse texto —
 e o valor da venda base deixa de aparecer na lista.
 
-### Aviso de dias sem venda
+### Aviso de pagamentos não registrados
 
 Desde a data da primeira venda registrada, o sistema verifica todos os dias
-até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois a
-venda ainda pode ser registrada. Se algum dos demais dias não possuir venda,
-mostra um modal começando pelo dia faltante mais antigo. A data é preenchida e
-exibida automaticamente; o usuário informa apenas o valor bruto vendido. Ao
-salvar, o sistema registra uma venda naquela data, acrescenta sua comissão de
-15% ao Salário e avança para o próximo dia faltante, em ordem cronológica, até
-chegar ao mais recente.
+até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois ele
+ainda pode ser registrado. Se algum dos demais dias não possuir venda, mostra
+o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
 
-Se a loja **não abriu** naquele dia, informa-se `0`. O botão passa a dizer
-"Salvar — loja fechada" e grava uma venda de valor e comissão `R$ 0,00`, com a
-descrição `Loja fechada`. Ela não muda o saldo, mas registra o dia: ele deixa de
-ser cobrado pelo aviso nas próximas sessões. O banco aceita valor `0` somente em
-vendas (migration 017); pagamentos continuam exigindo valor positivo.
+Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
+mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
+com o salário (editável, como no botão de hoje). O botão *Registrar pagamento —
+R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
+cronológica. Com pagamento `0`, o botão diz *Registrar sem pagamento* e grava
+só a venda.
 
-O mesmo link **Puxar da InfinitePay** fica no modal e preenche o valor do dia
-mostrado (ver [Puxar as vendas da InfinitePay](#puxar-as-vendas-da-infinitepay)).
-Dia sem nenhuma venda na InfinitePay vem como `0,00` e o botão passa a dizer
-"Salvar — loja fechada"; cada dia só é gravado ao clicar em Salvar.
+Dia sem nenhuma venda na InfinitePay: o botão diz *Registrar loja fechada* e
+grava uma venda de valor e comissão `R$ 0,00`, com a descrição `Loja fechada`,
+sem pagamento. O dia deixa de ser cobrado nas próximas sessões. O banco aceita
+valor `0` somente em vendas (migration 017).
 
-O botão de salvar mostra previamente o valor da comissão. O modal pode ser
-fechado sem preencher todos os dias e aparece no máximo uma vez por sessão.
+Se a consulta falhar (sessão vencida, erro), o modal mostra a mensagem e o
+botão vira *Buscar de novo*. Nada é gravado sem o clique. O modal pode ser
+fechado sem registrar todos os dias e aparece no máximo uma vez por sessão.
 
 ---
 

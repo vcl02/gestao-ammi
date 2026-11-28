@@ -77,6 +77,11 @@
         <span class="infinitepay-saldo-rotulo">A receber</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
+      <!-- Vendas hoje: valor líquido vendido hoje na InfinitePay -->
+      <div class="infinitepay-vendas-hoje" title="Vendas de hoje na InfinitePay (líquido)">
+        <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
+        <span class="infinitepay-receber-valor">…</span>
+      </div>
     </div>
 
     <nav class="menu">
@@ -124,6 +129,10 @@
       </button>
       <div class="infinitepay-receber" title="A receber na InfinitePay">
         <span class="infinitepay-saldo-rotulo">A receber</span>
+        <span class="infinitepay-receber-valor">…</span>
+      </div>
+      <div class="infinitepay-vendas-hoje" title="Vendas de hoje na InfinitePay (líquido)">
+        <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
     </div>
@@ -211,54 +220,13 @@
         </div>
       </section>
 
-      <!-- Escolha da aba: venda ou pagamento -->
-      <div class="alternador alternador-abas">
-        <input type="radio" name="salario-aba" id="salario-aba-venda" checked>
-        <label for="salario-aba-venda" class="aba-botao" data-aba="venda">Vendas Hoje</label>
-        <input type="radio" name="salario-aba" id="salario-aba-pagamento">
-        <label for="salario-aba-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
-        <span class="alternador-indicador"></span>
-      </div>
-
-      <!-- Formulários, um por aba; só o da aba escolhida fica visível -->
-      <div class="abas-paineis">
-        <!-- Aba Vendas Hoje: o valor vendido gera a comissão -->
-        <form id="salario-venda-formulario" class="bloco aba-painel aba-painel-ativo" data-aba-painel="venda">
-          <div class="rotulo-com-acao">
-            <label for="salario-venda-valor">Valor</label>
-            <button type="button" id="salario-venda-infinitepay-botao" class="botao-link">Puxar da InfinitePay</button>
-          </div>
-          <input type="text" id="salario-venda-valor" inputmode="decimal" placeholder="0,00" required>
-          <p id="salario-venda-infinitepay-resumo" class="salario-infinitepay-resumo" hidden></p>
-
-          <label for="salario-venda-data">Data</label>
-          <input type="date" id="salario-venda-data" required>
-
-          <label for="salario-venda-descricao">Descrição</label>
-          <input type="text" id="salario-venda-descricao" placeholder="Vendas do dia">
-
-          <button type="submit" id="salario-venda-salvar">Salvar</button>
-          <p id="salario-venda-erro" class="erro" hidden></p>
-        </form>
-
-        <!-- Aba Pagamento: dinheiro entregue à gerente, que abate o saldo devido -->
-        <form id="salario-pagamento-formulario" class="bloco aba-painel" data-aba-painel="pagamento">
-          <div class="rotulo-com-acao">
-            <label for="salario-pagamento-valor">Valor</label>
-            <button type="button" id="salario-pagar-tudo" class="botao-link">Pagar tudo</button>
-          </div>
-          <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
-
-          <label for="salario-pagamento-data">Data</label>
-          <input type="date" id="salario-pagamento-data" required>
-
-          <label for="salario-pagamento-descricao">Descrição</label>
-          <input type="text" id="salario-pagamento-descricao" value="Pagamento" required>
-
-          <button type="submit">Salvar</button>
-          <p id="salario-pagamento-erro" class="erro" hidden></p>
-        </form>
-      </div>
+      <!-- Salário de hoje: 15% do líquido vendido hoje; o botão registra a venda e o pagamento -->
+      <section class="bloco salario-hoje" aria-label="Salário de hoje">
+        <span class="saldo-rotulo">Salário de hoje</span>
+        <span id="salario-hoje-valor" class="saldo-valor-secundario salario-hoje-valor">…</span>
+        <button type="button" id="salario-registrar-pagamento-botao" disabled>Registrar pagamento</button>
+        <p id="salario-registrar-pagamento-erro" class="erro" hidden></p>
+      </section>
 
       <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
       <details class="lista">
@@ -451,21 +419,20 @@
     <button type="button" id="contas-pagar-selecao-limpar">Limpar</button>
   </aside>
 
-  <!-- Aviso do Salário: dias sem venda registrada, para informar o valor vendido (ou 0 se a loja não abriu) -->
+  <!-- Aviso do Salário: dias sem venda registrada; busca as vendas do dia na InfinitePay e registra venda e pagamento -->
   <dialog id="salario-aviso-dias-sem-venda" class="modal-aviso" aria-labelledby="salario-aviso-dias-sem-venda-titulo">
     <button type="button" id="salario-aviso-dias-sem-venda-fechar" class="botao-icone modal-aviso-fechar"
       aria-label="Fechar aviso">×</button>
-    <h2 id="salario-aviso-dias-sem-venda-titulo">Vendas faltando</h2>
+    <h2 id="salario-aviso-dias-sem-venda-titulo">Pagamentos não registrados</h2>
     <p id="salario-aviso-dias-sem-venda-progresso" class="modal-venda-progresso"></p>
     <form id="salario-aviso-dias-sem-venda-formulario" class="modal-venda-form">
-      <p>Venda esquecida em <strong id="salario-aviso-dias-sem-venda-data"></strong></p>
-      <div class="rotulo-com-acao">
-        <label for="salario-aviso-dias-sem-venda-valor">Valor vendido (0 se a loja não abriu)</label>
-        <button type="button" id="salario-aviso-dias-sem-venda-infinitepay-botao" class="botao-link">Puxar da InfinitePay</button>
+      <p>Pagamento não registrado em <strong id="salario-aviso-dias-sem-venda-data"></strong></p>
+      <p id="salario-aviso-dias-sem-venda-vendas" class="salario-aviso-dias-sem-venda-vendas"></p>
+      <div id="salario-aviso-dias-sem-venda-pagamento" hidden>
+        <label for="salario-aviso-dias-sem-venda-valor">Pagamento</label>
+        <input type="text" id="salario-aviso-dias-sem-venda-valor" inputmode="decimal" placeholder="0,00">
       </div>
-      <input type="text" id="salario-aviso-dias-sem-venda-valor" inputmode="decimal" placeholder="0,00" required>
-      <p id="salario-aviso-dias-sem-venda-infinitepay-resumo" class="salario-infinitepay-resumo" hidden></p>
-      <button type="submit" id="salario-aviso-dias-sem-venda-salvar">Salvar</button>
+      <button type="submit" id="salario-aviso-dias-sem-venda-salvar" disabled>Buscando vendas…</button>
       <p id="salario-aviso-dias-sem-venda-erro" class="erro" hidden></p>
     </form>
   </dialog>
