@@ -145,18 +145,19 @@ function valorVendaEsquecidaValido(vendaBase) {
   return Number.isFinite(vendaBase) && vendaBase >= 0;
 }
 
-// Converte a resposta das vendas do dia na InfinitePay em valor para o campo e texto de conferência.
-// alerta = algo a conferir (erro na consulta ou status de venda que ficou fora da soma).
-function resumoVendasInfinitepay(resposta) {
-  if (resposta?.estado !== 'ok') {
-    return { valor: null, texto: INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
+// Lançamentos de um dia no "Registrar pagamento": a venda (com a comissão) e o pagamento
+// à gerente na mesma data. Dia sem vendas vira "Loja fechada"; pagamento 0 não é gravado.
+function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago) {
+  const lancamentos = [dadosVendaEsquecida(vendaBase, data, comissaoJaNoMes)];
+  if (vendaBase > 0 && valorPago > 0) {
+    lancamentos.push({ tipo: 'pagamento', valor: round2(valorPago), data, descricao: DESCRICAO_PADRAO_PAGAMENTO_SALARIO });
   }
-  const ignorados = resposta.status_ignorados || [];
-  const partes = [`${resposta.quantidade} venda(s), líquido ${formatMoney(resposta.liquido)}`];
-  if (ignorados.length) {
-    partes.push(`fora da soma: ${ignorados.map((item) => `${item.status} ${formatMoney(item.liquido)}`).join(', ')}`);
-  }
-  return { valor: resposta.liquido, texto: partes.join(' · '), alerta: ignorados.length > 0 };
+  return lancamentos;
+}
+
+// Texto de uma consulta de vendas da InfinitePay que não deu certo (sessão vencida, erro...).
+function textoErroVendasInfinitepay(resposta) {
+  return INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro;
 }
 
 function calcularSaldoSalario(lancamentos) {
@@ -673,21 +674,12 @@ const views = {
 
 const gradeDesktopElemento = document.getElementById('grade-desktop');
 
-function selecionarAbaSalario(aba) {
-  document.getElementById(`salario-aba-${aba}`).checked = true;
-  views.salario.querySelectorAll('.aba-painel').forEach((painel) => {
-    painel.classList.toggle('aba-painel-ativo', painel.dataset.abaPainel === aba);
-  });
-}
-
 function telaInicialAposLogin(ehMobile = window.matchMedia('(max-width: 899px)').matches) {
   return ehMobile ? 'salario' : 'home';
 }
 
 function abrirTelaInicialAposLogin() {
-  const tela = telaInicialAposLogin();
-  if (tela === 'salario') selecionarAbaSalario('pagamento');
-  showView(tela);
+  showView(telaInicialAposLogin());
 }
 
 function showView(name) {
@@ -704,6 +696,7 @@ function showView(name) {
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (name === 'home' || name === 'contas-pagar') carregarSaldoInfinitepay();
+  if (name === 'home' || name === 'salario') carregarVendasHojeInfinitepay();
 }
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
@@ -931,47 +924,38 @@ bloquearDuranteSubmit(caixaCasaFormularioElemento, async (e) => {
 
 const salarioSaldoElemento = document.getElementById('salario-saldo');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
+const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
+const salarioRegistrarPagamentoBotaoElemento = document.getElementById('salario-registrar-pagamento-botao');
+const salarioRegistrarPagamentoErroElemento = document.getElementById('salario-registrar-pagamento-erro');
+const salarioVendasHojeBlocos = document.querySelectorAll('.infinitepay-vendas-hoje');
 const salarioAvisoDiasSemVendaElemento = document.getElementById('salario-aviso-dias-sem-venda');
 const salarioAvisoDiasSemVendaFecharElemento = document.getElementById('salario-aviso-dias-sem-venda-fechar');
 const salarioAvisoDiasSemVendaProgressoElemento = document.getElementById('salario-aviso-dias-sem-venda-progresso');
 const salarioAvisoDiasSemVendaFormularioElemento = document.getElementById('salario-aviso-dias-sem-venda-formulario');
 const salarioAvisoDiasSemVendaDataElemento = document.getElementById('salario-aviso-dias-sem-venda-data');
+const salarioAvisoDiasSemVendaVendasElemento = document.getElementById('salario-aviso-dias-sem-venda-vendas');
+const salarioAvisoDiasSemVendaPagamentoElemento = document.getElementById('salario-aviso-dias-sem-venda-pagamento');
 const salarioAvisoDiasSemVendaValorCampo = document.getElementById('salario-aviso-dias-sem-venda-valor');
 const salarioAvisoDiasSemVendaSalvarElemento = document.getElementById('salario-aviso-dias-sem-venda-salvar');
 const salarioAvisoDiasSemVendaErroElemento = document.getElementById('salario-aviso-dias-sem-venda-erro');
 let avisoDiasSemVendaExibido = false;
 let diasSemVendaPendentes = [];
 let totalDiasSemVenda = 0;
+// Vendas do dia mostrado no aviso ({ data, liquido }); null enquanto busca ou se a busca falhou.
+let vendaEsquecidaAtual = null;
 aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
-const salarioVendaFormularioElemento = document.getElementById('salario-venda-formulario');
-const salarioVendaValorCampo = document.getElementById('salario-venda-valor');
-const salarioVendaDataCampo = document.getElementById('salario-venda-data');
-const salarioVendaDescricaoCampo = document.getElementById('salario-venda-descricao');
-const salarioVendaErroElemento = document.getElementById('salario-venda-erro');
-const salarioVendaSalvarElemento = document.getElementById('salario-venda-salvar');
-aplicarMascaraMoney(salarioVendaValorCampo);
-
-const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
-const salarioPagamentoValorCampo = document.getElementById('salario-pagamento-valor');
-const salarioPagamentoDataCampo = document.getElementById('salario-pagamento-data');
-const salarioPagamentoDescricaoCampo = document.getElementById('salario-pagamento-descricao');
-const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-erro');
 const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
-let salarioSaldoAtual = 0;
 let salarioComissaoPorMes = new Map();
-aplicarMascaraMoney(salarioPagamentoValorCampo);
+// Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
+let salarioVendasHoje = null;
+let salarioHojeRegistrado = false;
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-const salarioPagarTudoElemento = document.getElementById('salario-pagar-tudo');
-salarioPagarTudoElemento.addEventListener('click', () => {
-  salarioPagamentoErroElemento.hidden = true;
-  salarioPagamentoValorCampo.value = formatarValorCampo(salarioSaldoAtual);
-});
-
+// Troca de aba nos painéis que ainda têm abas (Fiado).
 document.querySelectorAll('.aba-botao').forEach((botao) => {
   botao.addEventListener('click', () => {
     const abaEscolhida = botao.dataset.aba;
@@ -981,55 +965,100 @@ document.querySelectorAll('.aba-botao').forEach((botao) => {
   });
 });
 
-function atualizarRotuloBotaoSalvarVendaSalario() {
-  const valor = parseMoney(salarioVendaValorCampo.value);
-  if (!valor || valor <= 0) {
-    salarioVendaSalvarElemento.textContent = 'Salvar';
+// Mostra as vendas de hoje no badge do topo e o salário de hoje (15% com teto) no Salário,
+// e libera o botão "Registrar pagamento" só quando há vendas e o dia ainda não foi registrado.
+function exibirSalarioHoje() {
+  const hoje = hojeISO();
+  const ok = salarioVendasHoje?.estado === 'ok';
+  const textoErro = salarioVendasHoje ? textoErroVendasInfinitepay(salarioVendasHoje) : '…';
+
+  salarioVendasHojeBlocos.forEach((bloco) => {
+    bloco.querySelector('.infinitepay-receber-valor').textContent = ok ? formatMoney(salarioVendasHoje.liquido) : textoErro;
+    bloco.classList.toggle('infinitepay-vendas-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
+  });
+
+  salarioHojeValorElemento.textContent = ok
+    ? formatMoney(calcularComissao(salarioVendasHoje.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje))
+    : textoErro;
+  salarioHojeValorElemento.classList.toggle('salario-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
+  salarioRegistrarPagamentoBotaoElemento.textContent = salarioHojeRegistrado ? 'Pagamento de hoje registrado' : 'Registrar pagamento';
+  salarioRegistrarPagamentoBotaoElemento.disabled = !ok || salarioHojeRegistrado || salarioVendasHoje.liquido <= 0;
+}
+
+// Busca na InfinitePay o líquido vendido hoje, para o badge do topo e o salário de hoje.
+async function carregarVendasHojeInfinitepay() {
+  salarioVendasHoje = await chamarInfinitepay({ acao: 'vendas', data: hojeISO() });
+  exibirSalarioHoje();
+  return salarioVendasHoje;
+}
+
+// Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição.
+// Devolve a mensagem de erro, ou null se deu certo.
+async function registrarPagamentoDoDia(vendaBase, data, valorPago) {
+  const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
+  if (erroComissao) return 'Erro ao conferir a comissão do mês. Tente novamente.';
+  const { error } = await supabase.from(SALARIO_TABELA).insert(lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago));
+  return error ? 'Erro ao salvar. Tente novamente.' : null;
+}
+
+// Botão "Registrar pagamento": busca o valor atualizado de hoje, pede confirmação
+// do pagamento (pré-preenchido com o salário, editável para pagar menos) e grava.
+salarioRegistrarPagamentoBotaoElemento.addEventListener('click', async () => {
+  salarioRegistrarPagamentoErroElemento.hidden = true;
+  salarioRegistrarPagamentoBotaoElemento.disabled = true;
+  salarioRegistrarPagamentoBotaoElemento.textContent = 'Buscando vendas…';
+  const vendas = await carregarVendasHojeInfinitepay();
+  if (vendas?.estado !== 'ok' || vendas.liquido <= 0 || salarioHojeRegistrado) return;
+
+  const hoje = hojeISO();
+  const salario = calcularComissao(vendas.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje);
+  const valorPago = await pedirValor({
+    titulo: 'Registrar pagamento',
+    rotulo: `Pagamento de hoje (salário ${formatMoney(salario)})`,
+    valorInicial: salario,
+    permitirZero: true,
+  });
+  if (valorPago === null) return;
+
+  salarioRegistrarPagamentoBotaoElemento.disabled = true;
+  const erro = await registrarPagamentoDoDia(vendas.liquido, hoje, valorPago);
+  if (erro) {
+    salarioRegistrarPagamentoErroElemento.textContent = erro;
+    salarioRegistrarPagamentoErroElemento.hidden = false;
+  }
+  await carregarSalario();
+});
+
+// Busca as vendas do dia mostrado no aviso e prepara o pagamento (pré-preenchido com o salário).
+async function buscarVendasDoDiaEsquecido() {
+  const data = diasSemVendaPendentes[0];
+  vendaEsquecidaAtual = null;
+  salarioAvisoDiasSemVendaPagamentoElemento.hidden = true;
+  salarioAvisoDiasSemVendaVendasElemento.textContent = '';
+  salarioAvisoDiasSemVendaSalvarElemento.disabled = true;
+  salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscando vendas…';
+
+  const resposta = await chamarInfinitepay({ acao: 'vendas', data });
+  if (diasSemVendaPendentes[0] !== data) return;
+  salarioAvisoDiasSemVendaSalvarElemento.disabled = false;
+  if (resposta?.estado !== 'ok') {
+    salarioAvisoDiasSemVendaVendasElemento.textContent = textoErroVendasInfinitepay(resposta);
+    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscar de novo';
     return;
   }
-  const data = salarioVendaDataCampo.value;
-  const comissao = calcularComissao(valor, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
-  salarioVendaSalvarElemento.textContent = `Salvar — ${formatMoney(comissao)}`;
+
+  vendaEsquecidaAtual = { data, liquido: resposta.liquido };
+  if (resposta.liquido <= 0) {
+    salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem vendas na InfinitePay.';
+    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Registrar loja fechada';
+    return;
+  }
+  const salario = calcularComissao(resposta.liquido, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
+  salarioAvisoDiasSemVendaVendasElemento.textContent = `Vendas ${formatMoney(resposta.liquido)} · salário ${formatMoney(salario)}`;
+  salarioAvisoDiasSemVendaValorCampo.value = formatarValorCampo(salario);
+  salarioAvisoDiasSemVendaPagamentoElemento.hidden = false;
+  atualizarRotuloBotaoSalvarVendaEsquecida();
 }
-
-salarioVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaSalario);
-salarioVendaDataCampo.addEventListener('change', atualizarRotuloBotaoSalvarVendaSalario);
-
-const salarioVendaInfinitepayBotaoElemento = document.getElementById('salario-venda-infinitepay-botao');
-const salarioVendaInfinitepayResumoElemento = document.getElementById('salario-venda-infinitepay-resumo');
-const salarioAvisoDiasSemVendaInfinitepayBotaoElemento = document.getElementById('salario-aviso-dias-sem-venda-infinitepay-botao');
-const salarioAvisoDiasSemVendaInfinitepayResumoElemento = document.getElementById('salario-aviso-dias-sem-venda-infinitepay-resumo');
-
-// Busca na InfinitePay o líquido vendido na data e preenche o campo de valor.
-// Não grava nada: o usuário confere (e pode mudar) o valor antes de clicar em Salvar.
-async function preencherValorComVendasInfinitepay(data, valorCampo, botaoElemento, resumoElemento) {
-  const textoBotao = botaoElemento.textContent;
-  botaoElemento.disabled = true;
-  botaoElemento.textContent = 'Buscando…';
-  const { valor, texto, alerta } = resumoVendasInfinitepay(await chamarInfinitepay({ acao: 'vendas', data }));
-  botaoElemento.disabled = false;
-  botaoElemento.textContent = textoBotao;
-  resumoElemento.textContent = texto;
-  resumoElemento.classList.toggle('salario-infinitepay-resumo-alerta', alerta);
-  resumoElemento.hidden = false;
-  if (valor === null) return;
-  valorCampo.value = formatarValorCampo(valor);
-  valorCampo.dispatchEvent(new Event('input'));
-}
-
-salarioVendaInfinitepayBotaoElemento.addEventListener('click', () => {
-  preencherValorComVendasInfinitepay(
-    salarioVendaDataCampo.value, salarioVendaValorCampo, salarioVendaInfinitepayBotaoElemento, salarioVendaInfinitepayResumoElemento,
-  );
-});
-salarioVendaDataCampo.addEventListener('change', () => { salarioVendaInfinitepayResumoElemento.hidden = true; });
-
-salarioAvisoDiasSemVendaInfinitepayBotaoElemento.addEventListener('click', () => {
-  preencherValorComVendasInfinitepay(
-    diasSemVendaPendentes[0], salarioAvisoDiasSemVendaValorCampo,
-    salarioAvisoDiasSemVendaInfinitepayBotaoElemento, salarioAvisoDiasSemVendaInfinitepayResumoElemento,
-  );
-});
 
 function atualizarVendaEsquecidaAtual() {
   const data = diasSemVendaPendentes[0];
@@ -1039,24 +1068,17 @@ function atualizarVendaEsquecidaAtual() {
   }
 
   const numeroAtual = totalDiasSemVenda - diasSemVendaPendentes.length + 1;
-  salarioAvisoDiasSemVendaProgressoElemento.textContent = `${numeroAtual} de ${totalDiasSemVenda} dia(s) sem venda`;
+  salarioAvisoDiasSemVendaProgressoElemento.textContent = `${numeroAtual} de ${totalDiasSemVenda} dia(s) sem pagamento registrado`;
   salarioAvisoDiasSemVendaDataElemento.textContent = formatDataBR(data);
-  salarioAvisoDiasSemVendaValorCampo.value = '';
-  salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Salvar';
   salarioAvisoDiasSemVendaErroElemento.hidden = true;
-  salarioAvisoDiasSemVendaInfinitepayResumoElemento.hidden = true;
-  salarioAvisoDiasSemVendaValorCampo.focus({ preventScroll: true });
+  buscarVendasDoDiaEsquecido();
 }
 
+// O botão do aviso mostra quanto será registrado como pagamento.
 function atualizarRotuloBotaoSalvarVendaEsquecida() {
+  if (!vendaEsquecidaAtual || vendaEsquecidaAtual.liquido <= 0) return;
   const valor = parseMoney(salarioAvisoDiasSemVendaValorCampo.value);
-  if (valor > 0) {
-    const data = diasSemVendaPendentes[0];
-    const comissaoJaNoMes = salarioComissaoPorMes.get(data?.slice(0, 7)) || 0;
-    salarioAvisoDiasSemVendaSalvarElemento.textContent = `Salvar — ${formatMoney(calcularComissao(valor, comissaoJaNoMes, data))}`;
-  } else {
-    salarioAvisoDiasSemVendaSalvarElemento.textContent = valor === 0 ? 'Salvar — loja fechada' : 'Salvar';
-  }
+  salarioAvisoDiasSemVendaSalvarElemento.textContent = valor > 0 ? `Registrar pagamento — ${formatMoney(valor)}` : 'Registrar sem pagamento';
 }
 
 salarioAvisoDiasSemVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaEsquecida);
@@ -1079,23 +1101,22 @@ bloquearDuranteSubmit(salarioAvisoDiasSemVendaFormularioElemento, async (e) => {
   e.preventDefault();
   salarioAvisoDiasSemVendaErroElemento.hidden = true;
 
-  const vendaBase = parseMoney(salarioAvisoDiasSemVendaValorCampo.value);
   const data = diasSemVendaPendentes[0];
-  if (!valorVendaEsquecidaValido(vendaBase)) {
-    salarioAvisoDiasSemVendaErroElemento.textContent = 'Informe o valor vendido, ou 0 se a loja não abriu.';
+  if (vendaEsquecidaAtual?.data !== data) {
+    await buscarVendasDoDiaEsquecido();
+    return;
+  }
+  const vendaBase = vendaEsquecidaAtual.liquido;
+  const valorPago = vendaBase > 0 ? parseMoney(salarioAvisoDiasSemVendaValorCampo.value) : 0;
+  if (!valorVendaEsquecidaValido(valorPago)) {
+    salarioAvisoDiasSemVendaErroElemento.textContent = 'Informe o valor pago, ou 0 se não pagou.';
     salarioAvisoDiasSemVendaErroElemento.hidden = false;
     return;
   }
 
-  const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
-  if (erroComissao) {
-    salarioAvisoDiasSemVendaErroElemento.textContent = 'Erro ao conferir a comissão do mês. Tente novamente.';
-    salarioAvisoDiasSemVendaErroElemento.hidden = false;
-    return;
-  }
-  const { error } = await supabase.from(SALARIO_TABELA).insert(dadosVendaEsquecida(vendaBase, data, comissaoJaNoMes));
-  if (error) {
-    salarioAvisoDiasSemVendaErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
+  const erro = await registrarPagamentoDoDia(vendaBase, data, valorPago);
+  if (erro) {
+    salarioAvisoDiasSemVendaErroElemento.textContent = erro;
     salarioAvisoDiasSemVendaErroElemento.hidden = false;
     return;
   }
@@ -1126,9 +1147,6 @@ async function carregarLancamentosSalarioParaSaldo() {
 }
 
 async function carregarSalario() {
-  salarioVendaDataCampo.value = salarioVendaDataCampo.value || hojeISO();
-  salarioPagamentoDataCampo.value = salarioPagamentoDataCampo.value || hojeISO();
-
   const [{ data, error }, { data: lancamentosSaldo, error: erroSaldo }] = await Promise.all([
     supabase
       .from(SALARIO_TABELA)
@@ -1146,8 +1164,6 @@ async function carregarSalario() {
 
   const saldo = calcularSaldoSalario(lancamentosSaldo);
   salarioComissaoPorMes = somarComissoesPorMes(lancamentosSaldo);
-  salarioSaldoAtual = saldo;
-  salarioPagarTudoElemento.hidden = saldo <= 0;
   salarioSaldoElemento.textContent = formatMoney(saldo);
   salarioSaldoElemento.classList.toggle('negativo', saldo < 0);
 
@@ -1157,7 +1173,11 @@ async function carregarSalario() {
     .eq('tipo', 'venda')
     .order('data', { ascending: true });
 
-  if (!erroVendasHistoricas) mostrarAvisoDiasSemVenda(vendasHistoricas);
+  if (!erroVendasHistoricas) {
+    salarioHojeRegistrado = vendasHistoricas.some((venda) => venda.data === hojeISO());
+    mostrarAvisoDiasSemVenda(vendasHistoricas);
+  }
+  exibirSalarioHoje();
 
   if (data.length === 0) {
     salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento ainda.</li>`;
@@ -1203,76 +1223,6 @@ salarioListaLancamentosElemento.addEventListener('click', async (e) => {
     return;
   }
   await Promise.all([carregarSalario(), carregarContasPagar(), carregarCaixaCasa()]);
-});
-
-bloquearDuranteSubmit(salarioVendaFormularioElemento, async (e) => {
-  e.preventDefault();
-  salarioVendaErroElemento.hidden = true;
-
-  const vendaBase = parseMoney(salarioVendaValorCampo.value);
-  const data = salarioVendaDataCampo.value;
-  const descricao = salarioVendaDescricaoCampo.value.trim();
-
-  if (!vendaBase || vendaBase <= 0) {
-    salarioVendaErroElemento.textContent = 'Informe um valor de venda válido.';
-    salarioVendaErroElemento.hidden = false;
-    return;
-  }
-
-  const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
-  if (erroComissao) {
-    salarioVendaErroElemento.textContent = 'Erro ao conferir a comissão do mês. Tente novamente.';
-    salarioVendaErroElemento.hidden = false;
-    return;
-  }
-  const { error } = await supabase.from(SALARIO_TABELA).insert(
-    dadosVendaSalario(vendaBase, data, descricao || null, comissaoJaNoMes)
-  );
-
-  if (error) {
-    salarioVendaErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
-    salarioVendaErroElemento.hidden = false;
-    return;
-  }
-
-  salarioVendaFormularioElemento.reset();
-  salarioVendaDataCampo.value = hojeISO();
-  salarioVendaInfinitepayResumoElemento.hidden = true;
-  atualizarRotuloBotaoSalvarVendaSalario();
-  await carregarSalario();
-});
-
-bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
-  e.preventDefault();
-  salarioPagamentoErroElemento.hidden = true;
-
-  const valor = parseMoney(salarioPagamentoValorCampo.value);
-  const data = salarioPagamentoDataCampo.value;
-  const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
-
-  if (!valor || valor <= 0) {
-    salarioPagamentoErroElemento.textContent = 'Informe um valor válido.';
-    salarioPagamentoErroElemento.hidden = false;
-    return;
-  }
-
-  const { error } = await supabase.from(SALARIO_TABELA).insert({
-    tipo: 'pagamento',
-    valor,
-    data,
-    descricao,
-  });
-
-  if (error) {
-    salarioPagamentoErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
-    salarioPagamentoErroElemento.hidden = false;
-    return;
-  }
-
-  salarioPagamentoFormularioElemento.reset();
-  salarioPagamentoDataCampo.value = hojeISO();
-  salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
-  await carregarSalario();
 });
 
 // ===================== CONTAS A PAGAR =====================
@@ -2720,7 +2670,7 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
     infinitepaySaldoBotoes.forEach((saldo) => { saldo.querySelector('.infinitepay-saldo-valor').textContent = '…'; });
     infinitepayReceberBlocos.forEach((bloco) => { bloco.querySelector('.infinitepay-receber-valor').textContent = '…'; });
     try {
-      await carregarSaldoInfinitepay();
+      await Promise.all([carregarSaldoInfinitepay(), carregarVendasHojeInfinitepay()]);
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
     }
@@ -3214,12 +3164,11 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — mobile inicia no formulário de Pagamento do Salário', () => {
+  teste('Interface — mobile inicia no Salário, só com o salário de hoje e o botão Registrar pagamento', () => {
     igual(telaInicialAposLogin(true), 'salario');
     igual(telaInicialAposLogin(false), 'home');
-    selecionarAbaSalario('pagamento');
-    igual(document.getElementById('salario-pagamento-formulario').classList.contains('aba-painel-ativo'), true);
-    selecionarAbaSalario('venda');
+    igual(document.querySelectorAll('#view-salario form').length, 0);
+    igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-registrar-pagamento-botao')), true);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
     igualJson(dadosVendaEsquecida(0, '2026-11-02'), {
@@ -3232,18 +3181,21 @@ function executarTestes() {
   teste('Salário — dia com venda de R$ 0 deixa de ser cobrado como dia sem venda', () => {
     igualJson(datasSemVendaEmDiasUteis([{ data: '2026-11-02' }, { data: '2026-11-04' }], '2026-11-04'), ['2026-11-03']);
   });
-  teste('Salário — pagar tudo preenche o campo com o saldo no formato digitado', () => {
+  teste('Salário — valor do pagamento é pré-preenchido no formato digitado', () => {
     igual(formatarValorCampo(1234.5), '1.234,50');
     igual(parseMoney(formatarValorCampo(1234.5)), 1234.5);
     igual(formatarValorCampo(87), '87,00');
   });
-  teste('Salário — Pagar tudo some com saldo zerado ou negativo', () => {
-    igual(salarioPagarTudoElemento.hidden || salarioSaldoAtual <= 0, true);
-  });
-  teste('Interface — pagamento do Salário tem botão Pagar tudo e descrição padrão Pagamento', () => {
-    igual(document.getElementById('salario-pagar-tudo').type, 'button');
-    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');
-    igual(DESCRICAO_PADRAO_PAGAMENTO_SALARIO, 'Pagamento');
+  teste('Salário — registrar pagamento grava a venda e o pagamento no mesmo dia', () => {
+    igualJson(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 61.08), [
+      { tipo: 'venda', valor: 61.08, venda_base: 407.23, descricao: null, data: '2026-11-28' },
+      { tipo: 'pagamento', valor: 61.08, data: '2026-11-28', descricao: 'Pagamento' },
+    ]);
+    igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 30)[1].valor, 30);
+    igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 0).length, 1);
+    igualJson(lancamentosPagamentoDoDia(0, '2026-11-02', 0, 0), [
+      { tipo: 'venda', valor: 0, venda_base: 0, descricao: 'Loja fechada', data: '2026-11-02' },
+    ]);
   });
   teste('Interface — CNPJ aparece no início do mobile e no topo do desktop', () => {
     igual(document.querySelector('#view-home .empresa-cnpj').textContent, 'CNPJ 47.154.673/0001-60');
@@ -3377,14 +3329,10 @@ function executarTestes() {
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
   });
-  teste('InfinitePay — vendas do dia preenchem o líquido e avisam o que ficou fora da soma', () => {
-    const ok = resumoVendasInfinitepay({ estado: 'ok', liquido: 407.23, quantidade: 11, status_ignorados: [] });
-    igualJson(ok, { valor: 407.23, texto: `11 venda(s), líquido ${formatMoney(407.23)}`, alerta: false });
-    const comIgnorado = resumoVendasInfinitepay({ estado: 'ok', liquido: 0, quantidade: 0, status_ignorados: [{ status: 'refunded', liquido: 10 }] });
-    igual(comIgnorado.valor, 0);
-    igual(comIgnorado.alerta, true);
-    igualJson(resumoVendasInfinitepay({ estado: 'sessao_expirada' }), { valor: null, texto: 'Sessão expirada, cole o cURL de novo', alerta: true });
-    igual(document.querySelectorAll('#salario-venda-infinitepay-botao, #salario-aviso-dias-sem-venda-infinitepay-botao').length, 2);
+  teste('InfinitePay — Vendas hoje fica no topo, junto do Saldo, no início e no desktop', () => {
+    igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-vendas-hoje').length, 2);
+    igual(textoErroVendasInfinitepay({ estado: 'sessao_expirada' }), 'Sessão expirada, cole o cURL de novo');
+    igual(textoErroVendasInfinitepay(null), 'Erro ao consultar');
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
