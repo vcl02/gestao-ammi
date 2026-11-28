@@ -76,7 +76,7 @@ Contas a Pagar não cria lançamentos no Salário.
   a pessoa digita, tratando os dígitos como centavos da direita para a
   esquerda (digitar `12345` resulta em `123,45`).
 - **Todo campo de valor usa essa máscara**, inclusive os que abrem em janela:
-  valor atual do Empréstimo, `+`/`−` do Cartão de Crédito e da Roberta, e o
+  valor atual do Empréstimo, `+`/`−` da Roberta, e o
   lápis que edita o valor de uma ocorrência. Essas janelas são do próprio app
   (não o `prompt()` do navegador), vêm preenchidas quando há um valor sugerido
   e mostram o erro na própria janela; fechar (×, Esc) cancela sem gravar. Só o
@@ -793,20 +793,17 @@ no mês".
 
 A linha (`renderizarItemDividaOcorrencia`) segue o visual das outras contas:
 
-- **Checkbox:** quita o saldo inteiro, após confirmação, gravando um
+- **Checkbox** (só Empréstimo): quita o saldo inteiro, após confirmação, gravando um
   `abatimento` desse valor. Não pergunta a origem do dinheiro e não lança nada
   no Caixa nem na Roberta. Com o saldo zerado, a linha some.
-- **Lápis:** abre o mesmo "Atualizar valor atual" do bloco (valor total da
-  dívida).
+- **Lápis** (só Empréstimo): abre o mesmo "Atualizar valor atual" do bloco
+  (valor total da dívida). A linha do Cartão é só leitura: sem checkbox e sem
+  lápis.
 - Empréstimo com data já passada mostra a tag "Atrasada".
 
-- **Cartão:** vence todo mês no mesmo dia. O dia fica em
-  `cartao_credito_lancamentos.dia_vencimento` e o app usa o do movimento mais
-  recente que o tiver preenchido. Não há campo na tela: o dia é definido por
-  UPDATE no banco. A data usada é a próxima ocorrência desse dia a partir de
-  hoje (inclusive); dia inexistente no mês vira o último dia, como nas contas
-  mensais. Por isso o Cartão nunca fica atrasado: passado o dia, ele vai para
-  o mês seguinte.
+- **Cartão:** vence na data da fatura em aberto da InfinitePay
+  (`invoice.due_date`). Passada essa data com valor em aberto, aparece como
+  atrasado até a InfinitePay trocar de fatura.
 - **Empréstimo:** vence de uma vez, na data de finalização. A data fica em
   `emprestimo_lancamentos.data_vencimento`, só em movimentos `divida`, e vale
   a do movimento mais recente que a tiver. Passada a data com saldo, ele entra
@@ -863,26 +860,27 @@ dívida e aporte como movimentos equivalentes.
 ### Cartão de Crédito
 
 O Cartão de Crédito aparece **sempre** em um bloco próprio nas Ocorrências,
-logo após o Empréstimo. Ele é independente de Contas a Pagar: não atrasa, não
-entra no resumo mensal e nasce com saldo `R$ 0,00`. O dia de vencimento mensal
-só o liga à lista de semanas e aos cards semanais.
+logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
+InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
 
-Cada movimento é registrado em `cartao_credito_lancamentos`, com valor sempre
-positivo e um tipo que define o sinal (`divida` aumenta, `abatimento` reduz):
+A Edge Function `infinitepay-saldo` consulta `/api/credit/summary` com o mesmo
+token do saldo e usa a fatura em aberto:
 
 ```
-saldo do cartão = Σ(dívidas) − Σ(abatimentos)
+valor      = invoice.total_due / 100   (a API devolve em centavos)
+vencimento = invoice.due_date
 ```
 
-**Igual ao Empréstimo, o Cartão pede o valor total atual da fatura**, não o
-valor do movimento. O único botão do bloco é "Atualizar valor atual", e a
-diferença para o saldo vira um único movimento pela mesma regra do Empréstimo
-(`dadosAtualizacaoValorDivida`). Diferente do Empréstimo, ele **nunca pede
-data**: o vencimento é o dia fixo do mês. Os antigos botões `+`/`−` foram
-removidos para padronizar; compras individuais não ficam mais registradas uma
-a uma, só os ajustes do total. Cada movimento mostra data, tipo, valor e pode
-ser excluído individualmente após confirmação. Excluir recalcula o saldo; o
-histórico permanece auditado linha a linha como os demais lançamentos.
+Conferido em 2026-11-28: `total_due` 26196 = R$ 261,96, igual ao painel.
+
+- **Quando a InfinitePay não responde** (sessão vencida, erro): a função
+  devolve a **última fatura lida com sucesso**, guardada em
+  `infinitepay_sessao.cartao_cache` (migration 022). O bloco mostra esse valor
+  com a data e hora da leitura e o motivo, e ele continua contando nas
+  semanas. Sem nenhuma leitura guardada, o bloco mostra o aviso e o cartão
+  fica fora dos totais.
+- **Histórico antigo:** os movimentos manuais em `cartao_credito_lancamentos`
+  continuam no banco, mas o app não os lê nem mostra mais.
 
 ---
 
