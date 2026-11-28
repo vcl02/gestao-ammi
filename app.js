@@ -550,6 +550,14 @@ function totalAtrasadasNoResumoSemanal(ocorrencias, hoje) {
     .reduce((total, ocorrencia) => total + valorExibidoOcorrencia(ocorrencia), 0));
 }
 
+// Pendências do primeiro card: atrasadas + as da semana mostrada. Uma atrasada que
+// cai na própria semana mostrada entra uma vez só, como atrasada.
+function pendenciasPrimeiroCardContasPagar(ocorrencias, itensDaSemana, hoje) {
+  return [...new Set(ocorrencias.filter((ocorrencia) => ocorrencia.data < hoje).concat(itensDaSemana))]
+    .filter(entraNoResumoSemanal)
+    .map((ocorrencia) => ({ data: ocorrencia.data, valor: valorExibidoOcorrencia(ocorrencia) }));
+}
+
 // Data de hoje (YYYY-MM-DD) no fuso America/Sao_Paulo. Use sempre esta função,
 // nunca `new Date()` direto: o fuso do aparelho pode mudar o "hoje".
 // Datas são comparadas como string YYYY-MM-DD.
@@ -1808,13 +1816,9 @@ async function carregarContasPagar() {
   const proximaSemana = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAtual.dataRef).data, semanaAtual.saltos + 1);
   const totalAtrasadas = totalAtrasadasNoResumoSemanal(ocorrenciasResumoSemanal, hoje);
 
-  contasPagarTotalPrimeiroCard = round2(semanaAtual.total + totalAtrasadas);
   const grupoPrimeiroCard = gruposSemanaTodos.find((g) => g.ano === semanaAtual.ano && g.mes === semanaAtual.mes && g.semana === semanaAtual.semana);
-  contasPagarPendenciasPrimeiroCard = [...new Set(ocorrenciasResumoSemanal
-    .filter((ocorrencia) => ocorrencia.data < hoje)
-    .concat(grupoPrimeiroCard?.itens ?? []))]
-    .filter(entraNoResumoSemanal)
-    .map((ocorrencia) => ({ data: ocorrencia.data, valor: valorExibidoOcorrencia(ocorrencia) }));
+  contasPagarPendenciasPrimeiroCard = pendenciasPrimeiroCardContasPagar(ocorrenciasResumoSemanal, grupoPrimeiroCard?.itens ?? [], hoje);
+  contasPagarTotalPrimeiroCard = round2(contasPagarPendenciasPrimeiroCard.reduce((total, pendencia) => total + pendencia.valor, 0));
   atualizarAbatimentoInfinitepayContasPagar();
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(proximaSemana.total);
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
@@ -3311,6 +3315,14 @@ function executarTestes() {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 1500), { restante: 0, abatimento: 1000 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, -20), { restante: 1000, abatimento: 0 });
+  });
+  teste('Contas a Pagar — atrasada da semana mostrada conta uma vez só no primeiro card', () => {
+    const atrasada = { data: '2026-11-23', valor: 100, paga: false };
+    const daSemana = { data: '2026-11-27', valor: 50, paga: false };
+    const paga = { data: '2026-11-24', valor: 30, paga: true };
+    const antiga = { data: '2026-11-10', valor: 20, paga: false };
+    const pendencias = pendenciasPrimeiroCardContasPagar([antiga, atrasada, paga, daSemana], [atrasada, paga, daSemana], '2026-11-25');
+    igual(round2(pendencias.reduce((total, pendencia) => total + pendencia.valor, 0)), 170);
   });
   teste('Contas a Pagar — check de cobertas soma saldo e o que entra até cada vencimento', () => {
     const pendencias = [{ data: '2026-11-29', valor: 350 }, { data: '2026-11-30', valor: 314.53 }];

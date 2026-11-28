@@ -746,7 +746,8 @@ InfinitePay](#saldo-da-infinitepay)).
 
 Pendências **atrasadas** de contas comuns são somadas ao primeiro número,
 junto com a semana encontrada. Havendo alguma, o rótulo passa a começar por
-"Atrasadas +". Empréstimo e Cartão de Crédito entram pelo vencimento (ver
+"Atrasadas +". Uma atrasada que cai na própria semana mostrada (ex.: venceu
+segunda e hoje é quarta) entra **uma vez só**, como atrasada. Empréstimo e Cartão de Crédito entram pelo vencimento (ver
 [Vencimento de Empréstimo e Cartão nos cards
 semanais](#vencimento-de-empréstimo-e-cartão-nos-cards-semanais)); a Roberta
 continua fora dos dois cards.
