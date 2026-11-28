@@ -145,18 +145,17 @@ function valorVendaEsquecidaValido(vendaBase) {
   return Number.isFinite(vendaBase) && vendaBase >= 0;
 }
 
-// Converte a resposta das vendas do dia na InfinitePay em valor para o campo e texto de conferência.
-// alerta = algo a conferir (erro na consulta ou status de venda que ficou fora da soma).
+// Converte a resposta das vendas do dia na InfinitePay em valor para o campo e, se houver
+// algo a conferir (erro na consulta ou status que ficou fora da soma), o aviso em texto.
 function resumoVendasInfinitepay(resposta) {
   if (resposta?.estado !== 'ok') {
     return { valor: null, texto: INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
   }
   const ignorados = resposta.status_ignorados || [];
-  const partes = [`${resposta.quantidade} venda(s), líquido ${formatMoney(resposta.liquido)}`];
-  if (ignorados.length) {
-    partes.push(`fora da soma: ${ignorados.map((item) => `${item.status} ${formatMoney(item.liquido)}`).join(', ')}`);
-  }
-  return { valor: resposta.liquido, texto: partes.join(' · '), alerta: ignorados.length > 0 };
+  const texto = ignorados.length
+    ? `Fora da soma: ${ignorados.map((item) => `${item.status} ${formatMoney(item.liquido)}`).join(', ')}`
+    : '';
+  return { valor: resposta.liquido, texto, alerta: ignorados.length > 0 };
 }
 
 function calcularSaldoSalario(lancamentos) {
@@ -1010,8 +1009,7 @@ async function preencherValorComVendasInfinitepay(data, valorCampo, botaoElement
   botaoElemento.disabled = false;
   botaoElemento.textContent = textoBotao;
   resumoElemento.textContent = texto;
-  resumoElemento.classList.toggle('salario-infinitepay-resumo-alerta', alerta);
-  resumoElemento.hidden = false;
+  resumoElemento.hidden = !alerta;
   if (valor === null) return;
   valorCampo.value = formatarValorCampo(valor);
   valorCampo.dispatchEvent(new Event('input'));
@@ -3377,9 +3375,9 @@ function executarTestes() {
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
   });
-  teste('InfinitePay — vendas do dia preenchem o líquido e avisam o que ficou fora da soma', () => {
+  teste('InfinitePay — vendas do dia preenchem o líquido e só avisam o que ficou fora da soma', () => {
     const ok = resumoVendasInfinitepay({ estado: 'ok', liquido: 407.23, quantidade: 11, status_ignorados: [] });
-    igualJson(ok, { valor: 407.23, texto: `11 venda(s), líquido ${formatMoney(407.23)}`, alerta: false });
+    igualJson(ok, { valor: 407.23, texto: '', alerta: false });
     const comIgnorado = resumoVendasInfinitepay({ estado: 'ok', liquido: 0, quantidade: 0, status_ignorados: [{ status: 'refunded', liquido: 10 }] });
     igual(comIgnorado.valor, 0);
     igual(comIgnorado.alerta, true);

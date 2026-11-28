@@ -350,8 +350,9 @@ Ao lado do campo Valor da aba *Vendas Hoje*, o link **Puxar da InfinitePay**
 busca o **valor líquido** vendido na data do formulário e preenche o campo com
 ele. Nada é gravado: o botão Salvar continua mostrando a comissão (15%, com o
 teto), e o valor pode ser mudado antes de salvar (por exemplo, para lançar só
-uma parte). Abaixo do campo aparece a conferência (*11 venda(s), líquido
-R$ 407,23*). Trocar a data esconde a conferência; o valor fica como está.
+uma parte). Quando dá certo, nada mais aparece na tela; abaixo do campo só
+surge um aviso em vermelho se houver algo a conferir (abaixo). Trocar a data
+esconde o aviso; o valor fica como está.
 
 - Vem da requisição `sales-index/v1/sales/counted` do painel, com o mesmo
   token do saldo (Edge Function `infinitepay-saldo`, ação `vendas`). O dia vai
@@ -361,10 +362,10 @@ R$ 407,23*). Trocar a data esconde a conferência; o valor fica como está.
   `approved`; bate com o *Valor líquido* do painel (R$ 407,23 em 28/11/2026).
   Inclui o que foi registrado como dinheiro na maquininha (`paid`). Vendas em
   dinheiro não registradas na InfinitePay não aparecem.
-- Outros status (ex.: estorno) ficam fora da soma e aparecem na conferência,
-  em vermelho, para o usuário decidir.
-- Sessão vencida ou erro na consulta aparecem no lugar da conferência, com as
-  mesmas mensagens do saldo, e o campo não é alterado.
+- Outros status (ex.: estorno) ficam fora da soma e aparecem no aviso
+  (*Fora da soma: refunded R$ 10,00*), para o usuário decidir.
+- Sessão vencida ou erro na consulta aparecem no aviso, com as mesmas
+  mensagens do saldo, e o campo não é alterado.
 
 ### Sem movimento no Empréstimo ao salvar uma venda
 
