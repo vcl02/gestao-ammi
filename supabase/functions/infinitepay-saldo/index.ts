@@ -8,13 +8,15 @@
 //
 // Fluxo: cURL do read-token (cookie) → JWT (~30 min, guardado em cache) →
 // cURL do balance com o Bearer trocado pelo JWT atual. Com o mesmo JWT, busca
-// também o valor a receber nos próximos dias (payments_overview).
+// também o valor a receber nos próximos dias (payments_overview) e a fatura do
+// cartão de crédito (credit/summary). A última fatura lida com sucesso fica em
+// cache na tabela, para o app continuar mostrando o cartão se a sessão cair.
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
-// Resposta: { estado, saldo?, a_receber?, validades?, erros?, chaves? }, com estado em
+// Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
 //   ok | sem_sessao | curl_invalido | sessao_expirada | bloqueado_cloudflare | formato_desconhecido | erro
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -22,6 +24,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const INFINITEPAY_HOST = 'app.infinitepay.io';
 const CAMINHO_READ_TOKEN = '/api/session/read-token';
 const CAMINHO_BALANCE = '/api/balance';
+const CAMINHO_CARTAO = '/api/credit/summary';
 const RECEBIVEIS_URL = 'https://infinitepay-api-v2.services.production.infinitepay.io/transaction_payments/payments_overview';
 const RECEBIVEIS_DIAS = 4;
 const FUSO = 'America/Sao_Paulo';
@@ -327,6 +330,54 @@ async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, str
   }
 }
 
+// O /api/credit/summary devolve a fatura em invoice: total_due em centavos
+// (26196 = R$ 261,96, conferido com o painel em 2026-11-28) e due_date em
+// AAAA-MM-DD. O app recebe em reais.
+function extrairCartao(corpo: Record<string, any>) {
+  const fatura = corpo?.invoice;
+  const totalDue = typeof fatura?.total_due === 'string' ? Number(fatura.total_due) : fatura?.total_due;
+  const vencimento = fatura?.due_date;
+  if (typeof totalDue !== 'number' || !Number.isFinite(totalDue)) return null;
+  if (typeof vencimento !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) return null;
+  return { valor: Math.round(totalDue) / 100, vencimento, situacao: typeof fatura.status === 'string' ? fatura.status : null };
+}
+
+// Busca a fatura do cartão com o mesmo JWT do saldo e guarda a leitura boa em cache.
+async function buscarCartao(jwt: string, cabecalhosBalance: Record<string, string>) {
+  try {
+    const resposta = await fetch(`https://${INFINITEPAY_HOST}${CAMINHO_CARTAO}`, {
+      headers: { ...cabecalhosBalance, accept: '*/*', authorization: `Bearer ${jwt}` },
+    });
+    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare' };
+    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', status: resposta.status };
+    if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+    const corpo = await resposta.json();
+    const cartao = extrairCartao(corpo);
+    if (!cartao) {
+      const formato = estrutura(corpo);
+      console.log('credit/summary formato', JSON.stringify(formato));
+      return { estado: 'formato_desconhecido', formato };
+    }
+    const lido = { ...cartao, lido_em: new Date().toISOString() };
+    const { error } = await admin.from(TABELA).update({ cartao_cache: lido }).eq('id', 1);
+    if (error) console.error('cartao_cache', error.message);
+    return { estado: 'ok', ...lido };
+  } catch (erro) {
+    console.error('credit/summary', erro);
+    return { estado: 'erro' };
+  }
+}
+
+// Sem leitura nova do cartão, devolve a última boa (estado "cache") junto com o motivo.
+async function comCartaoEmCache(resultado: Record<string, any>) {
+  if (resultado.cartao?.estado === 'ok') return resultado;
+  const motivo = resultado.cartao?.estado ?? resultado.estado;
+  const { data } = await admin.from(TABELA).select('cartao_cache').eq('id', 1).maybeSingle();
+  const cache = data?.cartao_cache;
+  resultado.cartao = cache ? { estado: 'cache', motivo, ...cache } : { estado: motivo };
+  return resultado;
+}
+
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
 async function renovarJwt(readToken: Requisicao) {
   const resposta = await fetch(readToken.url, { method: readToken.metodo, headers: readToken.headers, body: readToken.corpo });
@@ -382,8 +433,11 @@ async function buscarSaldo() {
     const corpo = await resposta.json();
     const saldo = extrairSaldo(corpo);
     if (saldo === null) return { estado: 'formato_desconhecido', chaves: Object.keys(corpo ?? {}), validades: validades() };
-    const aReceber = await buscarAReceber(jwt, balance.headers);
-    return { estado: 'ok', saldo, a_receber: aReceber, validades: validades() };
+    const [aReceber, cartao] = await Promise.all([
+      buscarAReceber(jwt, balance.headers),
+      buscarCartao(jwt, balance.headers),
+    ]);
+    return { estado: 'ok', saldo, a_receber: aReceber, cartao, validades: validades() };
   }
   return { estado: 'sessao_expirada', validades: validades() };
 }
@@ -423,7 +477,9 @@ Deno.serve(async (requisicao) => {
 
   try {
     const corpo = await requisicao.json().catch(() => ({}));
-    return responder(corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo());
+    const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo();
+    // cURL inválido não consultou nada: não há o que completar com o cache.
+    return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));
   } catch (erro) {
     console.error(erro);
     return responder({ estado: 'erro' });

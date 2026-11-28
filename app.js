@@ -324,29 +324,17 @@ function vencimentoMaisRecente(lancamentos, campo) {
   return lancamento ? lancamento[campo] : null;
 }
 
-// Próxima data (hoje inclusive) em que cai o dia de vencimento do cartão.
-// Dia que não existe no mês é ancorado no último dia, como nas contas mensais.
-function proximoVencimentoCartao(diaVencimento, hoje = hojeISO()) {
-  const [ano, mes] = hoje.split('-').map(Number);
-  const dataNoMes = montarDataOcorrencia(ano, mes - 1, diaVencimento);
-  if (dataNoMes >= hoje) return dataNoMes;
-  return mes === 12
-    ? montarDataOcorrencia(ano + 1, 0, diaVencimento)
-    : montarDataOcorrencia(ano, mes, diaVencimento);
-}
-
 // Empréstimo e Cartão em aberto viram uma linha nas Ocorrências e entram nos
 // cards semanais: o saldo inteiro cai na data de vencimento. Sem vencimento
-// preenchido, não entram.
-function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSaldo, cartaoLancamentos, cartaoSaldo, hoje = hojeISO() }) {
+// preenchido, não entram. O Cartão vem da InfinitePay: { valor, vencimento }.
+function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSaldo, cartao, hoje = hojeISO() }) {
   const pendencias = [];
   const dataEmprestimo = vencimentoMaisRecente(emprestimoLancamentos, 'data_vencimento');
   if (emprestimoSaldo > 0 && dataEmprestimo) {
     pendencias.push({ data: dataEmprestimo, valor: round2(emprestimoSaldo), tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' });
   }
-  const diaCartao = vencimentoMaisRecente(cartaoLancamentos, 'dia_vencimento');
-  if (cartaoSaldo > 0 && diaCartao) {
-    pendencias.push({ data: proximoVencimentoCartao(Number(diaCartao), hoje), valor: round2(cartaoSaldo), tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito' });
+  if (cartao?.valor > 0 && cartao.vencimento) {
+    pendencias.push({ data: cartao.vencimento, valor: round2(cartao.valor), tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true });
   }
   return pendencias;
 }
@@ -404,9 +392,20 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
 }
 
 // Linha de Empréstimo ou Cartão dentro da semana do vencimento: o checkbox
-// quita o saldo inteiro e o lápis abre o "Atualizar valor atual".
-function renderizarItemDividaOcorrencia({ data, valor, tabela, titulo }, hoje = hojeISO()) {
+// quita o saldo inteiro e o lápis abre o "Atualizar valor atual". O Cartão vem
+// da InfinitePay e é só leitura: sem checkbox e sem lápis.
+function renderizarItemDividaOcorrencia({ data, valor, tabela, titulo, somenteLeitura = false }, hoje = hojeISO()) {
   const atrasada = data < hoje;
+  if (somenteLeitura) {
+    return `
+      <li class="lancamento-item divida-somente-leitura${atrasada ? ' lancamento-atrasada' : ''}">
+        <div class="lancamento-info">
+          <div class="lancamento-nome-tags"><span>${titulo}</span>${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
+          <span class="lancamento-data">${formatDataBR(data)} · InfinitePay</span>
+        </div>
+        <span class="lancamento-valor negativo">${formatMoney(valor)}</span>
+      </li>`;
+  }
   return `
       <li class="lancamento-item${atrasada ? ' lancamento-atrasada' : ''}">
         <div class="lancamento-checkbox">
@@ -426,11 +425,35 @@ function renderizarItemDividaOcorrencia({ data, valor, tabela, titulo }, hoje = 
       </li>`;
 }
 
-function renderizarCartaoCredito(lancamentos, saldo) {
-  return renderizarDividaEspecial({
-    grupo: 'cartao-credito', classe: 'cartao-credito-grupo', titulo: 'Cartão de Crédito',
-    tabela: CARTAO_CREDITO_TABLE, lancamentos, saldo, valorAtualUnico: true,
-  });
+// Bloco do Cartão nas Ocorrências: só leitura, com a fatura em aberto da
+// InfinitePay. `cartao` é a resposta da função (ok, cache ou um erro).
+function renderizarCartaoCredito(cartao) {
+  const aberto = contasPagarGruposAlteradosManualmente.get('cartao-credito') ?? true;
+  const temValor = typeof cartao?.valor === 'number';
+  let detalhe;
+  if (cartao?.estado === 'ok') detalhe = `vence ${formatDataBR(cartao.vencimento)} · InfinitePay`;
+  else if (temValor) detalhe = `vence ${formatDataBR(cartao.vencimento)} · lido em ${formatarDataHoraCurta(cartao.lido_em)} (${INFINITEPAY_MENSAGENS[cartao.motivo] || INFINITEPAY_MENSAGENS.erro})`;
+  else if (cartao) detalhe = INFINITEPAY_MENSAGENS[cartao.estado] || INFINITEPAY_MENSAGENS.erro;
+  else detalhe = 'Buscando na InfinitePay…';
+  const valor = temValor ? formatMoney(cartao.valor) : '—';
+  return `
+    <li class="semana-grupo cartao-credito-grupo">
+      <details class="contas-pagar-grupo-details" data-grupo="cartao-credito"${aberto ? ' open' : ''}>
+        <summary class="semana-grupo-titulo">
+          <span>Cartão de Crédito</span>
+          <span class="semana-grupo-total">${valor}</span>
+        </summary>
+        <ul class="lancamentos">
+          <li class="lancamento-item cartao-credito-resumo divida-somente-leitura${temValor && cartao.estado !== 'ok' ? ' cartao-credito-antigo' : ''}">
+            <div class="lancamento-info">
+              <span class="lancamento-desc">Fatura atual</span>
+              <span class="lancamento-data">${detalhe}</span>
+            </div>
+            <span class="lancamento-valor negativo">${valor}</span>
+          </li>
+        </ul>
+      </details>
+    </li>`;
 }
 
 function renderizarEmprestimo(lancamentos, saldo) {
@@ -1532,7 +1555,6 @@ async function carregarContasPagar() {
     { data: ajustesRows, error: errAjustes },
     { data: caixaRows, error: errCaixa },
     { data: emprestimoRows, error: errEmprestimo },
-    { data: cartaoRows, error: errCartao },
     { data: robertaRows, error: errRoberta },
   ] = await Promise.all([
     supabase.from(CONTAS_PAGAR_TABELA).select('*').order('data_inicio', { ascending: true }),
@@ -1546,12 +1568,11 @@ async function carregarContasPagar() {
       .order('created_at', { ascending: false })
       .limit(50),
     supabase.from(EMPRESTIMO_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
-    supabase.from(CARTAO_CREDITO_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from(ROBERTA_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
   ]);
 
-  if (errContas || errEx || errParc || errPag || errAjustes || errCaixa || errEmprestimo || errCartao || errRoberta) {
-    contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errCartao ? 'Aplique a migration 010 para habilitar o Cartão de Crédito.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : 'Erro ao carregar contas a pagar.'}</li>`;
+  if (errContas || errEx || errParc || errPag || errAjustes || errCaixa || errEmprestimo || errRoberta) {
+    contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : 'Erro ao carregar contas a pagar.'}</li>`;
     contasPagarListaContasCadastradasElemento.innerHTML = '';
     return;
   }
@@ -1560,10 +1581,12 @@ async function carregarContasPagar() {
 
   const pagamentosMap = new Map(pagos.map((p) => [`${p.conta_id}|${p.data}`, p]));
   emprestimoSaldoAtual = calcularSaldoDivida(emprestimoRows);
-  cartaoSaldoAtual = calcularSaldoDivida(cartaoRows);
+  // Cartão: só leitura, vem da InfinitePay (leitura nova ou a última guardada).
+  const cartaoInfinitepay = typeof infinitepayCartaoAtual?.valor === 'number' ? infinitepayCartaoAtual : null;
+  cartaoSaldoAtual = cartaoInfinitepay ? cartaoInfinitepay.valor : 0;
   robertaSaldoAtual = calcularSaldoDivida(robertaRows);
   const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual);
-  const cartaoCreditoHtml = renderizarCartaoCredito(cartaoRows, cartaoSaldoAtual);
+  const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
   const saldoCaixa = calcularSaldoCaixa(caixaRows);
   const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows);
@@ -1653,8 +1676,7 @@ async function carregarContasPagar() {
   const ocorrenciasResumoSemanal = ocorrenciasParaExibir.concat(pendenciasDividasNoResumoSemanal({
     emprestimoLancamentos: emprestimoRows,
     emprestimoSaldo: emprestimoSaldoAtual,
-    cartaoLancamentos: cartaoRows,
-    cartaoSaldo: cartaoSaldoAtual,
+    cartao: cartaoInfinitepay,
     hoje,
   })).sort((a, b) => a.data.localeCompare(b.data));
   const gruposSemanaTodos = agruparPorSemana(ocorrenciasResumoSemanal);
@@ -2374,6 +2396,8 @@ const infinitepayJanelaValidadesElemento = document.getElementById('infinitepay-
 const infinitepayFormularioElemento = document.getElementById('infinitepay-formulario');
 const infinitepayFormularioErroElemento = document.getElementById('infinitepay-formulario-erro');
 let infinitepaySaldoAtual = null;
+// Resposta do cartão (ok, cache com a última leitura, ou erro); null até a primeira consulta.
+let infinitepayCartaoAtual = null;
 
 const INFINITEPAY_MENSAGENS = {
   sem_sessao: 'Cole os cURLs da sessão',
@@ -2479,6 +2503,12 @@ function exibirSaldoInfinitepay(resposta) {
   if (resposta?.validades) exibirValidadesInfinitepay(resposta.validades);
   exibirAReceberInfinitepay(resposta?.a_receber);
   atualizarAbatimentoInfinitepayContasPagar();
+  // O Cartão de Contas a Pagar vem daqui: redesenha quando a fatura mudar.
+  const cartao = resposta?.cartao ?? { estado: resposta?.estado || 'erro' };
+  if (JSON.stringify(cartao) !== JSON.stringify(infinitepayCartaoAtual)) {
+    infinitepayCartaoAtual = cartao;
+    carregarContasPagar();
+  }
 }
 
 // Chama a Edge Function; erros de rede ou de deploy viram o estado "erro".
@@ -2772,11 +2802,6 @@ function executarTestes() {
       tipo: 'abatimento', valor: 125.5, data: '2026-10-06',
     });
   });
-  teste('Cartão — vencimento é o próximo dia do mês, virando mês e ano', () => {
-    igual(proximoVencimentoCartao(28, '2026-11-28'), '2026-11-28');
-    igual(proximoVencimentoCartao(10, '2026-12-20'), '2027-01-10');
-    igual(proximoVencimentoCartao(31, '2027-02-05'), '2027-02-28');
-  });
   teste('Resumo semanal — Empréstimo e Cartão entram com o saldo na data de vencimento', () => {
     igualJson(pendenciasDividasNoResumoSemanal({
       emprestimoLancamentos: [
@@ -2785,29 +2810,27 @@ function executarTestes() {
         { tipo: 'divida', valor: 100, data_vencimento: '2026-10-01' },
       ],
       emprestimoSaldo: 250,
-      cartaoLancamentos: [{ tipo: 'divida', valor: 80, dia_vencimento: 3 }],
-      cartaoSaldo: 80,
+      cartao: { valor: 261.96, vencimento: '2026-12-07' },
       hoje: '2026-11-28',
     }), [
       { data: '2026-12-05', valor: 250, tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' },
-      { data: '2026-12-03', valor: 80, tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito' },
+      { data: '2026-12-07', valor: 261.96, tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true },
     ]);
   });
   teste('Resumo semanal — sem vencimento ou sem saldo, Empréstimo e Cartão ficam fora', () => {
     igualJson(pendenciasDividasNoResumoSemanal({
       emprestimoLancamentos: [{ tipo: 'divida', valor: 200, data_vencimento: null }],
       emprestimoSaldo: 200,
-      cartaoLancamentos: [{ tipo: 'divida', valor: 80, dia_vencimento: 3 }],
-      cartaoSaldo: 0,
+      cartao: { valor: 0, vencimento: '2026-12-07' },
       hoje: '2026-11-28',
     }), []);
+    igualJson(pendenciasDividasNoResumoSemanal({ emprestimoLancamentos: [], emprestimoSaldo: 0, cartao: null }), []);
   });
   teste('Resumo semanal — Empréstimo vencido com saldo entra nas atrasadas', () => {
     const pendencias = pendenciasDividasNoResumoSemanal({
       emprestimoLancamentos: [{ tipo: 'divida', valor: 200, data_vencimento: '2026-11-02' }],
       emprestimoSaldo: 200,
-      cartaoLancamentos: [],
-      cartaoSaldo: 0,
+      cartao: null,
       hoje: '2026-11-28',
     });
     igual(totalAtrasadasNoResumoSemanal(pendencias, '2026-11-28'), 200);
@@ -3047,11 +3070,25 @@ function executarTestes() {
     igual(pessoa.type, 'text');
     igual(pessoa.readOnly, false);
   });
-  teste('Interface — Cartão de Crédito fica visível mesmo sem movimentos', () => {
+  teste('Interface — Cartão de Crédito é só leitura e mostra a fatura da InfinitePay', () => {
     const fixture = document.createElement('ul');
-    fixture.innerHTML = renderizarCartaoCredito([], 0);
-    igual(fixture.querySelector('.cartao-credito-grupo .divida-valor-atual-botao') !== null, true);
-    igual(fixture.querySelector('.cartao-credito-grupo .divida-movimento-botao'), null);
+    fixture.innerHTML = renderizarCartaoCredito({ estado: 'ok', valor: 261.96, vencimento: '2026-12-07', lido_em: '2026-11-28T17:00:00Z' });
+    igual(fixture.querySelector('.cartao-credito-grupo .semana-grupo-total').textContent, formatMoney(261.96));
+    igual(fixture.querySelector('.cartao-credito-grupo button'), null);
+    igual(fixture.querySelector('.cartao-credito-grupo input'), null);
+    fixture.innerHTML = renderizarCartaoCredito(null);
+    igual(fixture.querySelector('.cartao-credito-grupo') !== null, true);
+    fixture.innerHTML = renderizarCartaoCredito({ estado: 'cache', motivo: 'sessao_expirada', valor: 100, vencimento: '2026-12-07', lido_em: '2026-11-28T17:00:00Z' });
+    igual(fixture.querySelector('.cartao-credito-antigo') !== null, true);
+    fixture.remove();
+  });
+  teste('Interface — linha do Cartão nas Ocorrências não tem checkbox nem lápis', () => {
+    const fixture = document.createElement('ul');
+    fixture.innerHTML = renderizarItemDividaOcorrencia({
+      data: '2026-12-07', valor: 261.96, tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true,
+    }, '2026-11-28');
+    igual(fixture.querySelector('input'), null);
+    igual(fixture.querySelector('button'), null);
     fixture.remove();
   });
   teste('Interface — linha do Empréstimo nas Ocorrências tem checkbox de quitar e lápis', () => {
