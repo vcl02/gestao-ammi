@@ -287,10 +287,14 @@ function estrutura(valor: unknown, profundidade = 0): unknown {
   return typeof valor;
 }
 
-// O formato do payments_overview ainda não foi confirmado: por enquanto devolve
-// a estrutura (sem valores) e o estado formato_desconhecido.
-function extrairAReceber(_corpo: unknown): number | null {
-  return null;
+// O payments_overview devolve { yesterday, today, tomorrow, custom }; custom é o
+// período pedido (since..until). O valor é custom.net_amount (líquido), já em
+// reais decimais (ex.: 81.27), diferente do /api/balance, que vem em centavos.
+// Confirmado com a resposta real de 2026-11-28.
+function extrairAReceber(corpo: Record<string, any>): number | null {
+  const liquido = typeof corpo?.custom?.net_amount === 'string' ? Number(corpo.custom.net_amount) : corpo?.custom?.net_amount;
+  if (typeof liquido !== 'number' || !Number.isFinite(liquido)) return null;
+  return Math.round(liquido * 100) / 100;
 }
 
 // Busca o total a receber no período, com o mesmo JWT do saldo. Nunca derruba o saldo.
