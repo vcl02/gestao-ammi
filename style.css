@@ -423,6 +423,11 @@ button[type="submit"]:disabled {
   line-height: 1.15;
 }
 
+/* Com o check, centraliza o bloco na altura do segundo número com a etiqueta da sobra */
+.saldo-semana-item:has(.contas-pagar-coberto:not([hidden])) {
+  align-self: center;
+}
+
 /* Rodapé do card: etiquetas de abatimento */
 .saldo-bloco > .caixa-casa-abatimento-aluguel,
 .saldo-bloco > .contas-pagar-abatimento-infinitepay {
