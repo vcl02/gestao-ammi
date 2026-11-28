@@ -604,13 +604,15 @@ button[type="submit"]:disabled {
   margin-top: var(--espaco-item);
 }
 
-.valor-janela-data-vencimento {
+.valor-janela-data-vencimento,
+.valor-janela-data-ocorrencia {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-item);
 }
 
-.valor-janela-data-vencimento[hidden] {
+.valor-janela-data-vencimento[hidden],
+.valor-janela-data-ocorrencia[hidden] {
   display: none;
 }
 

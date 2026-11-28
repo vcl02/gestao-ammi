@@ -5,7 +5,7 @@ Não trata de stack, setup ou como rodar — só do que o sistema faz e por quê
 O objetivo é que essas regras não se percam com o tempo, já que boa parte
 delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 
-Última revisão: 2026-11-28 (saldo da InfinitePay descontado do card de Contas a Pagar).
+Última revisão: 2026-11-28 (mudar a data de uma só ocorrência em Contas a Pagar).
 
 ---
 
@@ -22,6 +22,7 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
   - [Pagamento de ocorrências](#pagamento-de-ocorrências)
   - [Pular ocorrência](#pular-ocorrência)
   - [Ajuste de valor](#ajuste-de-valor)
+  - [Mudar a data de uma ocorrência](#mudar-a-data-de-uma-ocorrência)
   - [Atrasadas](#atrasadas)
   - [Abatimento do Caixa Casa no aluguel](#abatimento-do-caixa-casa-no-aluguel)
   - [Card do topo: esta semana e a próxima](#card-do-topo-esta-semana-e-a-próxima)
@@ -383,7 +384,7 @@ deduz olhando a tela:
 Por isso uma conta mensal "sem fim" não gera linhas infinitas — ela é uma
 linha só, e a lista de datas é derivada dela.
 
-Tudo que é **exceção** à regra (pular, pagar, ajustar valor) vive em tabelas
+Tudo que é **exceção** à regra (pular, pagar, ajustar valor, mudar data) vive em tabelas
 auxiliares separadas, indexadas por `(conta_id, data)`. A regra original
 nunca é alterada por essas ações. O modelo é inspirado no `EXDATE` do
 iCalendar, onde a recorrência é uma regra e as exceções são uma lista à parte.
@@ -605,6 +606,43 @@ conta mensal, não há caminho pela interface — seria preciso recriar a conta.
 
 Na exibição, o valor de cada ocorrência é `ajuste ?? valor_padrão` — o ajuste
 tem precedência quando existe.
+
+---
+
+### Mudar a data de uma ocorrência
+
+O mesmo lápis do ajuste de valor abre a janela com **Valor** e **Data**, os
+dois já preenchidos. Mudar a data move só aquela ocorrência (ex.: o aluguel
+do dia 10 vai ser pago dia 15 este mês); a regra da conta e as outras
+ocorrências não mudam. Vale para qualquer conta, Mensal ou Parcelada, e só
+aparece enquanto a ocorrência não tem pagamento, como o ajuste de valor. O
+Cartão de Crédito é só leitura e não tem lápis.
+
+| Tipo | Onde grava | Efeito |
+|---|---|---|
+| Mensal | `contas_pagar_remarcacoes` (`conta_id`, `data_original`, `data`) | Só aquela ocorrência. `dia_vencimento` não muda |
+| Parcelado | `UPDATE` em `contas_pagar_parcelas.data` | Altera a parcela em definitivo |
+
+Em conta Mensal:
+
+- `data_original` é a data calculada pela regra; a lista de ocorrências é
+  gerada pela regra e cada data remarcada é trocada pela nova. A escolha das
+  vencidas e das 3 futuras usa a data da regra; atraso, semana, mês e
+  abatimento do aluguel usam a data nova.
+- Depois de remarcada, a ocorrência é identificada pela data nova em ajuste e
+  pagamento. O ajuste de valor que existia vai junto para a data nova.
+- Voltar para a data da regra apaga a remarcação.
+- Pular uma ocorrência remarcada grava a `data_original` em
+  `contas_pagar_exdates`; a remarcação fica sem uso, como os [ajustes
+  órfãos](#ajustes-órfãos).
+
+Em conta Parcelada, a `data_inicio` da conta não é recalculada; ela só ordena
+a lista de contas cadastradas.
+
+A data nova não pode ser a de outra ocorrência da mesma conta (duas
+ocorrências no mesmo dia teriam a mesma chave). A janela mostra o erro e não
+grava. Em conta Mensal, o dia da regra num mês fica livre se aquela ocorrência
+foi pulada ou remarcada para outro dia.
 
 ---
 

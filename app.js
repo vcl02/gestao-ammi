@@ -17,6 +17,7 @@ const CONTAS_PAGAR_EXDATES_TABELA = 'contas_pagar_exdates';
 const CONTAS_PAGAR_PARCELAS_TABELA = 'contas_pagar_parcelas';
 const CONTAS_PAGAR_PAGAMENTOS_TABELA = 'contas_pagar_pagamentos';
 const CONTAS_PAGAR_AJUSTES_TABELA = 'contas_pagar_ajustes';
+const CONTAS_PAGAR_REMARCACOES_TABELA = 'contas_pagar_remarcacoes';
 const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 // Marca a linha do Cartão (vem da InfinitePay, não de uma tabela do app).
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
@@ -188,6 +189,61 @@ function gravarValorOcorrencia(contaId, data, tipo, valor) {
   return tipo === 'parcelado'
     ? supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).update({ valor }).eq('conta_id', contaId).eq('data', data)
     : supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).upsert({ conta_id: contaId, data, valor });
+}
+
+// Troca a data de cada ocorrência mensal remarcada (só aquela ocorrência).
+// Guarda a data da regra em dataOriginal, que é a que o "pular" grava.
+function aplicarRemarcacoesConta(contaId, datas, remarcacoesRows) {
+  const remarcacoes = new Map(remarcacoesRows
+    .filter((remarcacao) => remarcacao.conta_id === contaId)
+    .map((remarcacao) => [remarcacao.data_original, remarcacao.data]));
+  return datas.map((data) => ({ data: remarcacoes.get(data) ?? data, dataOriginal: data }));
+}
+
+// Diz se a data nova já é de outra ocorrência da mesma conta: duas
+// ocorrências no mesmo dia teriam a mesma chave (conta_id, data) no banco.
+function dataOcorrenciaOcupada(conta, data, dataOriginal, dataNova, { exdatesRows, parcelasRows, remarcacoesRows }) {
+  if (dataNova === data) return false;
+  if (conta.tipo === 'parcelado') {
+    return parcelasRows.some((parcela) => parcela.conta_id === conta.id && parcela.data === dataNova);
+  }
+  const outrasRemarcacoes = remarcacoesRows
+    .filter((remarcacao) => remarcacao.conta_id === conta.id && remarcacao.data_original !== dataOriginal);
+  if (outrasRemarcacoes.some((remarcacao) => remarcacao.data === dataNova)) return true;
+  const [ano, mes] = dataNova.split('-').map(Number);
+  const dataDaRegra = montarDataOcorrencia(ano, mes - 1, conta.dia_vencimento);
+  return dataDaRegra === dataNova
+    && dataDaRegra !== dataOriginal
+    && dataDaRegra >= conta.data_inicio
+    && !exdatesRows.some((exdate) => exdate.conta_id === conta.id && exdate.data === dataDaRegra)
+    && !outrasRemarcacoes.some((remarcacao) => remarcacao.data_original === dataDaRegra);
+}
+
+// Grava o que o lápis editou (valor e/ou data) numa só ocorrência. A regra
+// da conta e as outras ocorrências não mudam.
+async function gravarEdicaoOcorrencia(conta, data, dataOriginal, dataNova, novoValor, valorAtual) {
+  if (conta.tipo === 'parcelado') {
+    return supabase.from(CONTAS_PAGAR_PARCELAS_TABELA)
+      .update({ data: dataNova, valor: novoValor })
+      .eq('conta_id', conta.id)
+      .eq('data', data);
+  }
+  if (dataNova === data) {
+    return novoValor === valorAtual ? { error: null } : gravarValorOcorrencia(conta.id, data, conta.tipo, novoValor);
+  }
+
+  const { error: erroData } = dataNova === dataOriginal
+    ? await supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).delete().eq('conta_id', conta.id).eq('data_original', dataOriginal)
+    : await supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).upsert(
+      { conta_id: conta.id, data_original: dataOriginal, data: dataNova },
+      { onConflict: 'conta_id,data_original' }
+    );
+  if (erroData) return { error: erroData };
+
+  // O ajuste de valor vai junto para a data nova.
+  const { error: erroAjuste } = await supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).delete().eq('conta_id', conta.id).eq('data', data);
+  if (erroAjuste) return { error: erroAjuste };
+  return novoValor === Number(conta.valor) ? { error: null } : gravarValorOcorrencia(conta.id, dataNova, conta.tipo, novoValor);
 }
 
 function dadosDividaRobertaDaConta(contaId, valor, data, descricao) {
@@ -731,6 +787,7 @@ async function carregarCaixaCasa() {
     { data: parcelasRows, error: errParc },
     { data: pagos, error: errPag },
     { data: ajustesRows, error: errAjustes },
+    { data: remarcacoesRows, error: errRemarcacoes },
   ] = await Promise.all([
     supabase.from(CAIXA_CASA_TABELA)
       .select('*')
@@ -742,15 +799,16 @@ async function carregarCaixaCasa() {
     supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
   ]);
 
-  if (error || errContas || errEx || errParc || errPag || errAjustes) {
+  if (error || errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes) {
     caixaCasaListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
     return;
   }
 
   const saldo = calcularSaldoCaixa(data);
-  const aluguelAberto = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows);
+  const aluguelAberto = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldo, aluguelAberto?.valor);
   caixaCasaSaldoTotalElemento.textContent = formatMoney(saldo);
   caixaCasaSaldoTotalElemento.classList.toggle('negativo', saldo < 0);
@@ -1183,6 +1241,8 @@ const contasPagarPagamentoAvisoElemento = document.getElementById('contas-pagar-
 let emprestimoSaldoAtual = 0;
 let robertaSaldoAtual = 0;
 let contasPagarPagamentoPendente = null;
+// Linhas da última carga, usadas pelo lápis para validar a data nova.
+let contasPagarDadosCarregados = { contas: [], exdatesRows: [], parcelasRows: [], remarcacoesRows: [] };
 
 aplicarMascaraMoney(contasPagarPagamentoValorCampo);
 contasPagarPagamentoValorCampo.addEventListener('input', () => atualizarAvisoPagamentoConta());
@@ -1231,6 +1291,8 @@ const valorJanelaCampo = document.getElementById('valor-janela-campo');
 const valorJanelaErroElemento = document.getElementById('valor-janela-erro');
 const valorJanelaDataVencimentoElemento = document.getElementById('valor-janela-data-vencimento');
 const valorJanelaDataVencimentoCampo = document.getElementById('valor-janela-data-vencimento-campo');
+const valorJanelaDataOcorrenciaElemento = document.getElementById('valor-janela-data-ocorrencia');
+const valorJanelaDataOcorrenciaCampo = document.getElementById('valor-janela-data-ocorrencia-campo');
 let valorJanelaPendente = null;
 
 aplicarMascaraMoney(valorJanelaCampo);
@@ -1252,14 +1314,18 @@ function valorInformadoValido(valor, permitirZero) {
 
 // Resolve com o número digitado ou null se cancelar. Com `pedirDataAcimaDe`,
 // resolve com { valor, dataVencimento }: a data só é pedida quando o valor
-// passa desse limite, senão vem null.
-function pedirValor({ titulo, rotulo = 'Valor', valorInicial = null, permitirZero = false, pedirDataAcimaDe = null }) {
+// passa desse limite, senão vem null. Com `dataInicial`, mostra também o campo
+// de data (lápis de Contas a Pagar) e resolve com { valor, data };
+// `validarData` devolve a mensagem de erro da data, ou null.
+function pedirValor({ titulo, rotulo = 'Valor', valorInicial = null, permitirZero = false, pedirDataAcimaDe = null, dataInicial = null, validarData = null }) {
   valorJanelaTituloElemento.textContent = titulo;
   valorJanelaRotuloElemento.textContent = rotulo;
   valorJanelaCampo.value = valorInicial === null ? '' : formatarValorCampo(valorInicial);
   valorJanelaDataVencimentoCampo.value = '';
+  valorJanelaDataOcorrenciaElemento.hidden = dataInicial === null;
+  valorJanelaDataOcorrenciaCampo.value = dataInicial ?? '';
   valorJanelaErroElemento.hidden = true;
-  valorJanelaPendente = { resolve: null, permitirZero, pedirDataAcimaDe };
+  valorJanelaPendente = { resolve: null, permitirZero, pedirDataAcimaDe, pedeDataOcorrencia: dataInicial !== null, validarData };
   atualizarDataVencimentoValorJanela();
   valorJanelaElemento.showModal();
   valorJanelaCampo.focus({ preventScroll: true });
@@ -1282,6 +1348,17 @@ document.getElementById('valor-janela-formulario').addEventListener('submit', (e
   if (!valorInformadoValido(valor, valorJanelaPendente.permitirZero)) {
     valorJanelaErroElemento.textContent = valorJanelaPendente.permitirZero ? 'Informe um valor (pode ser 0,00).' : 'Informe um valor a partir de R$ 0,01.';
     valorJanelaErroElemento.hidden = false;
+    return;
+  }
+  if (valorJanelaPendente.pedeDataOcorrencia) {
+    const data = valorJanelaDataOcorrenciaCampo.value;
+    const erroData = data ? valorJanelaPendente.validarData?.(data) : 'Informe a data.';
+    if (erroData) {
+      valorJanelaErroElemento.textContent = erroData;
+      valorJanelaErroElemento.hidden = false;
+      return;
+    }
+    concluirPedidoValor({ valor: round2(valor), data });
     return;
   }
   if (valorJanelaPendente.pedirDataAcimaDe === null) {
@@ -1504,7 +1581,7 @@ function gerarOcorrenciasRecorrenteParaExibir(conta, exdates, qtdeFuturas, hoje 
   return [...vencidas, ...futuras];
 }
 
-function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows) {
+function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
   const pagamentosMap = new Map(pagos.map((pagamento) => [`${pagamento.conta_id}|${pagamento.data}`, pagamento]));
   const ajustesMap = new Map(ajustesRows.map((ajuste) => [`${ajuste.conta_id}|${ajuste.data}`, Number(ajuste.valor)]));
   const alugueisAbertos = [];
@@ -1519,8 +1596,9 @@ function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos
       const exdates = new Set(
         exdatesRows.filter((exdate) => exdate.conta_id === conta.id).map((exdate) => exdate.data)
       );
-      ocorrencias = gerarOcorrenciasRecorrenteParaExibir(conta, exdates, pagos.length + 1)
-        .map((data) => ({
+      const datas = gerarOcorrenciasRecorrenteParaExibir(conta, exdates, pagos.length + 1);
+      ocorrencias = aplicarRemarcacoesConta(conta.id, datas, remarcacoesRows)
+        .map(({ data }) => ({
           data,
           valor: ajustesMap.get(`${conta.id}|${data}`) ?? Number(conta.valor),
         }));
@@ -1546,6 +1624,7 @@ async function carregarContasPagar() {
     { data: parcelasRows, error: errParc },
     { data: pagos, error: errPag },
     { data: ajustesRows, error: errAjustes },
+    { data: remarcacoesRows, error: errRemarcacoes },
     { data: caixaRows, error: errCaixa },
     { data: emprestimoRows, error: errEmprestimo },
     { data: robertaRows, error: errRoberta },
@@ -1555,6 +1634,7 @@ async function carregarContasPagar() {
     supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
     supabase.from(CAIXA_CASA_TABELA)
       .select('tipo, valor')
       .order('data', { ascending: false })
@@ -1564,13 +1644,14 @@ async function carregarContasPagar() {
     supabase.from(ROBERTA_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
   ]);
 
-  if (errContas || errEx || errParc || errPag || errAjustes || errCaixa || errEmprestimo || errRoberta) {
-    contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : 'Erro ao carregar contas a pagar.'}</li>`;
+  if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
+    contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : errRemarcacoes ? 'Aplique a migration 024 para habilitar a mudança de data.' : 'Erro ao carregar contas a pagar.'}</li>`;
     contasPagarListaContasCadastradasElemento.innerHTML = '';
     return;
   }
 
   const ajustesMap = new Map(ajustesRows.map((a) => [`${a.conta_id}|${a.data}`, Number(a.valor)]));
+  contasPagarDadosCarregados = { contas, exdatesRows, parcelasRows, remarcacoesRows };
 
   const pagamentosMap = new Map(pagos.map((p) => [`${p.conta_id}|${p.data}`, p]));
   emprestimoSaldoAtual = calcularSaldoDivida(emprestimoRows);
@@ -1581,7 +1662,7 @@ async function carregarContasPagar() {
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
   const saldoCaixa = calcularSaldoCaixa(caixaRows);
-  const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows);
+  const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldoCaixa, aluguelAbertoCaixa?.valor);
   caixaCasaSaldoTotalElemento.textContent = formatMoney(saldoCaixa);
   caixaCasaSaldoTotalElemento.classList.toggle('negativo', saldoCaixa < 0);
@@ -1610,19 +1691,21 @@ async function carregarContasPagar() {
     if (conta.tipo === 'parcelado') {
       ocorrencias = parcelasRows
         .filter((p) => p.conta_id === conta.id)
-        .map((p) => ({ data: p.data, valor: Number(p.valor) }));
+        .map((p) => ({ data: p.data, dataOriginal: p.data, valor: Number(p.valor) }));
     } else {
       const exdatesDaConta = new Set(
         exdatesRows.filter((e) => e.conta_id === conta.id).map((e) => e.data)
       );
-      ocorrencias = gerarOcorrenciasRecorrenteParaExibir(conta, exdatesDaConta, 3)
-        .map((data) => ({
+      const datas = gerarOcorrenciasRecorrenteParaExibir(conta, exdatesDaConta, 3);
+      ocorrencias = aplicarRemarcacoesConta(conta.id, datas, remarcacoesRows)
+        .map(({ data, dataOriginal }) => ({
           data,
+          dataOriginal,
           valor: ajustesMap.get(`${conta.id}|${data}`) ?? Number(conta.valor),
         }));
     }
 
-    ocorrencias.forEach(({ data, valor }) => {
+    ocorrencias.forEach(({ data, dataOriginal, valor }) => {
       const valorOriginal = valor;
       const chave = `${conta.id}|${data}`;
       const pagamento = pagamentosMap.get(chave);
@@ -1633,6 +1716,7 @@ async function carregarContasPagar() {
       ocorrenciasParaExibir.push({
         conta,
         data,
+        dataOriginal,
         valor: valorRestante,
         valorOriginal,
         valorPago,
@@ -1737,17 +1821,17 @@ async function carregarContasPagar() {
   }
 
   function renderizarItemOcorrencia(ocorrencia) {
-    const { conta, data, valor, valorOriginal, valorPago, valorCaixaPago, valorRobertaPago, paga, atrasada } = ocorrencia;
+    const { conta, data, dataOriginal, valor, valorOriginal, valorPago, valorCaixaPago, valorRobertaPago, paga, atrasada } = ocorrencia;
     const valorExibido = valorExibidoOcorrencia(ocorrencia);
     const parcial = valorPago > 0 && !paga;
     const botoesAcao = (paga || valorPago > 0) ? '' : `
-        <button type="button" class="botao-icone botao-icone-neutro contas-pagar-editar-botao" data-conta-id="${conta.id}" data-data="${data}" data-tipo="${conta.tipo}" data-valor="${valorOriginal}" aria-label="Editar valor" title="Editar valor">
+        <button type="button" class="botao-icone botao-icone-neutro contas-pagar-editar-botao" data-conta-id="${conta.id}" data-data="${data}" data-data-original="${dataOriginal}" data-tipo="${conta.tipo}" data-valor="${valorOriginal}" data-descricao="${conta.descricao}" aria-label="Editar valor ou data" title="Editar valor ou data">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
             <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
           </svg>
         </button>
-        <button type="button" class="botao-icone contas-pagar-pular-botao" data-conta-id="${conta.id}" data-data="${data}" data-tipo="${conta.tipo}" aria-label="Pular esta ocorrência" title="Pular esta ocorrência">
+        <button type="button" class="botao-icone contas-pagar-pular-botao" data-conta-id="${conta.id}" data-data="${data}" data-data-original="${dataOriginal}" data-tipo="${conta.tipo}" aria-label="Pular esta ocorrência" title="Pular esta ocorrência">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -2053,7 +2137,8 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
     if (pularBotao.dataset.tipo === 'parcelado') {
       await supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).delete().eq('conta_id', pularBotao.dataset.contaId).eq('data', pularBotao.dataset.data);
     } else {
-      await supabase.from(CONTAS_PAGAR_EXDATES_TABELA).insert({ conta_id: pularBotao.dataset.contaId, data: pularBotao.dataset.data });
+      // Pular uma ocorrência remarcada grava a data da regra, não a nova.
+      await supabase.from(CONTAS_PAGAR_EXDATES_TABELA).insert({ conta_id: pularBotao.dataset.contaId, data: pularBotao.dataset.dataOriginal });
     }
     await carregarContasPagar();
     return;
@@ -2061,11 +2146,21 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
 
   const editarBotao = e.target.closest('.contas-pagar-editar-botao');
   if (editarBotao) {
-    const { contaId, data, tipo, valor } = editarBotao.dataset;
-    const novoValor = await pedirValor({ titulo: 'Editar valor', rotulo: 'Novo valor', valorInicial: Number(valor) });
-    if (novoValor === null) return;
+    const { contaId, data, dataOriginal, valor, descricao } = editarBotao.dataset;
+    const conta = contasPagarDadosCarregados.contas.find((item) => item.id === contaId);
+    const resposta = await pedirValor({
+      titulo: `Editar ${descricao}`,
+      rotulo: 'Valor',
+      valorInicial: Number(valor),
+      dataInicial: data,
+      validarData: (dataNova) => (dataOcorrenciaOcupada(conta, data, dataOriginal, dataNova, contasPagarDadosCarregados)
+        ? 'Esta conta já tem uma ocorrência nessa data.'
+        : null),
+    });
+    if (resposta === null) return;
 
-    await gravarValorOcorrencia(contaId, data, tipo, novoValor);
+    const { error } = await gravarEdicaoOcorrencia(conta, data, dataOriginal, resposta.data, resposta.valor, Number(valor));
+    if (error) alert('Não foi possível salvar a ocorrência.');
     await carregarContasPagar();
   }
 });
@@ -2950,6 +3045,29 @@ function executarTestes() {
     const conta = { id: 'c1', data_inicio: '2024-01-20', dia_vencimento: 20 };
     igualJson(gerarOcorrenciasRecorrenteParaExibir(conta, new Set(), 3, '2024-09-21'),
       ['2024-01-20', '2024-02-20', '2024-03-20', '2024-04-20', '2024-05-20', '2024-06-20', '2024-07-20', '2024-08-20', '2024-09-20', '2024-10-20', '2024-11-20', '2024-12-20']);
+  });
+  teste('Remarcação — muda só a data da ocorrência indicada e guarda a da regra', () => {
+    igualJson(aplicarRemarcacoesConta('c1', ['2026-11-10', '2026-12-10'], [
+      { conta_id: 'c1', data_original: '2026-11-10', data: '2026-11-15' },
+      { conta_id: 'c2', data_original: '2026-12-10', data: '2026-12-20' },
+    ]), [
+      { data: '2026-11-15', dataOriginal: '2026-11-10' },
+      { data: '2026-12-10', dataOriginal: '2026-12-10' },
+    ]);
+  });
+  teste('Remarcação — recusa data de outra ocorrência da mesma conta', () => {
+    const mensal = { id: 'c1', tipo: 'recorrente', dia_vencimento: 10, data_inicio: '2026-01-10' };
+    const dados = { exdatesRows: [], parcelasRows: [], remarcacoesRows: [] };
+    igual(dataOcorrenciaOcupada(mensal, '2026-11-10', '2026-11-10', '2026-12-10', dados), true);
+    igual(dataOcorrenciaOcupada(mensal, '2026-11-10', '2026-11-10', '2026-12-11', dados), false);
+    // Dezembro pulado ou já remarcado deixa o dia 10 livre.
+    igual(dataOcorrenciaOcupada(mensal, '2026-11-10', '2026-11-10', '2026-12-10', { ...dados, exdatesRows: [{ conta_id: 'c1', data: '2026-12-10' }] }), false);
+    igual(dataOcorrenciaOcupada(mensal, '2026-11-10', '2026-11-10', '2026-12-10', { ...dados, remarcacoesRows: [{ conta_id: 'c1', data_original: '2026-12-10', data: '2026-12-15' }] }), false);
+    igual(dataOcorrenciaOcupada(mensal, '2026-11-10', '2026-11-10', '2026-12-15', { ...dados, remarcacoesRows: [{ conta_id: 'c1', data_original: '2026-12-10', data: '2026-12-15' }] }), true);
+    const parcelada = { id: 'p1', tipo: 'parcelado' };
+    const parcelas = { ...dados, parcelasRows: [{ conta_id: 'p1', data: '2026-11-05' }, { conta_id: 'p1', data: '2026-12-05' }] };
+    igual(dataOcorrenciaOcupada(parcelada, '2026-11-05', '2026-11-05', '2026-12-05', parcelas), true);
+    igual(dataOcorrenciaOcupada(parcelada, '2026-11-05', '2026-11-05', '2026-11-20', parcelas), false);
   });
   teste('Aluguel — escolhe a primeira ocorrência aberta e ignora nomes aproximados', () => {
     const contas = [
