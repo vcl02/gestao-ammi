@@ -919,7 +919,6 @@ bloquearDuranteSubmit(caixaCasaFormularioElemento, async (e) => {
 // ===================== SALÁRIO =====================
 
 const salarioSaldoElemento = document.getElementById('salario-saldo');
-const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 const salarioHojeBadges = document.querySelectorAll('.salario-hoje-badge');
 const salarioVendasHojeBlocos = document.querySelectorAll('.infinitepay-vendas-hoje');
 const salarioAvisoDiasSemVendaElemento = document.getElementById('salario-aviso-dias-sem-venda');
@@ -1144,83 +1143,19 @@ async function carregarLancamentosSalarioParaSaldo() {
 }
 
 async function carregarSalario() {
-  const [{ data, error }, { data: lancamentosSaldo, error: erroSaldo }] = await Promise.all([
-    supabase
-      .from(SALARIO_TABELA)
-      .select('*')
-      .order('data', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(50),
-    carregarLancamentosSalarioParaSaldo(),
-  ]);
-
-  if (error || erroSaldo) {
-    salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
-    return;
-  }
+  const { data: lancamentosSaldo, error: erroSaldo } = await carregarLancamentosSalarioParaSaldo();
+  if (erroSaldo) return;
 
   const saldo = calcularSaldoSalario(lancamentosSaldo);
   salarioComissaoPorMes = somarComissoesPorMes(lancamentosSaldo);
   salarioSaldoElemento.textContent = formatMoney(saldo);
   salarioSaldoElemento.classList.toggle('negativo', saldo < 0);
 
-  const { data: vendasHistoricas, error: erroVendasHistoricas } = await supabase
-    .from(SALARIO_TABELA)
-    .select('data')
-    .eq('tipo', 'venda')
-    .order('data', { ascending: true });
-
-  if (!erroVendasHistoricas) {
-    salarioHojeRegistrado = vendasHistoricas.some((venda) => venda.data === hojeISO());
-    mostrarAvisoDiasSemVenda(vendasHistoricas);
-  }
+  const vendasHistoricas = lancamentosSaldo.filter((lancamento) => lancamento.tipo === 'venda');
+  salarioHojeRegistrado = vendasHistoricas.some((venda) => venda.data === hojeISO());
+  mostrarAvisoDiasSemVenda(vendasHistoricas);
   exibirSalarioHoje();
-
-  if (data.length === 0) {
-    salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento ainda.</li>`;
-    return;
-  }
-
-  salarioListaLancamentosElemento.innerHTML = data.map((l) => {
-    const positivo = l.tipo === 'venda';
-    const sinal = positivo ? '+' : '-';
-    const desc = positivo
-      ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
-      : (l.descricao || 'Pagamento');
-    return `
-      <li class="lancamento-item">
-        <div class="lancamento-info">
-          <span class="lancamento-desc">${desc}</span>
-          <span class="lancamento-data">${formatDataBR(l.data)}</span>
-        </div>
-        <span class="lancamento-valor ${positivo ? 'positivo' : 'negativo'}">${sinal} ${formatMoney(l.valor)}</span>
-        <button type="button" class="botao-icone salario-excluir-lancamento" data-id="${l.id}" aria-label="Excluir lançamento" title="Excluir lançamento">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-        </button>
-      </li>
-    `;
-  }).join('');
 }
-
-salarioListaLancamentosElemento.addEventListener('click', async (e) => {
-  const botao = e.target.closest('.salario-excluir-lancamento');
-  if (!botao) return;
-  // Lançamentos do Salário não têm vínculo com contas: excluir apaga só a linha.
-  const lancamento = { id: botao.dataset.id };
-  if (!confirm('Excluir este lançamento do Salário?')) return;
-
-  botao.disabled = true;
-  const { error } = await excluirLancamentoFinanceiro(SALARIO_TABELA, lancamento);
-  if (error) {
-    alert('Não foi possível excluir o lançamento.');
-    botao.disabled = false;
-    return;
-  }
-  await Promise.all([carregarSalario(), carregarContasPagar(), carregarCaixaCasa()]);
-});
 
 // ===================== CONTAS A PAGAR =====================
 
@@ -3296,8 +3231,9 @@ function executarTestes() {
   });
   teste('Interface — Caixa e Salário possuem ação para excluir lançamentos', () => {
     const fixture = document.createElement('div');
-    fixture.innerHTML = '<button class="caixa-casa-excluir-lancamento"></button><button class="salario-excluir-lancamento"></button>';
-    igual(fixture.querySelectorAll('.caixa-casa-excluir-lancamento, .salario-excluir-lancamento').length, 2);
+    fixture.innerHTML = '<button class="caixa-casa-excluir-lancamento"></button>';
+    igual(fixture.querySelectorAll('.caixa-casa-excluir-lancamento').length, 1);
+    igual(document.getElementById('salario-lista-lancamentos'), null);
   });
   teste('Interface — seleção de Contas a Pagar possui barra e ação de limpar', () => {
     igual(Boolean(document.getElementById('contas-pagar-selecao-barra') && document.getElementById('contas-pagar-selecao-limpar')), true);

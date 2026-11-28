@@ -338,8 +338,7 @@ Não há como alterar pela interface — mudar exige editar o código.
 ### Salário hoje (badge do topo)
 
 O Salário não tem formulários de venda nem de pagamento (retirados em
-28/11/2026, sem mudança no banco); o card mostra só o saldo e os últimos
-lançamentos. O registro do dia fica no topo, num badge verde **Salário hoje**,
+28/11/2026, sem mudança no banco); o card mostra só o saldo. O registro do dia fica no topo, num badge verde **Salário hoje**,
 ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
 
 - Valor: 15% (com o teto) do **líquido vendido hoje** na InfinitePay. Sessão
@@ -389,11 +388,10 @@ significa que ela recebeu adiantado, além do que foi comissionado até então.
 O saldo considera **todo o histórico** de lançamentos, inclusive quando a
 lista da tela está limitada aos 50 mais recentes.
 
-### Rótulo na lista
+### Sem lista de lançamentos
 
-Uma venda sem descrição aparece como `Comissão (venda de R$ X)`, onde X é o
-`venda_base`. Com descrição preenchida, a descrição substitui esse texto —
-e o valor da venda base deixa de aparecer na lista.
+O Salário não mostra lista de lançamentos (retirada em 28/11/2026): o card tem
+só o saldo. Um registro errado só pode ser apagado direto no banco.
 
 ### Aviso de pagamentos não registrados
 
@@ -1130,11 +1128,10 @@ internos das tabelas financeiras.
 
 ### Edição e exclusão de lançamentos
 
-Lançamentos de Caixa Casa, Salário e movimentos do Empréstimo e da
-Roberta não podem ser editados, mas podem ser excluídos pela lixeira de cada linha, após
-confirmação. Uma venda excluída
-retira sua comissão do saldo do Salário; excluir um pagamento devolve o valor
-ao saldo; e excluir uma entrada ou saída recalcula o Caixa Casa.
+Lançamentos de Caixa Casa e movimentos do Empréstimo e da Roberta não podem
+ser editados, mas podem ser excluídos pela lixeira de cada linha, após
+confirmação. Excluir uma entrada ou saída recalcula o Caixa Casa. O Salário
+não tem mais lista nem lixeira (ver [Sem lista de lançamentos](#sem-lista-de-lançamentos)).
 
 Se a linha foi criada automaticamente ao pagar uma conta, a lixeira desmarca
 a ocorrência em Contas a Pagar. A cascata remove todos os efeitos automáticos
@@ -1201,11 +1198,10 @@ Registradas aqui para não serem "descobertas" como bug no futuro.
 Caixa Casa carrega apenas os **50 lançamentos mais recentes**, e o saldo é
 calculado sobre esses 50. Quando passar de 50 lançamentos, **o saldo exibido
 deixa de ser o saldo real** — passa a ser o saldo dos últimos 50. No Salário,
-a lista continua limitada a 50 itens, mas o saldo é calculado com o histórico
-inteiro.
+o saldo é calculado com o histórico inteiro.
 
 Se o Caixa Casa também precisar exibir o saldo histórico real, será necessário
-separar a lista limitada do cálculo completo, como já ocorre no Salário.
+separar a lista limitada do cálculo completo, como o Salário faz.
 
 ### Comissão e teto são fixos no código
 
