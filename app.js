@@ -1060,7 +1060,7 @@ async function carregarSalario() {
           <span class="lancamento-data">${formatDataBR(l.data)}</span>
         </div>
         <span class="lancamento-valor ${positivo ? 'positivo' : 'negativo'}">${sinal} ${formatMoney(l.valor)}</span>
-        <button type="button" class="botao-icone salario-excluir-lancamento" data-id="${l.id}" data-conta-id="${l.conta_pagar_id || ''}" data-data-ocorrencia="${l.data_ocorrencia || ''}" aria-label="Excluir lançamento" title="Excluir lançamento">
+        <button type="button" class="botao-icone salario-excluir-lancamento" data-id="${l.id}" aria-label="Excluir lançamento" title="Excluir lançamento">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -1074,16 +1074,9 @@ async function carregarSalario() {
 salarioListaLancamentosElemento.addEventListener('click', async (e) => {
   const botao = e.target.closest('.salario-excluir-lancamento');
   if (!botao) return;
-  const lancamento = {
-    id: botao.dataset.id,
-    conta_pagar_id: botao.dataset.contaId || null,
-    data_ocorrencia: botao.dataset.dataOcorrencia || null,
-  };
-  const vinculado = Boolean(lancamento.conta_pagar_id && lancamento.data_ocorrencia);
-  const mensagem = vinculado
-    ? 'Excluir este lançamento e desfazer o pagamento da conta vinculada?'
-    : 'Excluir este lançamento do Salário?';
-  if (!confirm(mensagem)) return;
+  // Lançamentos do Salário não têm vínculo com contas: excluir apaga só a linha.
+  const lancamento = { id: botao.dataset.id };
+  if (!confirm('Excluir este lançamento do Salário?')) return;
 
   botao.disabled = true;
   const { error } = await excluirLancamentoFinanceiro(SALARIO_TABELA, lancamento);
