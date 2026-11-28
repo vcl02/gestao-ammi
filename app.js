@@ -550,6 +550,14 @@ function totalAtrasadasNoResumoSemanal(ocorrencias, hoje) {
     .reduce((total, ocorrencia) => total + valorExibidoOcorrencia(ocorrencia), 0));
 }
 
+// Pendências do primeiro card: atrasadas + as da semana mostrada. Uma atrasada que
+// cai na própria semana mostrada entra uma vez só, como atrasada.
+function pendenciasPrimeiroCardContasPagar(ocorrencias, itensDaSemana, hoje) {
+  return [...new Set(ocorrencias.filter((ocorrencia) => ocorrencia.data < hoje).concat(itensDaSemana))]
+    .filter(entraNoResumoSemanal)
+    .map((ocorrencia) => ({ data: ocorrencia.data, valor: valorExibidoOcorrencia(ocorrencia) }));
+}
+
 // Data de hoje (YYYY-MM-DD) no fuso America/Sao_Paulo. Use sempre esta função,
 // nunca `new Date()` direto: o fuso do aparelho pode mudar o "hoje".
 // Datas são comparadas como string YYYY-MM-DD.
@@ -1222,6 +1230,9 @@ const contasPagarTotalMesGeralElemento = document.getElementById('contas-pagar-t
 const contasPagarTotalSemanaAtualElemento = document.getElementById('contas-pagar-total-semana-atual');
 // Valor bruto do primeiro card (atrasadas + semana), antes do desconto do Saldo InfinitePay.
 let contasPagarTotalPrimeiroCard = null;
+// Pendências do primeiro card ({ data, valor } já com o Caixa Casa no aluguel), para o check de contas cobertas.
+let contasPagarPendenciasPrimeiroCard = [];
+const contasPagarCobertoElemento = document.getElementById('contas-pagar-coberto');
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
@@ -1674,6 +1685,7 @@ async function carregarContasPagar() {
     contasPagarTotalMesGeralElemento.textContent = formatMoney(0);
     contasPagarTotalSemanaAtualElemento.textContent = formatMoney(0);
     contasPagarTotalPrimeiroCard = 0;
+    contasPagarPendenciasPrimeiroCard = [];
     atualizarAbatimentoInfinitepayContasPagar();
     contasPagarTotalProximaSemanaElemento.textContent = formatMoney(0);
     contasPagarRotuloSemanaAtualElemento.textContent = 'Esta semana';
@@ -1804,7 +1816,9 @@ async function carregarContasPagar() {
   const proximaSemana = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAtual.dataRef).data, semanaAtual.saltos + 1);
   const totalAtrasadas = totalAtrasadasNoResumoSemanal(ocorrenciasResumoSemanal, hoje);
 
-  contasPagarTotalPrimeiroCard = round2(semanaAtual.total + totalAtrasadas);
+  const grupoPrimeiroCard = gruposSemanaTodos.find((g) => g.ano === semanaAtual.ano && g.mes === semanaAtual.mes && g.semana === semanaAtual.semana);
+  contasPagarPendenciasPrimeiroCard = pendenciasPrimeiroCardContasPagar(ocorrenciasResumoSemanal, grupoPrimeiroCard?.itens ?? [], hoje);
+  contasPagarTotalPrimeiroCard = round2(contasPagarPendenciasPrimeiroCard.reduce((total, pendencia) => total + pendencia.valor, 0));
   atualizarAbatimentoInfinitepayContasPagar();
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(proximaSemana.total);
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
@@ -2477,6 +2491,8 @@ const infinitepayJanelaValidadesElemento = document.getElementById('infinitepay-
 const infinitepayFormularioElemento = document.getElementById('infinitepay-formulario');
 const infinitepayFormularioErroElemento = document.getElementById('infinitepay-formulario-erro');
 let infinitepaySaldoAtual = null;
+// Acumulado a receber até cada dia ({ 'AAAA-MM-DD': valor }); null sem resposta completa.
+let infinitepayAReceberAcumulado = null;
 // Resposta do cartão (ok, cache com a última leitura, ou erro); null até a primeira consulta.
 let infinitepayCartaoAtual = null;
 
@@ -2519,6 +2535,20 @@ function calcularContasPagarAposSaldoInfinitepay(totalContas, saldo) {
   return { restante: round2(totalContas - abatimento), abatimento };
 }
 
+// Diz se as pendências do primeiro card de Contas a Pagar estão cobertas: cada conta,
+// na ordem da data, cabe no Saldo InfinitePay mais o que entra de amanhã até o vencimento
+// dela. O aluguel já chega com o Caixa Casa descontado; vencidas e de hoje usam só o saldo.
+function contasPagarCobertas(pendencias, saldo, acumuladoAReceber) {
+  const dias = Object.keys(acumuladoAReceber || {}).sort();
+  let necessario = 0;
+  return [...pendencias].sort((a, b) => a.data.localeCompare(b.data)).every((pendencia) => {
+    necessario += pendencia.valor;
+    const diaAReceber = dias.filter((dia) => dia <= pendencia.data).pop();
+    const aReceber = diaAReceber ? acumuladoAReceber[diaAReceber] : 0;
+    return round2(necessario) <= round2(Math.max(saldo || 0, 0) + aReceber);
+  });
+}
+
 // Classifica uma data de expiração: vencida, perto (dentro do limite de alerta) ou ok.
 function situacaoValidade(expiraEmIso, agoraMs, limiteAlertaMs) {
   if (!expiraEmIso) return null;
@@ -2535,6 +2565,7 @@ function formatarDataHoraCurta(iso) {
 // Mostra o primeiro card de Contas a Pagar já com o saldo descontado, quando o saldo e as contas chegaram.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
+  contasPagarCobertoElemento.hidden = !contasPagarCobertas(contasPagarPendenciasPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
   const abatimentoElemento = document.getElementById('contas-pagar-abatimento-infinitepay');
   if (infinitepaySaldoAtual === null) {
     contasPagarTotalSemanaAtualElemento.textContent = formatMoney(contasPagarTotalPrimeiroCard);
@@ -2575,6 +2606,9 @@ function exibirValidadesInfinitepay(validades) {
 function exibirSaldoInfinitepay(resposta) {
   const { texto, alerta } = textoSaldoInfinitepay(resposta);
   infinitepaySaldoAtual = resposta?.estado === 'ok' ? resposta.saldo : null;
+  infinitepayAReceberAcumulado = resposta?.estado === 'ok' && resposta.a_receber?.estado === 'ok'
+    ? resposta.a_receber.acumulado ?? null
+    : null;
   infinitepaySaldoBotoes.forEach((botao) => {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
@@ -3281,6 +3315,25 @@ function executarTestes() {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 1500), { restante: 0, abatimento: 1000 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, -20), { restante: 1000, abatimento: 0 });
+  });
+  teste('Contas a Pagar — atrasada da semana mostrada conta uma vez só no primeiro card', () => {
+    const atrasada = { data: '2026-11-23', valor: 100, paga: false };
+    const daSemana = { data: '2026-11-27', valor: 50, paga: false };
+    const paga = { data: '2026-11-24', valor: 30, paga: true };
+    const antiga = { data: '2026-11-10', valor: 20, paga: false };
+    const pendencias = pendenciasPrimeiroCardContasPagar([antiga, atrasada, paga, daSemana], [atrasada, paga, daSemana], '2026-11-25');
+    igual(round2(pendencias.reduce((total, pendencia) => total + pendencia.valor, 0)), 170);
+  });
+  teste('Contas a Pagar — check de cobertas soma saldo e o que entra até cada vencimento', () => {
+    const pendencias = [{ data: '2026-11-29', valor: 350 }, { data: '2026-11-30', valor: 314.53 }];
+    const acumulado = { '2026-11-29': 0, '2026-11-30': 138.77, '2026-12-01': 138.77, '2026-12-02': 138.77 };
+    igual(contasPagarCobertas(pendencias, 568.95, acumulado), true);
+    // Sem o que entra até o dia 30, o saldo não cobre a segunda conta.
+    igual(contasPagarCobertas(pendencias, 568.95, { '2026-12-01': 138.77 }), false);
+    igual(contasPagarCobertas(pendencias, 568.95, null), false);
+    // Dinheiro que entra depois não cobre a conta que vence antes.
+    igual(contasPagarCobertas([{ data: '2026-11-29', valor: 600 }], 568.95, acumulado), false);
+    igual(contasPagarCobertas([], null, null), true);
   });
   teste('InfinitePay — validade vencida, perto do limite ou com folga', () => {
     const agora = Date.parse('2026-11-28T12:00:00Z');
