@@ -129,8 +129,9 @@ seguem um só padrão visual:
 - **Valor em cima, rótulo cinza embaixo**, centralizados.
 - O valor principal tem sempre o mesmo tamanho. Quando há um segundo valor
   (Caixa Casa e Contas a Pagar), ele fica ao lado, menor e em cinza.
-- Etiquetas de desconto (*−R$ X do Aluguel*, *−R$ X do Saldo*) e o resumo
-  "pago no mês" ficam no **rodapé** do card, abaixo dos valores.
+- Etiquetas de desconto (*−R$ X do Aluguel*, *−R$ X do Saldo*) ficam no
+  **rodapé** do card, abaixo dos valores. O resumo "pago no mês" de Contas a
+  Pagar fica no **topo** do card, acima dos valores.
 - Todos os cards têm a mesma altura mínima. Se faltar largura, o segundo
   valor desce inteiro para a linha de baixo; o número nunca quebra no meio.
 
@@ -161,7 +162,7 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
   taxas de venda da InfinitePay.
 - **A receber:** ao lado do Saldo, no mesmo estilo, um segundo bloco mostra
   quanto a InfinitePay vai depositar **de amanhã até amanhã + 3 dias** (4 dias
-  corridos, no fuso de São Paulo), com o período abaixo (*29/11 a 02/12*). Os
+  corridos, no fuso de São Paulo); o período não aparece na tela. Os
   4 dias cobrem o pior caso: a venda de sexta cai 3 dias depois. Usa o mesmo
   token do saldo, sem colar nada novo; vem da requisição `payments_overview`
   do painel (`since` = amanhã, `until` = amanhã + 3). O valor é o
@@ -651,8 +652,7 @@ O topo do módulo mostra dois números lado a lado, ambos representando
 - **Primeiro número** — em destaque, é o principal.
 - **Segundo número** — ao lado, menor e em cinza, secundário.
 
-No rodapé, abaixo da etiqueta do Saldo (quando houver), um subtítulo menor
-mostra o resumo do mês inteiro:
+Acima dos números, um subtítulo menor mostra o resumo do mês inteiro:
 
 ```
 R$ X pago de R$ Y no mês

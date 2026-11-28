@@ -2390,23 +2390,18 @@ function textoSaldoInfinitepay(resposta) {
   return { texto: INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
 }
 
-// Texto do bloco "A receber": valor e período (dd/mm a dd/mm), ou o problema encontrado.
+// Texto do bloco "A receber": o valor, ou o problema encontrado.
 function textoAReceberInfinitepay(aReceber) {
-  const curta = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
-  const periodo = aReceber?.periodo ? `${curta(aReceber.periodo.since)} a ${curta(aReceber.periodo.until)}` : '';
-  if (aReceber?.estado === 'ok') return { texto: formatMoney(aReceber.valor), periodo, alerta: false };
-  if (!aReceber) return { texto: '—', periodo, alerta: false };
-  return { texto: INFINITEPAY_MENSAGENS[aReceber.estado] || INFINITEPAY_MENSAGENS.erro, periodo, alerta: true };
+  if (aReceber?.estado === 'ok') return { texto: formatMoney(aReceber.valor), alerta: false };
+  if (!aReceber) return { texto: '—', alerta: false };
+  return { texto: INFINITEPAY_MENSAGENS[aReceber.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
 }
 
 // Mostra o "A receber" (mobile e desktop); com formato desconhecido, a estrutura vai para a janela.
 function exibirAReceberInfinitepay(aReceber) {
-  const { texto, periodo, alerta } = textoAReceberInfinitepay(aReceber);
+  const { texto, alerta } = textoAReceberInfinitepay(aReceber);
   infinitepayReceberBlocos.forEach((bloco) => {
     bloco.querySelector('.infinitepay-receber-valor').textContent = texto;
-    const linhaPeriodo = bloco.querySelector('.infinitepay-receber-periodo');
-    linhaPeriodo.textContent = periodo;
-    linhaPeriodo.hidden = !periodo;
     bloco.classList.toggle('infinitepay-receber-alerta', alerta);
   });
   if (aReceber?.formato) console.info('InfinitePay a receber — formato:', JSON.stringify(aReceber.formato));
@@ -2977,6 +2972,8 @@ function executarTestes() {
       igual(valor.nextElementSibling.classList.contains('saldo-rotulo'), true);
     });
     igual(document.querySelectorAll('.saldo-rotulo-destaque').length, 0);
+    // O "pago no mês" de Contas a Pagar fica no topo do card.
+    igual(document.getElementById('contas-pagar-total-mes-pago').closest('.saldo-subtitulo') === document.getElementById('contas-pagar-total-semana-atual').closest('.saldo-bloco').firstElementChild, true);
     ['caixa-casa-abatimento-aluguel', 'contas-pagar-abatimento-infinitepay'].forEach((id) => {
       igual(document.getElementById(id).parentElement.classList.contains('saldo-bloco'), true);
     });
@@ -3127,12 +3124,12 @@ function executarTestes() {
     igualJson(textoSaldoInfinitepay({ estado: 'sessao_expirada' }), { texto: 'Sessão expirada, cole o cURL de novo', alerta: true });
     igual(textoSaldoInfinitepay(null).alerta, true);
   });
-  teste('InfinitePay — A receber mostra valor e período curto', () => {
+  teste('InfinitePay — A receber mostra só o valor', () => {
     const ok = textoAReceberInfinitepay({ estado: 'ok', valor: 1234.5, periodo: { since: '2026-11-29', until: '2026-12-02' } });
     igual(ok.texto, formatMoney(1234.5));
-    igual(ok.periodo, '29/11 a 02/12');
     igual(ok.alerta, false);
-    const desconhecido = textoAReceberInfinitepay({ estado: 'formato_desconhecido', periodo: { since: '2026-11-29', until: '2026-12-02' } });
+    igual(document.querySelectorAll('.infinitepay-receber-periodo').length, 0);
+    const desconhecido = textoAReceberInfinitepay({ estado: 'formato_desconhecido' });
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
   });
