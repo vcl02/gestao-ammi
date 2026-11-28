@@ -251,8 +251,7 @@ select {
   color: var(--texto);
 }
 
-button[type="submit"],
-#salario-registrar-pagamento-botao {
+button[type="submit"] {
   width: 100%;
   margin-top: var(--espaco-bloco);
   padding: 14px;
@@ -265,13 +264,11 @@ button[type="submit"],
   cursor: pointer;
 }
 
-button[type="submit"]:active,
-#salario-registrar-pagamento-botao:active {
+button[type="submit"]:active {
   opacity: 0.85;
 }
 
-button[type="submit"]:disabled,
-#salario-registrar-pagamento-botao:disabled {
+button[type="submit"]:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -298,27 +295,6 @@ button[type="submit"]:disabled,
 .rotulo-com-acao .botao-link {
   padding: 0;
   font-size: var(--fonte-rotulo);
-}
-
-/* Salário de hoje: valor do dia e o botão que registra venda e pagamento */
-.salario-hoje {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: var(--espaco-pagina);
-  background: var(--fundo-bloco);
-  box-shadow: var(--sombra);
-}
-
-.salario-hoje .salario-hoje-valor {
-  color: var(--texto);
-}
-
-.salario-hoje .salario-hoje-alerta {
-  font-size: var(--fonte-rotulo);
-  color: var(--perigo);
-  white-space: normal;
-  text-align: center;
 }
 
 /* Modal de pagamentos não registrados: vendas do dia e o campo do pagamento */
@@ -1069,7 +1045,8 @@ button[type="submit"]:disabled,
 
 .infinitepay-saldo-botao,
 .infinitepay-receber,
-.infinitepay-vendas-hoje {
+.infinitepay-vendas-hoje,
+.salario-hoje-badge {
   flex: 1 1 140px;
   min-width: 0;
   display: flex;
@@ -1109,7 +1086,8 @@ button[type="submit"]:disabled,
 
 .infinitepay-saldo-alerta .infinitepay-saldo-valor,
 .infinitepay-receber-alerta .infinitepay-receber-valor,
-.infinitepay-vendas-hoje-alerta .infinitepay-receber-valor {
+.infinitepay-vendas-hoje-alerta .infinitepay-receber-valor,
+.salario-hoje-badge-alerta .infinitepay-receber-valor {
   font-size: var(--fonte-rotulo);
   font-weight: 600;
   color: var(--perigo);
@@ -1117,6 +1095,33 @@ button[type="submit"]:disabled,
 
 .infinitepay-validade {
   font-size: var(--fonte-pequena);
+}
+
+/* Salário hoje: badge especial, em verde, que registra a venda e o pagamento do dia */
+.salario-hoje-badge {
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.24), rgba(74, 222, 128, 0.04)), var(--fundo-bloco);
+  border-color: rgba(74, 222, 128, 0.6);
+}
+
+.salario-hoje-badge .infinitepay-saldo-rotulo {
+  color: var(--sucesso);
+}
+
+.salario-hoje-badge:not(:disabled):hover {
+  border-color: var(--sucesso);
+}
+
+.salario-hoje-badge:disabled {
+  cursor: default;
+}
+
+.salario-hoje-badge-situacao {
+  font-size: var(--fonte-pequena);
+  color: var(--texto-suave);
+}
+
+.salario-hoje-badge-situacao:empty {
+  display: none;
 }
 
 /* Atualizar fica ao lado do Sair, no mesmo estilo, na cor da marca */
@@ -1265,7 +1270,7 @@ button[type="submit"]:disabled,
 
   .infinitepay-blocos-desktop > * {
     flex: 0 0 auto;
-    min-width: 180px;
+    min-width: 160px;
     padding: var(--espaco-item) var(--espaco-pagina);
   }
 

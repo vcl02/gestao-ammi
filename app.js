@@ -674,12 +674,8 @@ const views = {
 
 const gradeDesktopElemento = document.getElementById('grade-desktop');
 
-function telaInicialAposLogin(ehMobile = window.matchMedia('(max-width: 899px)').matches) {
-  return ehMobile ? 'salario' : 'home';
-}
-
 function abrirTelaInicialAposLogin() {
-  showView(telaInicialAposLogin());
+  showView('home');
 }
 
 function showView(name) {
@@ -924,9 +920,7 @@ bloquearDuranteSubmit(caixaCasaFormularioElemento, async (e) => {
 
 const salarioSaldoElemento = document.getElementById('salario-saldo');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
-const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
-const salarioRegistrarPagamentoBotaoElemento = document.getElementById('salario-registrar-pagamento-botao');
-const salarioRegistrarPagamentoErroElemento = document.getElementById('salario-registrar-pagamento-erro');
+const salarioHojeBadges = document.querySelectorAll('.salario-hoje-badge');
 const salarioVendasHojeBlocos = document.querySelectorAll('.infinitepay-vendas-hoje');
 const salarioAvisoDiasSemVendaElemento = document.getElementById('salario-aviso-dias-sem-venda');
 const salarioAvisoDiasSemVendaFecharElemento = document.getElementById('salario-aviso-dias-sem-venda-fechar');
@@ -965,24 +959,30 @@ document.querySelectorAll('.aba-botao').forEach((botao) => {
   });
 });
 
-// Mostra as vendas de hoje no badge do topo e o salário de hoje (15% com teto) no Salário,
-// e libera o botão "Registrar pagamento" só quando há vendas e o dia ainda não foi registrado.
+// Mostra no topo as vendas de hoje e o badge "Salário hoje" (15% com teto), que só fica
+// clicável quando há vendas e o dia ainda não foi registrado.
 function exibirSalarioHoje() {
   const hoje = hojeISO();
   const ok = salarioVendasHoje?.estado === 'ok';
   const textoErro = salarioVendasHoje ? textoErroVendasInfinitepay(salarioVendasHoje) : '…';
+  const alerta = Boolean(salarioVendasHoje) && !ok;
 
   salarioVendasHojeBlocos.forEach((bloco) => {
     bloco.querySelector('.infinitepay-receber-valor').textContent = ok ? formatMoney(salarioVendasHoje.liquido) : textoErro;
-    bloco.classList.toggle('infinitepay-vendas-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
+    bloco.classList.toggle('infinitepay-vendas-hoje-alerta', alerta);
   });
 
-  salarioHojeValorElemento.textContent = ok
-    ? formatMoney(calcularComissao(salarioVendasHoje.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje))
-    : textoErro;
-  salarioHojeValorElemento.classList.toggle('salario-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
-  salarioRegistrarPagamentoBotaoElemento.textContent = salarioHojeRegistrado ? 'Pagamento de hoje registrado' : 'Registrar pagamento';
-  salarioRegistrarPagamentoBotaoElemento.disabled = !ok || salarioHojeRegistrado || salarioVendasHoje.liquido <= 0;
+  const salario = ok ? calcularComissao(salarioVendasHoje.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje) : null;
+  const podeRegistrar = ok && !salarioHojeRegistrado && salarioVendasHoje.liquido > 0;
+  let situacao = '';
+  if (ok && salarioHojeRegistrado) situacao = 'Registrado ✓';
+  else if (podeRegistrar) situacao = 'Toque para registrar';
+  salarioHojeBadges.forEach((badge) => {
+    badge.querySelector('.infinitepay-receber-valor').textContent = ok ? formatMoney(salario) : textoErro;
+    badge.querySelector('.salario-hoje-badge-situacao').textContent = situacao;
+    badge.classList.toggle('salario-hoje-badge-alerta', alerta);
+    badge.disabled = !podeRegistrar;
+  });
 }
 
 // Busca na InfinitePay o líquido vendido hoje, para o badge do topo e o salário de hoje.
@@ -1001,12 +1001,10 @@ async function registrarPagamentoDoDia(vendaBase, data, valorPago) {
   return error ? 'Erro ao salvar. Tente novamente.' : null;
 }
 
-// Botão "Registrar pagamento": busca o valor atualizado de hoje, pede confirmação
-// do pagamento (pré-preenchido com o salário, editável para pagar menos) e grava.
-salarioRegistrarPagamentoBotaoElemento.addEventListener('click', async () => {
-  salarioRegistrarPagamentoErroElemento.hidden = true;
-  salarioRegistrarPagamentoBotaoElemento.disabled = true;
-  salarioRegistrarPagamentoBotaoElemento.textContent = 'Buscando vendas…';
+// Badge "Salário hoje": busca o valor atualizado de hoje, pede confirmação do
+// pagamento (pré-preenchido com o salário, editável para pagar menos) e grava.
+async function registrarPagamentoDeHoje() {
+  salarioHojeBadges.forEach((badge) => { badge.disabled = true; });
   const vendas = await carregarVendasHojeInfinitepay();
   if (vendas?.estado !== 'ok' || vendas.liquido <= 0 || salarioHojeRegistrado) return;
 
@@ -1014,20 +1012,19 @@ salarioRegistrarPagamentoBotaoElemento.addEventListener('click', async () => {
   const salario = calcularComissao(vendas.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje);
   const valorPago = await pedirValor({
     titulo: 'Registrar pagamento',
-    rotulo: `Pagamento de hoje (salário ${formatMoney(salario)})`,
+    rotulo: `Pagamento de hoje (salário ${formatMoney(salario)} sobre ${formatMoney(vendas.liquido)})`,
     valorInicial: salario,
     permitirZero: true,
   });
   if (valorPago === null) return;
 
-  salarioRegistrarPagamentoBotaoElemento.disabled = true;
+  salarioHojeBadges.forEach((badge) => { badge.disabled = true; });
   const erro = await registrarPagamentoDoDia(vendas.liquido, hoje, valorPago);
-  if (erro) {
-    salarioRegistrarPagamentoErroElemento.textContent = erro;
-    salarioRegistrarPagamentoErroElemento.hidden = false;
-  }
+  if (erro) alert(erro);
   await carregarSalario();
-});
+}
+
+salarioHojeBadges.forEach((badge) => badge.addEventListener('click', registrarPagamentoDeHoje));
 
 // Busca as vendas do dia mostrado no aviso e prepara o pagamento (pré-preenchido com o salário).
 async function buscarVendasDoDiaEsquecido() {
@@ -3164,11 +3161,9 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — mobile inicia no Salário, só com o salário de hoje e o botão Registrar pagamento', () => {
-    igual(telaInicialAposLogin(true), 'salario');
-    igual(telaInicialAposLogin(false), 'home');
+  teste('Interface — Salário hoje fica no topo como badge e o Salário não tem formulário', () => {
+    igual(document.querySelectorAll('.infinitepay-blocos .salario-hoje-badge').length, 2);
     igual(document.querySelectorAll('#view-salario form').length, 0);
-    igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-registrar-pagamento-botao')), true);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
     igualJson(dadosVendaEsquecida(0, '2026-11-02'), {

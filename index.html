@@ -82,6 +82,12 @@
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
+      <!-- Salário hoje: 15% das vendas de hoje; o toque registra a venda e o pagamento do dia -->
+      <button type="button" class="salario-hoje-badge" title="Registrar o pagamento do salário de hoje" disabled>
+        <span class="infinitepay-saldo-rotulo">Salário hoje</span>
+        <span class="infinitepay-receber-valor">…</span>
+        <span class="salario-hoje-badge-situacao"></span>
+      </button>
     </div>
 
     <nav class="menu">
@@ -135,6 +141,11 @@
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
+      <button type="button" class="salario-hoje-badge" title="Registrar o pagamento do salário de hoje" disabled>
+        <span class="infinitepay-saldo-rotulo">Salário hoje</span>
+        <span class="infinitepay-receber-valor">…</span>
+        <span class="salario-hoje-badge-situacao"></span>
+      </button>
     </div>
 
     <!-- ===================== CAIXA CASA =====================
@@ -218,14 +229,6 @@
             <span class="saldo-rotulo">Saldo da conta</span>
           </span>
         </div>
-      </section>
-
-      <!-- Salário de hoje: 15% do líquido vendido hoje; o botão registra a venda e o pagamento -->
-      <section class="bloco salario-hoje" aria-label="Salário de hoje">
-        <span class="saldo-rotulo">Salário de hoje</span>
-        <span id="salario-hoje-valor" class="saldo-valor-secundario salario-hoje-valor">…</span>
-        <button type="button" id="salario-registrar-pagamento-botao" disabled>Registrar pagamento</button>
-        <p id="salario-registrar-pagamento-erro" class="erro" hidden></p>
       </section>
 
       <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
