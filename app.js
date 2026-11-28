@@ -1232,6 +1232,8 @@ const contasPagarTotalSemanaAtualElemento = document.getElementById('contas-paga
 let contasPagarTotalPrimeiroCard = null;
 // Pendências do primeiro card ({ data, valor } já com o Caixa Casa no aluguel), para o check de contas cobertas.
 let contasPagarPendenciasPrimeiroCard = [];
+// Valor bruto do segundo card, antes do desconto da sobra.
+let contasPagarTotalSegundoCard = 0;
 const contasPagarCobertoElemento = document.getElementById('contas-pagar-coberto');
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
@@ -1686,8 +1688,8 @@ async function carregarContasPagar() {
     contasPagarTotalSemanaAtualElemento.textContent = formatMoney(0);
     contasPagarTotalPrimeiroCard = 0;
     contasPagarPendenciasPrimeiroCard = [];
+    contasPagarTotalSegundoCard = 0;
     atualizarAbatimentoInfinitepayContasPagar();
-    contasPagarTotalProximaSemanaElemento.textContent = formatMoney(0);
     contasPagarRotuloSemanaAtualElemento.textContent = 'Esta semana';
     contasPagarRotuloProximaSemanaElemento.textContent = 'Próxima semana';
     return;
@@ -1819,8 +1821,8 @@ async function carregarContasPagar() {
   const grupoPrimeiroCard = gruposSemanaTodos.find((g) => g.ano === semanaAtual.ano && g.mes === semanaAtual.mes && g.semana === semanaAtual.semana);
   contasPagarPendenciasPrimeiroCard = pendenciasPrimeiroCardContasPagar(ocorrenciasResumoSemanal, grupoPrimeiroCard?.itens ?? [], hoje);
   contasPagarTotalPrimeiroCard = round2(contasPagarPendenciasPrimeiroCard.reduce((total, pendencia) => total + pendencia.valor, 0));
+  contasPagarTotalSegundoCard = round2(proximaSemana.total);
   atualizarAbatimentoInfinitepayContasPagar();
-  contasPagarTotalProximaSemanaElemento.textContent = formatMoney(proximaSemana.total);
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
     ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos).toLowerCase()}`
     : rotuloDistanciaSemana(semanaAtual.saltos);
@@ -2549,6 +2551,14 @@ function contasPagarCobertas(pendencias, saldo, acumuladoAReceber) {
   });
 }
 
+// Quanto sobra do Saldo InfinitePay + todo o A receber depois de pagar o primeiro card
+// (o aluguel já com o Caixa Casa descontado). Nunca negativo.
+function calcularSobraContasPagar(totalPrimeiroCard, saldo, acumuladoAReceber) {
+  const ultimoDia = Object.keys(acumuladoAReceber || {}).sort().pop();
+  const aReceber = ultimoDia ? acumuladoAReceber[ultimoDia] : 0;
+  return round2(Math.max(Math.max(saldo || 0, 0) + aReceber - totalPrimeiroCard, 0));
+}
+
 // Classifica uma data de expiração: vencida, perto (dentro do limite de alerta) ou ok.
 function situacaoValidade(expiraEmIso, agoraMs, limiteAlertaMs) {
   if (!expiraEmIso) return null;
@@ -2563,19 +2573,26 @@ function formatarDataHoraCurta(iso) {
 }
 
 // Mostra o primeiro card de Contas a Pagar já com o saldo descontado, quando o saldo e as contas chegaram.
+// Com tudo coberto, o ✅ toma o lugar do primeiro número e a sobra é descontada do segundo.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
-  contasPagarCobertoElemento.hidden = !contasPagarCobertas(contasPagarPendenciasPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
   const abatimentoElemento = document.getElementById('contas-pagar-abatimento-infinitepay');
-  if (infinitepaySaldoAtual === null) {
-    contasPagarTotalSemanaAtualElemento.textContent = formatMoney(contasPagarTotalPrimeiroCard);
-    abatimentoElemento.hidden = true;
-    return;
-  }
-  const { restante, abatimento } = calcularContasPagarAposSaldoInfinitepay(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual);
+  const sobraElemento = document.getElementById('contas-pagar-abatimento-sobra');
+  const cobertas = contasPagarCobertas(contasPagarPendenciasPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
+  const { restante, abatimento } = calcularContasPagarAposSaldoInfinitepay(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual ?? 0);
+  const sobra = cobertas
+    ? calcularSobraContasPagar(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado)
+    : 0;
+  const abatimentoSobra = round2(Math.min(sobra, contasPagarTotalSegundoCard));
+
+  contasPagarCobertoElemento.hidden = !cobertas;
+  contasPagarTotalSemanaAtualElemento.hidden = cobertas;
   contasPagarTotalSemanaAtualElemento.textContent = formatMoney(restante);
-  abatimentoElemento.hidden = abatimento <= 0;
+  abatimentoElemento.hidden = cobertas || abatimento <= 0;
   abatimentoElemento.textContent = `−${formatMoney(abatimento)} do Saldo`;
+  contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
+  sobraElemento.hidden = abatimentoSobra <= 0;
+  sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} da sobra`;
 }
 
 // Mostra as validades: no botão, a da sessão que vence primeiro; na janela, todas.
@@ -3315,6 +3332,13 @@ function executarTestes() {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 1500), { restante: 0, abatimento: 1000 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, -20), { restante: 1000, abatimento: 0 });
+  });
+  teste('Contas a Pagar — sobra do Saldo e do A receber depois do primeiro card, nunca negativa', () => {
+    const acumulado = { '2026-11-29': 0, '2026-11-30': 138.77, '2026-12-02': 138.77 };
+    // 664,53 pendentes (aluguel já sem o Caixa Casa) contra 568,95 + 138,77.
+    igual(calcularSobraContasPagar(664.53, 568.95, acumulado), 43.19);
+    igual(calcularSobraContasPagar(664.53, 568.95, null), 0);
+    igual(calcularSobraContasPagar(100, null, null), 0);
   });
   teste('Contas a Pagar — atrasada da semana mostrada conta uma vez só no primeiro card', () => {
     const atrasada = { data: '2026-11-23', valor: 100, paga: false };
