@@ -95,10 +95,6 @@
         <span class="menu-titulo">Caixa Casa</span>
         <span class="menu-subtitulo">Dinheiro guardado em casa</span>
       </button>
-      <button class="menu-opcao" data-nav="salario">
-        <span class="menu-titulo">Salário</span>
-        <span class="menu-subtitulo">Comissão e retiradas</span>
-      </button>
       <button class="menu-opcao" data-nav="contas-pagar">
         <span class="menu-titulo">Contas a Pagar</span>
         <span class="menu-subtitulo">Mensal ou parcelado</span>
@@ -115,7 +111,7 @@
   <!-- ===================== DESKTOP: as duas lado a lado =====================
        Mobile e desktop compartilham este mesmo HTML. No mobile, #grade-desktop usa
        `display: contents` (style.css) e some do layout; acima de 900px vira grid de
-       4 colunas. Cuidado ao mexer: já causou tela em branco no mobile. -->
+       3 colunas. Cuidado ao mexer: já causou tela em branco no mobile. -->
 
   <div id="grade-desktop" class="grade-desktop" hidden>
     <button class="botao-icone infinitepay-atualizar-botao desktop-atualizar" aria-label="Atualizar saldo" title="Atualizar saldo">
@@ -205,36 +201,6 @@
       <details class="lista">
         <summary>Últimos lançamentos</summary>
         <ul id="caixa-casa-lista-lancamentos" class="lancamentos"></ul>
-      </details>
-    </section>
-
-    <!-- ===================== SALÁRIO =====================
-         Remuneração da gerente: comissão sobre vendas menos os pagamentos feitos a ela. -->
-    <section id="view-salario" class="pagina painel" aria-label="Salário" hidden>
-
-      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
-      <header class="barra-topo">
-        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
-          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
-        </button>
-        <h1>Salário</h1>
-      </header>
-      <h2 class="painel-titulo">Salário</h2>
-      <!-- Saldo: quanto ainda é devido à gerente -->
-
-      <section class="saldo-bloco">
-        <div class="saldo-semanas">
-          <span class="saldo-semana-item">
-            <span id="salario-saldo" class="saldo-valor">R$ 0,00</span>
-            <span class="saldo-rotulo">Saldo da conta</span>
-          </span>
-        </div>
-      </section>
-
-      <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
-      <details class="lista">
-        <summary>Últimos lançamentos</summary>
-        <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
       </details>
     </section>
 

@@ -48,7 +48,7 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 ### Identificação da empresa
 
 O CNPJ da empresa, `47.154.673/0001-60`, aparece em texto discreto: no desktop,
-numa linha no topo acima dos quatro painéis, alinhada ao botão Sair, em
+numa linha no topo acima dos três painéis, alinhada ao botão Sair, em
 tamanho do título dos painéis; no
 mobile, abaixo do menu da tela inicial. É só exibição, sem uso em cálculos.
 
@@ -58,7 +58,7 @@ Caixa Casa e Contas a Pagar se comunicam na exibição do primeiro aluguel
 aberto, conforme a regra documentada em [Abatimento do Caixa Casa no
 aluguel](#abatimento-do-caixa-casa-no-aluguel).
 
-Uma venda lançada no módulo Salário cria apenas a comissão salarial. Ela não
+Uma venda registrada no Salário cria apenas a comissão salarial. Ela não
 movimenta o Empréstimo, que é controlado manualmente em seu próprio bloco.
 
 Pagar uma conta em Contas a Pagar pode criar lançamentos automáticos: pagar
@@ -106,7 +106,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Salário hoje*) e o menu; no desktop, com os
-quatro módulos.
+três painéis (Caixa Casa, Contas a Pagar e Fiado).
 
 ### Aplicação instalável
 
@@ -124,7 +124,7 @@ usuário autenticado para qualquer leitura ou escrita.
 
 ### Cards do topo dos módulos
 
-Os cards de saldo no topo de Caixa Casa, Salário, Contas a Pagar e Fiado
+Os cards de saldo no topo de Caixa Casa, Contas a Pagar e Fiado
 seguem um só padrão visual:
 
 - **Valor em cima, rótulo cinza embaixo**, centralizados.
@@ -301,8 +301,10 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 
 ## Módulo: Salário
 
-Controla a remuneração da gerente: comissão sobre vendas menos os pagamentos
-já feitos a ela. O saldo representa **quanto ainda é devido**.
+Registra a remuneração da gerente: comissão sobre as vendas do dia e o
+pagamento feito a ela. **Não há painel do Salário** (retirado em 28/11/2026):
+tudo acontece no badge *Salário hoje* do topo e no aviso de pagamentos não
+registrados. Os lançamentos continuam gravados em `salario_lancamentos`.
 
 ### Comissão
 
@@ -337,9 +339,7 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Salário hoje (badge do topo)
 
-O Salário não tem formulários de venda nem de pagamento (retirados em
-28/11/2026, sem mudança no banco); o card mostra só o saldo e os últimos
-lançamentos. O registro do dia fica no topo, num badge verde **Salário hoje**,
+O registro do dia fica no topo, num badge verde **Salário hoje**,
 ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
 
 - Valor: 15% (com o teto) do **líquido vendido hoje** na InfinitePay. Sessão
@@ -378,22 +378,12 @@ Registrar uma venda grava somente a comissão da gerente. O valor da venda
 não é usado para reduzir nenhum Empréstimo. Os movimentos do Empréstimo são
 registrados manualmente em seu bloco próprio.
 
-### Saldo
+### Sem saldo nem lista na tela
 
-```
-saldo = Σ(comissões) − Σ(pagamentos)
-```
-
-Interpretação: **saldo positivo = ainda se deve à gerente**. Saldo negativo
-significa que ela recebeu adiantado, além do que foi comissionado até então.
-O saldo considera **todo o histórico** de lançamentos, inclusive quando a
-lista da tela está limitada aos 50 mais recentes.
-
-### Rótulo na lista
-
-Uma venda sem descrição aparece como `Comissão (venda de R$ X)`, onde X é o
-`venda_base`. Com descrição preenchida, a descrição substitui esse texto —
-e o valor da venda base deixa de aparecer na lista.
+O saldo (`Σ comissões − Σ pagamentos`, o que ainda se deve à gerente) e a lista
+de lançamentos saíram junto com o painel. Pagando o salário inteiro todo dia,
+o saldo fica em zero; se um pagamento for menor, a diferença fica só no banco,
+sem aparecer no app. Um registro errado só pode ser apagado direto no banco.
 
 ### Aviso de pagamentos não registrados
 
@@ -1130,11 +1120,10 @@ internos das tabelas financeiras.
 
 ### Edição e exclusão de lançamentos
 
-Lançamentos de Caixa Casa, Salário e movimentos do Empréstimo e da
-Roberta não podem ser editados, mas podem ser excluídos pela lixeira de cada linha, após
-confirmação. Uma venda excluída
-retira sua comissão do saldo do Salário; excluir um pagamento devolve o valor
-ao saldo; e excluir uma entrada ou saída recalcula o Caixa Casa.
+Lançamentos de Caixa Casa e movimentos do Empréstimo e da Roberta não podem
+ser editados, mas podem ser excluídos pela lixeira de cada linha, após
+confirmação. Excluir uma entrada ou saída recalcula o Caixa Casa. O Salário
+não tem mais lista nem lixeira (ver [Sem saldo nem lista na tela](#sem-saldo-nem-lista-na-tela)).
 
 Se a linha foi criada automaticamente ao pagar uma conta, a lixeira desmarca
 a ocorrência em Contas a Pagar. A cascata remove todos os efeitos automáticos
@@ -1200,12 +1189,10 @@ Registradas aqui para não serem "descobertas" como bug no futuro.
 
 Caixa Casa carrega apenas os **50 lançamentos mais recentes**, e o saldo é
 calculado sobre esses 50. Quando passar de 50 lançamentos, **o saldo exibido
-deixa de ser o saldo real** — passa a ser o saldo dos últimos 50. No Salário,
-a lista continua limitada a 50 itens, mas o saldo é calculado com o histórico
-inteiro.
+deixa de ser o saldo real** — passa a ser o saldo dos últimos 50.
 
 Se o Caixa Casa também precisar exibir o saldo histórico real, será necessário
-separar a lista limitada do cálculo completo, como já ocorre no Salário.
+separar a lista limitada do cálculo completo.
 
 ### Comissão e teto são fixos no código
 
