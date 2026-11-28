@@ -11,9 +11,12 @@
 // também o valor a receber nos próximos dias (payments_overview) e a fatura do
 // cartão de crédito (credit/summary). A última fatura lida com sucesso fica em
 // cache na tabela, para o app continuar mostrando o cartão se a sessão cair.
+// A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
+// (sales-index), que o Salário usa para pré-preencher a venda.
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
+//   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -27,6 +30,9 @@ const CAMINHO_BALANCE = '/api/balance';
 const CAMINHO_CARTAO = '/api/credit/summary';
 const RECEBIVEIS_URL = 'https://infinitepay-api-v2.services.production.infinitepay.io/transaction_payments/payments_overview';
 const RECEBIVEIS_DIAS = 4;
+const VENDAS_URL = 'https://infinitepay-sales-indexer.services.production.infinitepay.io/sales-index/v1/sales/counted';
+// Status somados no líquido. paid + approved = R$ 407,23, o "Valor líquido" do painel em 28/11/2026.
+const VENDAS_STATUS_SOMADOS = new Set(['paid', 'approved']);
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -402,6 +408,82 @@ async function comCartaoEmCache(resultado: Record<string, any>) {
   return resultado;
 }
 
+// Início e fim de um dia de São Paulo em UTC, como o painel pede (28/11 → 03:00Z a 02:59:59.999Z do dia 29).
+// O Brasil não tem horário de verão desde 2019, então o fuso é sempre −03:00.
+function periodoDoDia(data: string) {
+  const inicio = new Date(`${data}T00:00:00.000-03:00`);
+  const fim = new Date(inicio.getTime() + 24 * 60 * 60 * 1000 - 1);
+  return { from: inicio.toISOString(), to: fim.toISOString() };
+}
+
+// O sales-index/counted devolve statuses[] com count, total e net_amount em centavos.
+// Soma só os status de venda concluída; os outros voltam em status_ignorados para o app avisar.
+function extrairVendas(corpo: Record<string, any>) {
+  if (!Array.isArray(corpo?.statuses)) return null;
+  let liquido = 0;
+  let bruto = 0;
+  let quantidade = 0;
+  const ignorados: { status: string; liquido: number }[] = [];
+  for (const item of corpo.statuses) {
+    const netAmount = Number(item?.net_amount);
+    if (!Number.isFinite(netAmount)) return null;
+    if (VENDAS_STATUS_SOMADOS.has(item.status)) {
+      liquido += netAmount;
+      bruto += Number(item.total) || 0;
+      quantidade += Number(item.count) || 0;
+    } else {
+      ignorados.push({ status: String(item.status), liquido: netAmount / 100 });
+    }
+  }
+  return { liquido: liquido / 100, bruto: bruto / 100, quantidade, status_ignorados: ignorados };
+}
+
+// Busca as vendas de um dia com o JWT em cache; renova uma vez se ele estiver vencido ou for recusado.
+async function buscarVendasDoDia(data: unknown) {
+  if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { estado: 'erro' };
+  const { data: sessao, error } = await admin.from(TABELA).select('*').eq('id', 1).maybeSingle();
+  if (error) return { estado: 'erro' };
+  if (!sessao) return { estado: 'sem_sessao' };
+
+  const readToken: Requisicao | null = sessao.requisicao_read_token;
+  const headers: Record<string, string> = {
+    accept: '*/*',
+    origin: `https://${INFINITEPAY_HOST}`,
+    referer: `https://${INFINITEPAY_HOST}/`,
+  };
+  const userAgent = sessao.requisicao_balance?.headers?.['user-agent'];
+  if (userAgent) headers['user-agent'] = userAgent;
+  const { from, to } = periodoDoDia(data);
+  const url = `${VENDAS_URL}?${new URLSearchParams({ from_date: from, to_date: to, send_email: 'false', includes: 'history' })}`;
+
+  let jwt = sessao.jwt && sessao.jwt_expira_em && Date.parse(sessao.jwt_expira_em) > Date.now() + 60_000 ? sessao.jwt : null;
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    if (!jwt) {
+      if (!readToken) return { estado: 'sessao_expirada' };
+      const renovacao = await renovarJwt(readToken);
+      if (!renovacao.jwt) return renovacao;
+      jwt = renovacao.jwt;
+    }
+    const resposta = await fetch(url, { headers: { ...headers, authorization: `Bearer ${jwt}` } });
+    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare' };
+    if (resposta.status === 401 && tentativa === 0) {
+      jwt = null;
+      continue;
+    }
+    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada' };
+    if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+    const corpo = await resposta.json();
+    const vendas = extrairVendas(corpo);
+    if (!vendas) {
+      const formato = estrutura(corpo);
+      console.log('sales-index formato', JSON.stringify(formato));
+      return { estado: 'formato_desconhecido', formato };
+    }
+    return { estado: 'ok', data, ...vendas };
+  }
+  return { estado: 'sessao_expirada' };
+}
+
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
 async function renovarJwt(readToken: Requisicao) {
   const resposta = await fetch(readToken.url, { method: readToken.metodo, headers: readToken.headers, body: readToken.corpo });
@@ -501,6 +583,7 @@ Deno.serve(async (requisicao) => {
 
   try {
     const corpo = await requisicao.json().catch(() => ({}));
+    if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo();
     // cURL inválido não consultou nada: não há o que completar com o cache.
     return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));
