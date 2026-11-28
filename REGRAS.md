@@ -783,7 +783,7 @@ tem vencimento.
 
 ### Vencimento de Empréstimo e Cartão nos cards semanais
 
-Empréstimo e Cartão com saldo maior que zero entram com o **saldo inteiro** na
+Empréstimo e Cartão com valor maior que zero entram com o **valor inteiro** na
 semana em que cai o vencimento (`pendenciasDividasNoResumoSemanal`): viram uma
 linha nessa semana da lista de Ocorrências, somam no total do cabeçalho da
 semana e entram nos dois números do topo (esta semana / próxima), inclusive
@@ -793,13 +793,13 @@ no mês".
 
 A linha (`renderizarItemDividaOcorrencia`) segue o visual das outras contas:
 
-- **Checkbox** (só Empréstimo): quita o saldo inteiro, após confirmação, gravando um
-  `abatimento` desse valor. Não pergunta a origem do dinheiro e não lança nada
-  no Caixa nem na Roberta. Com o saldo zerado, a linha some.
+- **Checkbox** (só Empréstimo): quita o saldo inteiro, após confirmação,
+  gravando um `abatimento` desse valor. Não pergunta a origem do dinheiro e não
+  lança nada no Caixa nem na Roberta. Com o saldo zerado, a linha some.
 - **Lápis** (só Empréstimo): abre o mesmo "Atualizar valor atual" do bloco
-  (valor total da dívida). A linha do Cartão é só leitura: sem checkbox e sem
-  lápis.
-- Empréstimo com data já passada mostra a tag "Atrasada".
+  (valor total da dívida).
+- A linha do **Cartão** é só leitura: sem checkbox e sem lápis.
+- Data já passada mostra a tag "Atrasada".
 
 - **Cartão:** vence na data da fatura em aberto da InfinitePay
   (`invoice.due_date`). Passada essa data com valor em aberto, aparece como
@@ -809,12 +809,12 @@ A linha (`renderizarItemDividaOcorrencia`) segue o visual das outras contas:
   a do movimento mais recente que a tiver. Passada a data com saldo, ele entra
   nas **atrasadas** e aparece toda semana em "Atrasadas +" até zerar.
 
-Os movimentos anteriores à migration 020 ficam com os dois campos nulos.
+Os movimentos do Empréstimo anteriores à migration 020 ficam com
+`data_vencimento` nulo.
 
 ### Empréstimo
 
-O Empréstimo é independente de Contas a Pagar, igual ao Cartão de Crédito.
-Ele aparece sempre em um bloco próprio nas Ocorrências, antes do Cartão, sem
+O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio nas Ocorrências, antes do Cartão, sem
 data de cadastro nem resumo mensal. Só a data de finalização o liga à lista de
 semanas e aos cards semanais.
 
@@ -830,8 +830,8 @@ um tipo que define o sinal:
 saldo do empréstimo = Σ(dívidas) − Σ(abatimentos)
 ```
 
-**Diferente do Cartão de Crédito, o Empréstimo não pede o valor do
-movimento — pede o valor atual da dívida.** O único botão do bloco
+**O Empréstimo não pede o valor do movimento: pede o valor atual da
+dívida.** O único botão do bloco
 ("Atualizar valor atual") sugere o saldo de hoje e pergunta qual é o valor
 atual do empréstimo. O app calcula a diferença entre o valor informado e o
 saldo anterior (`dadosAtualizacaoValorDivida`) e grava, sozinho, um único
@@ -888,8 +888,8 @@ Conferido em 2026-11-28: `total_due` 26196 = R$ 261,96, igual ao painel.
 
 O bloco **Roberta** registra quanto se deve à Roberta por ter usado o
 dinheiro dela. Ele aparece **sempre** nas Ocorrências, logo após o Cartão de
-Crédito, e segue as mesmas regras de bloco do Cartão: sem vencimento, sem
-atraso, fora dos cards semanais e do resumo mensal, saldo inicial `R$ 0,00`.
+Crédito: sem vencimento, sem atraso, fora dos cards semanais e do resumo
+mensal, saldo inicial `R$ 0,00`.
 
 Cada movimento fica em `roberta_lancamentos`, com valor sempre positivo:
 
@@ -1035,7 +1035,7 @@ internos das tabelas financeiras.
 
 ### Edição e exclusão de lançamentos
 
-Lançamentos de Caixa Casa, Salário e movimentos do Cartão de Crédito e da
+Lançamentos de Caixa Casa, Salário e movimentos do Empréstimo e da
 Roberta não podem ser editados, mas podem ser excluídos pela lixeira de cada linha, após
 confirmação. Uma venda excluída
 retira sua comissão do saldo do Salário; excluir um pagamento devolve o valor

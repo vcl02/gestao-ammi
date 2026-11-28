@@ -18,7 +18,8 @@ const CONTAS_PAGAR_PARCELAS_TABELA = 'contas_pagar_parcelas';
 const CONTAS_PAGAR_PAGAMENTOS_TABELA = 'contas_pagar_pagamentos';
 const CONTAS_PAGAR_AJUSTES_TABELA = 'contas_pagar_ajustes';
 const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
-const CARTAO_CREDITO_TABLE = 'cartao_credito_lancamentos';
+// Marca a linha do Cartão (vem da InfinitePay, não de uma tabela do app).
+const CARTAO_INFINITEPAY = 'cartao-infinitepay';
 const ROBERTA_TABLE = 'roberta_lancamentos';
 const FIADO_TABELA = 'fiado_lancamentos';
 const PERCENTUAL_COMISSAO = 0.15;
@@ -334,7 +335,7 @@ function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSal
     pendencias.push({ data: dataEmprestimo, valor: round2(emprestimoSaldo), tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' });
   }
   if (cartao?.valor > 0 && cartao.vencimento) {
-    pendencias.push({ data: cartao.vencimento, valor: round2(cartao.valor), tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true });
+    pendencias.push({ data: cartao.vencimento, valor: round2(cartao.valor), tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true });
   }
   return pendencias;
 }
@@ -351,7 +352,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           <span class="lancamento-data">${formatDataBR(lancamento.data)}${lancamento.data_vencimento ? ` · vence ${formatDataBR(lancamento.data_vencimento)}` : ''}</span>
         </div>
         <span class="lancamento-valor ${divida ? 'negativo' : 'positivo'}">${divida ? '+' : '−'} ${formatMoney(lancamento.valor)}</span>
-        <button type="button" class="botao-icone cartao-excluir-botao" data-id="${lancamento.id}" data-tabela="${tabela}" data-nome="${titulo}" data-conta-id="${lancamento.conta_pagar_id || ''}" data-data-ocorrencia="${lancamento.data_ocorrencia || ''}" aria-label="Excluir movimento do ${titulo}" title="Excluir movimento">
+        <button type="button" class="botao-icone divida-excluir-botao" data-id="${lancamento.id}" data-tabela="${tabela}" data-nome="${titulo}" data-conta-id="${lancamento.conta_pagar_id || ''}" data-data-ocorrencia="${lancamento.data_ocorrencia || ''}" aria-label="Excluir movimento do ${titulo}" title="Excluir movimento">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path>
           </svg>
@@ -1186,7 +1187,6 @@ const contasPagarPagamentoFormularioElemento = document.getElementById('contas-p
 const contasPagarPagamentoValorCampo = document.getElementById('contas-pagar-pagamento-valor');
 const contasPagarPagamentoErroElemento = document.getElementById('contas-pagar-pagamento-erro');
 const contasPagarPagamentoAvisoElemento = document.getElementById('contas-pagar-pagamento-aviso');
-let cartaoSaldoAtual = 0;
 let emprestimoSaldoAtual = 0;
 let robertaSaldoAtual = 0;
 let contasPagarPagamentoPendente = null;
@@ -1583,7 +1583,6 @@ async function carregarContasPagar() {
   emprestimoSaldoAtual = calcularSaldoDivida(emprestimoRows);
   // Cartão: só leitura, vem da InfinitePay (leitura nova ou a última guardada).
   const cartaoInfinitepay = typeof infinitepayCartaoAtual?.valor === 'number' ? infinitepayCartaoAtual : null;
-  cartaoSaldoAtual = cartaoInfinitepay ? cartaoInfinitepay.valor : 0;
   robertaSaldoAtual = calcularSaldoDivida(robertaRows);
   const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual);
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
@@ -1958,13 +1957,13 @@ async function alternarPagoContasPagar(e) {
 contasPagarListaOcorrenciasElemento.addEventListener('change', alternarPagoContasPagar);
 contasPagarListaOcorrenciasElemento.addEventListener('change', quitarDividaContasPagar);
 
-// Checkbox da linha de Empréstimo/Cartão: grava um abatimento do saldo
-// inteiro, e a linha some da lista por ficar sem saldo.
+// Checkbox da linha do Empréstimo: grava um abatimento do saldo inteiro, e a
+// linha some da lista por ficar sem saldo. (O Cartão é só leitura.)
 async function quitarDividaContasPagar(e) {
   if (!e.target.classList.contains('contas-pagar-divida-quitar-checkbox')) return;
   const checkbox = e.target;
   const { tabela, nome } = checkbox.dataset;
-  const saldoAtual = tabela === EMPRESTIMO_TABLE ? emprestimoSaldoAtual : cartaoSaldoAtual;
+  const saldoAtual = emprestimoSaldoAtual;
   if (saldoAtual <= 0 || !confirm(`Quitar ${nome} (${formatMoney(saldoAtual)})?`)) {
     checkbox.checked = false;
     return;
@@ -1979,7 +1978,7 @@ async function quitarDividaContasPagar(e) {
 }
 
 contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
-  const dividaExcluirBotao = e.target.closest('.cartao-excluir-botao');
+  const dividaExcluirBotao = e.target.closest('.divida-excluir-botao');
   if (dividaExcluirBotao) {
     const nome = dividaExcluirBotao.dataset.nome;
     const doNome = nome === 'Roberta' ? 'da Roberta' : `do ${nome}`;
@@ -2001,27 +2000,24 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
 
   const dividaValorAtualBotao = e.target.closest('.divida-valor-atual-botao');
   if (dividaValorAtualBotao) {
+    // Só o Empréstimo tem "Atualizar valor atual"; acima do saldo, pede a data de finalização.
     const nome = dividaValorAtualBotao.dataset.nome;
-    // Só o Empréstimo pede data de finalização; o Cartão vence num dia fixo.
-    const emprestimo = dividaValorAtualBotao.dataset.tabela === EMPRESTIMO_TABLE;
-    const saldoAtual = emprestimo ? emprestimoSaldoAtual : cartaoSaldoAtual;
+    const saldoAtual = emprestimoSaldoAtual;
     const resposta = await pedirValor({
       titulo: `Valor atual do ${nome}`,
       rotulo: 'Quanto a dívida vale hoje',
       valorInicial: saldoAtual,
       permitirZero: true,
-      pedirDataAcimaDe: emprestimo ? saldoAtual : null,
+      pedirDataAcimaDe: saldoAtual,
     });
     if (resposta === null) return;
 
-    const valorInformado = emprestimo ? resposta.valor : resposta;
-    const dataVencimento = emprestimo ? resposta.dataVencimento : null;
-    const dados = dadosAtualizacaoValorDivida(valorInformado, saldoAtual, hojeISO(), dataVencimento);
+    const dados = dadosAtualizacaoValorDivida(resposta.valor, saldoAtual, hojeISO(), resposta.dataVencimento);
     if (!dados) return;
 
-    const { error } = await supabase.from(dividaValorAtualBotao.dataset.tabela).insert(dados);
+    const { error } = await supabase.from(EMPRESTIMO_TABLE).insert(dados);
     if (error) {
-      alert('Erro ao registrar o movimento. Confira se as migrations 010, 012 e 020 foram aplicadas.');
+      alert('Erro ao registrar o movimento. Confira se as migrations 012 e 020 foram aplicadas.');
       return;
     }
     await carregarContasPagar();
@@ -2030,14 +2026,11 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
 
   const dividaMovimentoBotao = e.target.closest('.divida-movimento-botao');
   if (dividaMovimentoBotao) {
+    // Só a Roberta tem os botões + e −.
     const abatimento = dividaMovimentoBotao.dataset.tipo === 'abatimento';
-    const nome = dividaMovimentoBotao.dataset.nome;
-    const roberta = dividaMovimentoBotao.dataset.tabela === ROBERTA_TABLE;
-    const saldoAtual = roberta ? robertaSaldoAtual : cartaoSaldoAtual;
+    const saldoAtual = robertaSaldoAtual;
     const valorInformado = await pedirValor({
-      titulo: abatimento
-        ? `Abater ${roberta ? 'da Roberta' : `do ${nome}`}`
-        : `Adicionar ${roberta ? 'à Roberta' : `ao ${nome}`}`,
+      titulo: abatimento ? 'Abater da Roberta' : 'Adicionar à Roberta',
       rotulo: abatimento ? 'Valor para abater' : 'Valor para adicionar',
       valorInicial: abatimento ? saldoAtual : null,
     });
@@ -2051,11 +2044,11 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
       return;
     }
 
-    const { error } = await supabase.from(dividaMovimentoBotao.dataset.tabela).insert(
+    const { error } = await supabase.from(ROBERTA_TABLE).insert(
       dadosLancamentoDivida(dividaMovimentoBotao.dataset.tipo, valor)
     );
     if (error) {
-      alert(`Erro ao registrar o movimento. Confira se a migration ${roberta ? '014' : '010'} foi aplicada.`);
+      alert('Erro ao registrar o movimento. Confira se a migration 014 foi aplicada.');
       return;
     }
     await carregarContasPagar();
@@ -2814,7 +2807,7 @@ function executarTestes() {
       hoje: '2026-11-28',
     }), [
       { data: '2026-12-05', valor: 250, tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' },
-      { data: '2026-12-07', valor: 261.96, tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true },
+      { data: '2026-12-07', valor: 261.96, tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true },
     ]);
   });
   teste('Resumo semanal — sem vencimento ou sem saldo, Empréstimo e Cartão ficam fora', () => {
@@ -3085,7 +3078,7 @@ function executarTestes() {
   teste('Interface — linha do Cartão nas Ocorrências não tem checkbox nem lápis', () => {
     const fixture = document.createElement('ul');
     fixture.innerHTML = renderizarItemDividaOcorrencia({
-      data: '2026-12-07', valor: 261.96, tabela: CARTAO_CREDITO_TABLE, titulo: 'Cartão de Crédito', somenteLeitura: true,
+      data: '2026-12-07', valor: 261.96, tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true,
     }, '2026-11-28');
     igual(fixture.querySelector('input'), null);
     igual(fixture.querySelector('button'), null);
@@ -3115,7 +3108,7 @@ function executarTestes() {
       conta_pagar_id: 'c1', data_ocorrencia: '2026-10-10',
     }], 120);
     igual(fixture.textContent.includes('Dívida adicionada · Internet'), true);
-    igual(fixture.querySelector('.cartao-excluir-botao').dataset.contaId, 'c1');
+    igual(fixture.querySelector('.divida-excluir-botao').dataset.contaId, 'c1');
     fixture.remove();
   });
   teste('Interface — janela de pagamento tem aviso para valor acima da conta', () => {
