@@ -104,9 +104,9 @@ A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 *Authentication → Sessions → Time-box user sessions*). Sem esse ajuste, o
 Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
-No mobile, após entrar ou restaurar uma sessão, a tela inicial é o
-**Salário**, com o salário de hoje e o botão *Registrar pagamento*. No desktop, a tela inicial
-continua sendo a Home com os quatro módulos.
+Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
+os blocos do topo (incluindo *Salário hoje*) e o menu; no desktop, com os
+quatro módulos.
 
 ### Aplicação instalável
 
@@ -326,8 +326,8 @@ comissão = mínimo(15% da venda, R$ 800 − comissão já gravada no mês)
 ```
 
 Batido o teto, as vendas seguintes daquele mês são registradas com comissão
-`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o Registrar
-pagamento de hoje e para os dias do aviso de pagamentos não registrados.
+`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o badge
+Salário hoje e para os dias do aviso de pagamentos não registrados.
 
 O teto vale para vendas com data a partir de **01/12/2026**
 (`TETO_COMISSAO_INICIO`). Vendas de novembro/2026 ou antes têm 15% sem limite:
@@ -335,24 +335,26 @@ novembro começou com comissão de 25% e, contando essas comissões, o teto já
 estava praticamente batido no dia 20.
 Não há como alterar pela interface — mudar exige editar o código.
 
-### Salário de hoje e Registrar pagamento
+### Salário hoje (badge do topo)
 
-O Salário não tem mais formulários de venda nem de pagamento (retirados em
-28/11/2026, sem mudança no banco). No lugar deles:
+O Salário não tem formulários de venda nem de pagamento (retirados em
+28/11/2026, sem mudança no banco); o card mostra só o saldo e os últimos
+lançamentos. O registro do dia fica no topo, num badge verde **Salário hoje**,
+ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
 
-- **Salário de hoje:** 15% (com o teto) do **líquido vendido hoje** na
-  InfinitePay. Sessão vencida ou erro aparecem no lugar do valor.
-- **Registrar pagamento:** busca de novo o líquido de hoje e abre a confirmação
-  com o pagamento pré-preenchido com o salário de hoje. O valor pode ser
-  mudado (pagar menos, ou `0` para só registrar a venda). Ao confirmar, grava
-  numa só requisição a **venda** do dia (comissão em `valor`, líquido em
-  `venda_base`) e o **pagamento** (descrição `Pagamento`), na data de hoje.
-  Pagando o salário inteiro, o saldo não muda; pagando menos, a diferença fica
-  no saldo. O pagamento de verdade é feito fora do app (no banco).
-- O botão fica desativado sem vendas hoje, com erro na consulta, ou quando
-  hoje já tem venda registrada (passa a dizer *Pagamento de hoje registrado*):
-  um registro por dia. Vendas feitas depois do registro não entram; por isso,
-  o ideal é registrar no fim do dia.
+- Valor: 15% (com o teto) do **líquido vendido hoje** na InfinitePay. Sessão
+  vencida ou erro aparecem no lugar do valor.
+- Tocar no badge busca de novo o líquido de hoje e abre a confirmação com o
+  pagamento pré-preenchido com o salário. O valor pode ser mudado (pagar menos,
+  ou `0` para só registrar a venda). Ao confirmar, grava numa só requisição a
+  **venda** do dia (comissão em `valor`, líquido em `venda_base`) e o
+  **pagamento** (descrição `Pagamento`), na data de hoje. Pagando o salário
+  inteiro, o saldo não muda; pagando menos, a diferença fica no saldo. O
+  pagamento de verdade é feito fora do app (no banco).
+- Abaixo do valor: *Toque para registrar*, ou *Registrado ✓* quando hoje já
+  tem venda gravada. Sem vendas, com erro ou já registrado, o badge não responde
+  ao toque: um registro por dia. Vendas feitas depois do registro não entram;
+  por isso, o ideal é registrar no fim do dia.
 - Não há mais pagamento avulso (ex.: quitar saldo antigo) pela interface.
 
 ### Vendas da InfinitePay
@@ -367,8 +369,8 @@ O Salário não tem mais formulários de venda nem de pagamento (retirados em
   dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
   estorno) ficam fora da soma.
 - O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
-  do Saldo InfinitePay e do A receber (consultado ao abrir a Home ou o
-  Salário e no botão de atualizar).
+  do Saldo InfinitePay, do A receber e do Salário hoje (consultado ao abrir a
+  Home ou o Salário e no botão de atualizar).
 
 ### Sem movimento no Empréstimo ao registrar uma venda
 
@@ -402,7 +404,7 @@ o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
 mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
-com o salário (editável, como no botão de hoje). O botão *Registrar pagamento —
+com o salário (editável, como no badge Salário hoje). O botão *Registrar pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
 cronológica. Com pagamento `0`, o botão diz *Registrar sem pagamento* e grava
 só a venda.
