@@ -1222,7 +1222,7 @@ button[type="submit"]:disabled {
   .grade-desktop:not([hidden]) {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: var(--espaco-secao);
     max-width: 1600px;
     margin: 0 auto;
