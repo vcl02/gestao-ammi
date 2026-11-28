@@ -412,14 +412,15 @@ button[type="submit"]:disabled {
   gap: var(--espaco-minimo);
 }
 
-/* Rodapé do card: etiquetas de abatimento e o "pago no mês" */
+/* Rodapé do card: etiquetas de abatimento */
 .saldo-bloco > .caixa-casa-abatimento-aluguel,
-.saldo-bloco > .contas-pagar-abatimento-infinitepay,
-.saldo-subtitulo {
+.saldo-bloco > .contas-pagar-abatimento-infinitepay {
   margin-top: var(--espaco-linha);
 }
 
+/* "Pago no mês" de Contas a Pagar, no topo do card */
 .saldo-subtitulo {
+  margin-bottom: var(--espaco-linha);
   font-size: var(--fonte-rotulo);
   color: var(--texto-suave);
 }
@@ -1057,13 +1058,8 @@ button[type="submit"]:disabled {
   color: var(--perigo);
 }
 
-.infinitepay-validade,
-.infinitepay-receber-periodo {
+.infinitepay-validade {
   font-size: var(--fonte-pequena);
-}
-
-.infinitepay-receber-periodo {
-  color: var(--texto-suave);
 }
 
 /* Atualizar fica ao lado do Sair, no mesmo estilo, na cor da marca */

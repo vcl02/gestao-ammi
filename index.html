@@ -76,7 +76,6 @@
       <div class="infinitepay-receber" title="A receber na InfinitePay">
         <span class="infinitepay-saldo-rotulo">A receber</span>
         <span class="infinitepay-receber-valor">…</span>
-        <span class="infinitepay-receber-periodo" hidden></span>
       </div>
     </div>
 
@@ -126,7 +125,6 @@
       <div class="infinitepay-receber" title="A receber na InfinitePay">
         <span class="infinitepay-saldo-rotulo">A receber</span>
         <span class="infinitepay-receber-valor">…</span>
-        <span class="infinitepay-receber-periodo" hidden></span>
       </div>
     </div>
 
@@ -278,8 +276,11 @@
       </header>
       <h2 class="painel-titulo">Contas a Pagar</h2>
 
-      <!-- Resumo: pendências da semana em destaque e da seguinte; pago no mês no rodapé -->
+      <!-- Resumo: pago no mês no topo; pendências da semana em destaque e da seguinte -->
       <section class="saldo-bloco">
+        <span class="saldo-subtitulo"><span id="contas-pagar-total-mes-pago" class="saldo-subtitulo-destaque">R$ 0,00</span>
+          <span class="saldo-subtitulo-destaque">pago de</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> no
+          mês</span>
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="contas-pagar-total-semana-atual" class="saldo-valor">R$ 0,00</span>
@@ -290,11 +291,8 @@
             <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima semana</span>
           </span>
         </div>
-        <!-- Rodapé: quanto do Saldo InfinitePay já foi descontado do valor principal, e o pago no mês -->
+        <!-- Rodapé: quanto do Saldo InfinitePay já foi descontado do valor principal -->
         <span id="contas-pagar-abatimento-infinitepay" class="contas-pagar-abatimento-infinitepay" hidden></span>
-        <span class="saldo-subtitulo"><span id="contas-pagar-total-mes-pago" class="saldo-subtitulo-destaque">R$ 0,00</span>
-          <span class="saldo-subtitulo-destaque">pago de</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> no
-          mês</span>
       </section>
 
       <!-- Tipo da conta: mensal (recorrente) ou parcelada -->
