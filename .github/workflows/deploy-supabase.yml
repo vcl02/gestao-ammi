@@ -26,4 +26,5 @@ jobs:
         with:
           version: latest
       # Sem nome de função, o CLI publica todas as pastas de supabase/functions/.
-      - run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"
+      # --yes: sem terminal, o CLI pede confirmação e aborta sem publicar.
+      - run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF" --yes
