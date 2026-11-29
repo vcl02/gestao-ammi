@@ -308,8 +308,13 @@ button[type="submit"]:disabled {
 /* Lembrete no pagamento do Fiado: lançar o dinheiro recebido na maquininha */
 .fiado-pagamento-aviso {
   margin: 0;
-  color: var(--texto-suave);
-  font-size: var(--fonte-rotulo);
+  padding: var(--espaco-minimo) var(--espaco-item);
+  color: var(--perigo);
+  background: rgba(248, 113, 113, 0.1);
+  border-left: 3px solid var(--perigo);
+  border-radius: var(--raio-minimo);
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
 }
 
 /* Modal de pagamentos não registrados: vendas do dia e o campo do pagamento */
