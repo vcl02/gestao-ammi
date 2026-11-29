@@ -257,13 +257,14 @@ entrando), e nesse caso a lista exibe "Entrada" como rótulo.
 
 ### Descrições pré-preenchidas
 
-Ao alternar o tipo, o campo de descrição é **sobrescrito** com um valor padrão:
+Ao alternar o tipo, o campo de descrição é **sobrescrito**:
 
-- Entrada → `Suprimento`
-- Saída → `Aluguel`
+- Entrada → preenchido com `Suprimento`
+- Saída → fica vazio, com o placeholder `Sangria` como sugestão
 
-São os casos mais frequentes na prática. O campo continua editável — o
-padrão é só para economizar digitação, não uma categoria fixa.
+O campo continua editável — o padrão é só para economizar digitação, não uma
+categoria fixa. Como a descrição é obrigatória na saída, o placeholder não é
+gravado: é preciso digitar.
 
 Atenção: alternar o tipo sobrescreve o que já estava digitado no campo.
 
