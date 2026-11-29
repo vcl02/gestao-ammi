@@ -947,12 +947,6 @@ button[type="submit"]:disabled {
 }
 
 /* ===================== CONTAS A PAGAR ===================== */
-.emprestimo-grupo,
-.cartao-credito-grupo,
-.roberta-grupo {
-  margin-bottom: var(--espaco-secao);
-}
-
 .contas-pagar-selecionar-botao {
   display: inline;
   padding: 0;

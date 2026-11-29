@@ -430,7 +430,7 @@ function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSal
 }
 
 function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, saldo, valorAtualUnico }) {
-  const aberto = contasPagarGruposAlteradosManualmente.get(grupo) ?? true;
+  const aberto = contasPagarGruposAlteradosManualmente.get(grupo) ?? false;
   const movimentos = lancamentos.map((lancamento) => {
     const divida = lancamento.tipo === 'divida';
     const rotulo = divida ? 'Dívida adicionada' : 'Abatimento';
@@ -518,7 +518,7 @@ function renderizarItemDividaOcorrencia({ data, valor, tabela, titulo, somenteLe
 // Bloco do Cartão nas Ocorrências: só leitura, com a fatura em aberto da
 // InfinitePay. `cartao` é a resposta da função (ok, cache ou um erro).
 function renderizarCartaoCredito(cartao) {
-  const aberto = contasPagarGruposAlteradosManualmente.get('cartao-credito') ?? true;
+  const aberto = contasPagarGruposAlteradosManualmente.get('cartao-credito') ?? false;
   const temValor = typeof cartao?.valor === 'number';
   let detalhe;
   if (cartao?.estado === 'ok') detalhe = `vence ${formatDataBR(cartao.vencimento)} · InfinitePay`;
@@ -1332,6 +1332,10 @@ const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pa
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
 const contasPagarListaOcorrenciasElemento = document.getElementById('contas-pagar-lista-ocorrencias');
+const contasPagarListaDividasElemento = document.getElementById('contas-pagar-lista-dividas');
+const contasPagarListaMesesFechadosElemento = document.getElementById('contas-pagar-lista-meses-fechados');
+// As três listas têm as mesmas linhas e botões, então recebem os mesmos eventos.
+const contasPagarListasComOcorrenciasElementos = [contasPagarListaOcorrenciasElemento, contasPagarListaDividasElemento, contasPagarListaMesesFechadosElemento];
 const contasPagarListaContasCadastradasElemento = document.getElementById('contas-pagar-lista-contas-cadastradas');
 const contasPagarSelecaoBarraElemento = document.getElementById('contas-pagar-selecao-barra');
 const contasPagarSelecaoResumoElemento = document.getElementById('contas-pagar-selecao-resumo');
@@ -1500,8 +1504,8 @@ function limparSelecaoContasPagar() {
   contasPagarOcorrenciasSelecionadas.clear();
   const barra = document.getElementById('contas-pagar-selecao-barra');
   if (barra) barra.hidden = true;
-  document.getElementById('contas-pagar-lista-ocorrencias')?.querySelectorAll('.contas-pagar-ocorrencia-selecionada')
-    .forEach((item) => item.classList.remove('contas-pagar-ocorrencia-selecionada'));
+  contasPagarListasComOcorrenciasElementos.forEach((lista) => lista?.querySelectorAll('.contas-pagar-ocorrencia-selecionada')
+    .forEach((item) => item.classList.remove('contas-pagar-ocorrencia-selecionada')));
 }
 
 function textoResumoSelecaoContasPagar(selecionadas) {
@@ -1524,7 +1528,23 @@ function abrirGrupoPorPadrao(itens, ehSemanaAtual = false) {
   return ehSemanaAtual || itens.some((item) => !item.paga);
 }
 
-contasPagarListaOcorrenciasElemento.addEventListener('click', (e) => {
+// Meses (AAAA-MM) anteriores ao de hoje com todas as ocorrências pagas. As
+// semanas deles saem das Ocorrências e vão para "Meses fechados". Linhas de
+// Empréstimo e Cartão não têm `paga`, então seguram o mês aberto.
+function mesesFechadosContasPagar(ocorrencias, hoje = hojeISO()) {
+  const mesAtual = hoje.slice(0, 7);
+  const abertos = new Set();
+  const passados = new Set();
+  ocorrencias.forEach((ocorrencia) => {
+    const mes = ocorrencia.data.slice(0, 7);
+    if (mes >= mesAtual) return;
+    passados.add(mes);
+    if (!ocorrencia.paga) abertos.add(mes);
+  });
+  return new Set([...passados].filter((mes) => !abertos.has(mes)));
+}
+
+contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListener('click', (e) => {
   const selecionarBotao = e.target.closest('.contas-pagar-selecionar-botao');
   if (selecionarBotao) {
     const chave = `${selecionarBotao.dataset.contaId}|${selecionarBotao.dataset.data}`;
@@ -1545,7 +1565,7 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', (e) => {
   const details = summary?.parentElement;
   if (!details?.classList.contains('contas-pagar-grupo-details')) return;
   contasPagarGruposAlteradosManualmente.set(details.dataset.grupo, !details.open);
-});
+}));
 
 contasPagarSelecaoLimparElemento.addEventListener('click', () => {
   limparSelecaoContasPagar();
@@ -1748,6 +1768,8 @@ async function carregarContasPagar() {
 
   if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
     contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : errRemarcacoes ? 'Aplique a migration 024 para habilitar a mudança de data.' : 'Erro ao carregar contas a pagar.'}</li>`;
+    contasPagarListaDividasElemento.innerHTML = '';
+    contasPagarListaMesesFechadosElemento.innerHTML = '';
     contasPagarListaContasCadastradasElemento.innerHTML = '';
     return;
   }
@@ -1763,6 +1785,7 @@ async function carregarContasPagar() {
   const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual);
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
+  contasPagarListaDividasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml;
   const saldoCaixa = calcularSaldoCaixa(caixaRows);
   const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldoCaixa, aluguelAbertoCaixa?.valor);
@@ -1770,7 +1793,8 @@ async function carregarContasPagar() {
   caixaCasaSaldoTotalElemento.classList.toggle('negativo', saldoCaixa < 0);
 
   if (contas.length === 0) {
-    contasPagarListaOcorrenciasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml + '<li class="estado-vazio">Nenhuma conta cadastrada.</li>';
+    contasPagarListaOcorrenciasElemento.innerHTML = '<li class="estado-vazio">Nenhuma conta cadastrada.</li>';
+    contasPagarListaMesesFechadosElemento.innerHTML = '<li class="estado-vazio">Nenhum mês fechado.</li>';
     contasPagarListaContasCadastradasElemento.innerHTML = `<li class="estado-vazio">Nenhuma conta cadastrada.</li>`;
     contasPagarTotalMesPagoElemento.textContent = formatMoney(0);
     contasPagarTotalMesGeralElemento.textContent = formatMoney(0);
@@ -1985,7 +2009,13 @@ async function carregarContasPagar() {
     }).join('');
   }
 
-  contasPagarListaOcorrenciasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml + renderizarGruposSemana(agruparPorSemana(ocorrenciasResumoSemanal));
+  const mesesFechados = mesesFechadosContasPagar(ocorrenciasResumoSemanal, hoje);
+  const ehMesFechado = (grupo) => mesesFechados.has(`${grupo.ano}-${String(grupo.mes).padStart(2, '0')}`);
+  const gruposSemana = agruparPorSemana(ocorrenciasResumoSemanal);
+  contasPagarListaOcorrenciasElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter((grupo) => !ehMesFechado(grupo)))
+    || '<li class="estado-vazio">Nenhuma ocorrência em aberto.</li>';
+  contasPagarListaMesesFechadosElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter(ehMesFechado))
+    || '<li class="estado-vazio">Nenhum mês fechado.</li>';
   contasPagarListaOcorrenciasElemento.querySelectorAll('.contas-pagar-pago-checkbox[data-parcial="true"]').forEach((checkbox) => {
     checkbox.indeterminate = true;
   });
@@ -2136,8 +2166,10 @@ async function alternarPagoContasPagar(e) {
   await Promise.all([carregarContasPagar(), carregarSalario(), carregarCaixaCasa()]);
 }
 
-contasPagarListaOcorrenciasElemento.addEventListener('change', alternarPagoContasPagar);
-contasPagarListaOcorrenciasElemento.addEventListener('change', quitarDividaContasPagar);
+contasPagarListasComOcorrenciasElementos.forEach((lista) => {
+  lista.addEventListener('change', alternarPagoContasPagar);
+  lista.addEventListener('change', quitarDividaContasPagar);
+});
 
 // Checkbox da linha do Empréstimo: grava um abatimento do saldo inteiro, e a
 // linha some da lista por ficar sem saldo. (O Cartão é só leitura.)
@@ -2159,7 +2191,7 @@ async function quitarDividaContasPagar(e) {
   await carregarContasPagar();
 }
 
-contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
+contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListener('click', async (e) => {
   const dividaExcluirBotao = e.target.closest('.divida-excluir-botao');
   if (dividaExcluirBotao) {
     const nome = dividaExcluirBotao.dataset.nome;
@@ -2268,7 +2300,7 @@ contasPagarListaOcorrenciasElemento.addEventListener('click', async (e) => {
     if (error) alert('Não foi possível salvar a ocorrência.');
     await carregarContasPagar();
   }
-});
+}));
 
 contasPagarListaContasCadastradasElemento.addEventListener('click', async (e) => {
   const botao = e.target.closest('.contas-pagar-remover-botao');
@@ -3177,14 +3209,31 @@ function executarTestes() {
   });
   teste('Ocorrências — preserva o estado escolhido por semana e Empréstimo', () => {
     contasPagarListaOcorrenciasElemento.innerHTML = '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-1" open><summary>Semana 1</summary></details></li>'
-      + '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-2"><summary>Semana 2</summary></details></li>'
-      + '<li><details class="contas-pagar-grupo-details" data-grupo="emprestimo" open><summary>Empréstimo</summary></details></li>';
-    contasPagarListaOcorrenciasElemento.querySelectorAll('.contas-pagar-grupo-details > summary').forEach((summary) => summary.click());
+      + '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-2"><summary>Semana 2</summary></details></li>';
+    contasPagarListaDividasElemento.innerHTML = '<li><details class="contas-pagar-grupo-details" data-grupo="emprestimo" open><summary>Empréstimo</summary></details></li>';
+    contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.querySelectorAll('.contas-pagar-grupo-details > summary').forEach((summary) => summary.click()));
     igual(contasPagarGruposAlteradosManualmente.get('2026-9-1'), false);
     igual(contasPagarGruposAlteradosManualmente.get('2026-9-2'), true);
     igual(contasPagarGruposAlteradosManualmente.get('emprestimo'), false);
     contasPagarGruposAlteradosManualmente.clear();
     contasPagarListaOcorrenciasElemento.innerHTML = '';
+    contasPagarListaDividasElemento.innerHTML = '';
+  });
+  teste('Ocorrências — mês passado todo pago vai para Meses fechados', () => {
+    const fechados = mesesFechadosContasPagar([
+      { data: '2026-09-10', paga: true },
+      { data: '2026-10-05', paga: true },
+      { data: '2026-10-20', paga: false },
+      { data: '2026-08-15', valor: 200, tabela: EMPRESTIMO_TABLE },
+      { data: '2026-11-02', paga: true },
+    ], '2026-11-29');
+    igualJson([...fechados], ['2026-09']);
+  });
+  teste('Interface — Empréstimo, Cartão e Roberta começam fechados', () => {
+    const fixture = document.createElement('ul');
+    fixture.innerHTML = renderizarEmprestimo([], 0) + renderizarCartaoCredito(null) + renderizarRoberta([], 0);
+    igual(fixture.querySelectorAll('details[open]').length, 0);
+    fixture.remove();
   });
 
   teste('Recorrência — respeita início, último dia e data-limite', () => {

@@ -5,7 +5,7 @@ Não trata de stack, setup ou como rodar — só do que o sistema faz e por quê
 O objetivo é que essas regras não se percam com o tempo, já que boa parte
 delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 
-Última revisão: 2026-11-28 (mudar a data de uma só ocorrência em Contas a Pagar).
+Última revisão: 2026-11-29 (Contas a Pagar: Empréstimo, Cartão e Roberta e os meses fechados em seções próprias).
 
 ---
 
@@ -832,11 +832,20 @@ Cada cabeçalho pode ser acionado para colapsar ou expandir as ocorrências daqu
 semana, sem alterar os totais nem os pagamentos. Ao abrir a lista, a semana
 destacada como atual começa expandida mesmo se estiver toda paga. Outras
 semanas começam expandidas somente se tiverem ocorrências não pagas, inclusive
-as futuras ou atrasadas; semanas totalmente pagas começam colapsadas. O bloco
-de Empréstimo segue a mesma regra de pendência, mas não a exceção da semana
-atual. Ao recarregar a lista após um pagamento, os blocos sem pendências
+as futuras ou atrasadas; semanas totalmente pagas começam colapsadas. Os blocos
+de Empréstimo, Cartão e Roberta começam sempre fechados. Ao recarregar a lista após um pagamento, os blocos sem pendências
 passam a começar fechados. Uma abertura ou um fechamento feito manualmente
 prevalece durante a sessão, mesmo após atualizar a lista.
+
+#### Meses fechados
+
+Um mês **anterior ao de hoje** em que todas as ocorrências estão pagas sai da
+lista de Ocorrências e vai, com as suas semanas, para a seção **Meses
+fechados**, logo abaixo da seção do Empréstimo, Cartão e Roberta
+(`mesesFechadosContasPagar`). Uma pendência no mês (atrasada, parcial ou a
+linha de vencimento de Empréstimo ou Cartão) o mantém nas Ocorrências. O mês
+corrente fica sempre nas Ocorrências, mesmo todo pago. Os cards e o resumo do
+mês não mudam: a separação é só de exibição.
 
 #### Definição de semana
 
@@ -870,8 +879,9 @@ não pago — é o total do que está programado para aquela semana.
 
 ## Blocos independentes: Empréstimo, Cartão de Crédito e Roberta
 
-Aparecem na tela de Contas a Pagar, dentro das Ocorrências, mas **não são
-contas**: não entram no resumo mensal e não dependem das regras de
+Aparecem na tela de Contas a Pagar numa seção própria, **Empréstimo, Cartão e
+Roberta**, logo abaixo das Ocorrências, com os três blocos fechados ao abrir.
+**Não são contas**: não entram no resumo mensal e não dependem das regras de
 recorrência. Cada um tem a própria tabela de movimentos. A ligação com as
 contas é o vencimento de Empréstimo e Cartão, descrito abaixo; a Roberta não
 tem vencimento.
@@ -909,7 +919,7 @@ Os movimentos do Empréstimo anteriores à migration 020 ficam com
 
 ### Empréstimo
 
-O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio nas Ocorrências, antes do Cartão, sem
+O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio na seção Empréstimo, Cartão e Roberta, antes do Cartão, sem
 data de cadastro nem resumo mensal. Só a data de finalização o liga à lista de
 semanas e aos cards semanais.
 
@@ -954,8 +964,8 @@ dívida e aporte como movimentos equivalentes.
 
 ### Cartão de Crédito
 
-O Cartão de Crédito aparece **sempre** em um bloco próprio nas Ocorrências,
-logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
+O Cartão de Crédito aparece **sempre** em um bloco próprio na seção
+Empréstimo, Cartão e Roberta, logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
 InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
 
 A Edge Function `infinitepay-saldo` consulta `/api/credit/summary` com o mesmo
@@ -983,8 +993,8 @@ Conferido em 2026-11-28: `total_due` 26196 = R$ 261,96, igual ao painel.
 ### Roberta
 
 O bloco **Roberta** registra quanto se deve à Roberta por ter usado o
-dinheiro dela. Ele aparece **sempre** nas Ocorrências, logo após o Cartão de
-Crédito: sem vencimento, sem atraso, fora dos cards semanais e do resumo
+dinheiro dela. Ele aparece **sempre** na seção Empréstimo, Cartão e Roberta,
+logo após o Cartão de Crédito: sem vencimento, sem atraso, fora dos cards semanais e do resumo
 mensal, saldo inicial `R$ 0,00`.
 
 Cada movimento fica em `roberta_lancamentos`, com valor sempre positivo:
