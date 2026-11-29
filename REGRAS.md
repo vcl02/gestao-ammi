@@ -54,6 +54,13 @@ com os três blocos da InfinitePay (Saldo, Amanhã e Vendas) à esquerda; no mob
 É só exibição, sem uso em cálculos. Um clique no CNPJ copia o número (como
 aparece, com pontos, barra e traço) e o texto vira *Copiado!* por um instante.
 
+### Textos da interface
+
+Rótulos, títulos, botões e textos auxiliares usam **iniciais maiúsculas em cada
+palavra** (ex.: *Pagos De*, *Próxima Semana*, *3 Devedores*) e o texto mais curto
+possível. Valores, datas, nomes e descrições digitados não mudam. Mensagens de
+erro e confirmações continuam como frases normais.
+
 ### Integrações entre os módulos
 
 Caixa Casa e Contas a Pagar se comunicam na exibição do primeiro aluguel
@@ -140,7 +147,7 @@ seguem um só padrão visual:
 - **Valor em cima, rótulo cinza embaixo**, centralizados.
 - O valor principal tem sempre o mesmo tamanho. Quando há um segundo valor
   (Caixa Casa e Contas a Pagar), ele fica ao lado, menor e em cinza.
-- Etiquetas de desconto (*−R$ X do Aluguel*, *−R$ X do Saldo*) ficam no
+- Etiquetas de desconto (*−R$ X Do Aluguel*, *−R$ X Do Saldo*) ficam no
   **rodapé** do card, abaixo dos valores. O resumo "pago no mês" de Contas a
   Pagar fica no **topo** do card, acima dos valores.
 - Todos os cards têm a mesma altura mínima. Se faltar largura, o segundo
@@ -181,7 +188,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   - **Sem insistir:** o read-token nunca é repetido. Com sessão expirada
     (401/403), bloqueio da Cloudflare, limite (429) ou sem sessão, o app para:
     as vendas nem são pedidas e mostram o mesmo erro do saldo.
-  - **Limite (429):** aparece *Muitas consultas, aguarde*. As consultas
+  - **Limite (429):** aparece *Muitas Consultas, Aguarde*. As consultas
     automáticas ficam pausadas por 10 min, e cada novo 429 dobra a pausa, até
     1 hora. A primeira resposta boa volta ao normal. O botão de atualizar
     continua consultando. Os blocos do topo não ficam clicáveis por isso,
@@ -194,7 +201,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   primeiro aluguel aberto, o Saldo é descontado do **primeiro número** do card
   de Contas a Pagar (o que está em destaque: atrasadas + semana mostrada). No
   rodapé do card, abaixo dos números, uma etiqueta mostra quanto foi descontado
-  (*−R$ X do Saldo*):
+  (*−R$ X Do Saldo*):
 
   ```
   desconto  = min(max(saldo_infinitepay, 0), primeiro_card)
@@ -216,7 +223,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   do painel (`since` = amanhã, `until` = amanhã + 3). O valor é o
   **líquido** do período (`custom.net_amount`), que a API já devolve em reais
   (diferente do `balance`, em centavos). Se a resposta vier em outro formato,
-  o bloco mostra *Resposta em formato desconhecido* e a função registra a
+  o bloco mostra *Formato Desconhecido* e a função registra a
   estrutura (só chaves e tipos) no log. Não confirmado: se o `until` inclui o
   último dia. Não entra no desconto de Contas a Pagar, só no check de contas
   cobertas (abaixo). Para esse check, a função também devolve o **acumulado até
@@ -224,7 +231,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   dia); se alguma delas falhar, o acumulado não vem e o check não conta com
   dinheiro a receber.
 - **Check de contas cobertas:** um ✅ verde aparece **no lugar** do primeiro
-  número de Contas a Pagar (o rótulo continua, e a etiqueta *−R$ X do Saldo*
+  número de Contas a Pagar (o rótulo continua, e a etiqueta *−R$ X Do Saldo*
   some) quando todas as pendências dele (atrasadas + semana
   mostrada) estão cobertas pelo dinheiro que a loja já tem ou vai receber até
   o vencimento de cada uma. As pendências são somadas em ordem de data, e a
@@ -256,7 +263,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
 - **Pagamento da gerente na projeção:** o que está devido à gerente agora (o
   valor grande do painel [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) sai do
   Saldo **antes** das contas, como uma conta de hoje. Entra no check de
-  cobertas (primeira da fila, data de hoje), na etiqueta *−R$ X do Saldo*
+  cobertas (primeira da fila, data de hoje), na etiqueta *−R$ X Do Saldo*
   (`saldo − devido`) e na sobra (`primeiro_card + devido`). Ele não aparece
   somado nos números dos cards. Adiantamento (devido negativo) não conta.
 - **Validade da sessão:** abaixo do saldo, só aparece quando a sessão vence em
@@ -355,10 +362,10 @@ o sistema registra o que aconteceu, não impede lançamentos.
 
 O card mostra dois valores:
 
-- **Após aluguel** — valor principal, calculado como
+- **Após Aluguel** — valor principal, calculado como
   `max(saldo − primeiro aluguel aberto, 0)`. No rodapé do card, uma etiqueta no
   mesmo estilo da de Contas a Pagar mostra quanto foi descontado
-  (*−R$ X do Aluguel*, que é `min(max(saldo, 0), aluguel)`); some quando não
+  (*−R$ X Do Aluguel*, que é `min(max(saldo, 0), aluguel)`); some quando não
   há aluguel aberto ou o caixa não tem saldo positivo.
 - **Total** — valor secundário, mostra o saldo original sem o
   abatimento do aluguel.
@@ -416,7 +423,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   Um pagamento parcial deixa o resto no saldo (ex.: comissão de R$ 13,20, Pix de
   R$ 13,00 → R$ 0,20).
 - **Linha abaixo:** *Pago Hoje: R$ X* (soma dos pagamentos com data de hoje,
-  Pix e manuais) ou *Nenhum pagamento hoje*.
+  Pix e manuais) ou *Nenhum Pagamento Hoje*.
   Embaixo, só quando a gerente devolveu algo hoje: *Devolvido Hoje: R$ X*
   (soma das devoluções com data de hoje).
 - **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
@@ -501,22 +508,22 @@ conseguiu preencher (sessão vencida ou mais de 14 dias atrás).
 Desde a data da primeira venda registrada, o sistema verifica todos os dias
 até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois ele
 ainda pode ser registrado. Se algum dos demais dias não possuir venda, mostra
-o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
+o modal *Pagamentos Não Registrados*, começando pelo dia mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
-mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
-com o salário (editável, como no painel Gastos Pessoais). O botão *Registrar pagamento —
+mostra *Vendas R$ X · Salário R$ Y*, com o campo **Pagamento** pré-preenchido
+com o salário (editável, como no painel Gastos Pessoais). O botão *Registrar Pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
-cronológica. Com pagamento `0`, o botão diz *Registrar sem pagamento* e grava
+cronológica. Com pagamento `0`, o botão diz *Registrar Sem Pagamento* e grava
 só a venda.
 
-Dia sem nenhuma venda na InfinitePay: o botão diz *Registrar loja fechada* e
+Dia sem nenhuma venda na InfinitePay: o botão diz *Registrar Loja Fechada* e
 grava uma venda de valor e comissão `R$ 0,00`, com a descrição `Loja fechada`,
 sem pagamento. O dia deixa de ser cobrado nas próximas sessões. O banco aceita
 valor `0` somente em vendas (migration 017).
 
 Se a consulta falhar (sessão vencida, erro), o modal mostra a mensagem e o
-botão vira *Buscar de novo*. Nada é gravado sem o clique. O modal pode ser
+botão vira *Buscar De Novo*. Nada é gravado sem o clique. O modal pode ser
 fechado sem registrar todos os dias e aparece no máximo uma vez por sessão.
 
 ---
@@ -671,10 +678,10 @@ passa do valor da ocorrência (veja abaixo). Ao clicar no checkbox de
 qualquer ocorrência aberta — Mensal ou Parcelada — abre uma
 janela que pede:
 
-1. **Valor deste pagamento** — começa preenchido com todo o saldo restante e
+1. **Valor Pago** — começa preenchido com todo o saldo restante e
    aceita um valor menor ou **maior**. Abaixo de R$ 0,01, a janela mostra o
    erro e não grava nada.
-2. **Dinheiro usado** — Saldo, Caixa Casa ou Dinheiro Roberta. Vem
+2. **Dinheiro Usado** — Saldo, Caixa Casa ou Dinheiro Roberta. Vem
    marcado Saldo, exceto no **Aluguel** (descrição exatamente
    "Aluguel", ignorando maiúsculas, minúsculas e espaços nas pontas), que vem
    com Caixa Casa marcado, mas pode ser trocado como em qualquer conta.
@@ -855,7 +862,7 @@ aluguel_exibido = max(valor_do_aluguel − saldo_do_caixa, 0)
 
 Esse valor líquido aparece na linha da ocorrência e no total do seu bloco de
 semana. Na linha, ao lado da data, uma etiqueta no mesmo estilo das outras
-mostra quanto foi descontado (*−R$ X do Caixa Casa*). Se a mesma semana estiver em um dos dois números do card do topo, o
+mostra quanto foi descontado (*−R$ X Do Caixa Casa*). Se a mesma semana estiver em um dos dois números do card do topo, o
 card também usa o valor líquido. Quando o primeiro aluguel aberto pertence ao
 mês corrente, o resumo mensal também usa o valor líquido.
 
@@ -873,7 +880,7 @@ O topo do módulo mostra dois números lado a lado, ambos representando
 Acima dos números, um subtítulo menor mostra o resumo do mês inteiro:
 
 ```
-R$ X pago de R$ Y no mês
+R$ X Pagos De R$ Y No Mês
 ```
 
 ```
@@ -936,7 +943,7 @@ não a semana literal de hoje.
 
 #### O total do mês é independente
 
-O subtítulo (`R$ X pago de R$ Y no mês`) **não avança** — é sempre sobre o
+O subtítulo (`R$ X Pagos De R$ Y No Mês`) **não avança** — é sempre sobre o
 mês corrente, mesmo que o card acima esteja mostrando uma semana de outro
 mês.
 
@@ -1088,7 +1095,7 @@ São Paulo:
   separam juros. Então o saldo pode se afastar do valor real.
 - **Empréstimo novo fica com a data pendente:** a dívida criada pelo extrato
   entra com `data_vencimento` nula (`emprestimoPendente`). Enquanto a dívida
-  mais recente for essa, o bloco mostra a tag *Data pendente* e um lápis que
+  mais recente for essa, o bloco mostra a tag *Data Pendente* e um lápis que
   pede o **valor total a pagar** (sugere o saldo atual) e a **data de
   finalização** (não pode ser passada). Ao salvar, a data é gravada na própria
   dívida do extrato (migration 027 libera o UPDATE só dessa coluna) e, se o
@@ -1276,7 +1283,7 @@ O card do topo (só o valor, sem rótulo) é o saldo **líquido** de todas as pe
 das vendas menos soma dos pagamentos, sem filtro de data. O crédito de uma
 pessoa reduz o total, que pode ficar negativo se os créditos superarem as
 dívidas. Abaixo do valor, uma linha diz quantas pessoas têm saldo devedor
-(*1 pessoa devendo*, *N pessoas devendo* ou *Ninguém devendo*); quem está
+(*1 Devedor*, *N Devedores* ou *Nenhum Devedor*); quem está
 zerado ou com crédito não conta.
 
 ### Exclusão
