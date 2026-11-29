@@ -333,11 +333,43 @@ button[type="submit"]:disabled {
   font-weight: 700;
 }
 
-/* Fiado: Pix redondos esperando confirmação, com Abater e Ignorar */
+/* Fiado: Pix para confirmar logo acima da lista de pessoas */
+.fiado-lista-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-item);
+  margin-top: var(--espaco-secao);
+}
+
+.fiado-lista-area > .lista {
+  margin-top: 0;
+}
+
+/* Fiado: Pix redondos esperando confirmação; nome e valor em cima, Ignorar e Abater embaixo */
 .fiado-pix-pendentes {
-  margin: 0 0 var(--espaco-bloco);
-  border: 1px solid var(--borda);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-item);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fiado-pix-pendente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-minimo) var(--espaco-linha);
+  padding: 12px 14px;
+  border: 1px solid var(--primaria);
   border-radius: var(--raio-medio);
+}
+
+.fiado-pix-pendente-botoes {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: var(--espaco-minimo);
 }
 
 .fiado-pix-pendentes button {
@@ -1392,7 +1424,8 @@ button[type="submit"]:disabled {
   }
 
   .grade-desktop .painel .lista,
-  .grade-desktop .painel .lista-grupo {
+  .grade-desktop .painel .lista-grupo,
+  .grade-desktop .painel > .fiado-lista-area {
     grid-row: 5;
     margin-top: 0;
   }
