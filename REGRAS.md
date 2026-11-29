@@ -230,6 +230,10 @@ mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as
   duas (verde com mais de 3 dias) e a do JWT (que renova sozinho; amarelo a
   menos de 5 minutos).
+- **Nova tentativa:** se o Saldo, o A receber ou as vendas não trouxerem dados,
+  a consulta é repetida uma única vez, 3 segundos depois, só para o que faltou.
+  Sem sessão salva não há nova tentativa. Ao salvar a sessão, as vendas e os
+  Pix são buscados logo em seguida (o saldo já vem do próprio salvar).
 
 A InfinitePay não tem API pública para isso. A Edge Function
 `infinitepay-saldo` reproduz as requisições do painel web: a do `read-token`
@@ -241,8 +245,6 @@ a API devolve em centavos e a função converte para reais.
 - **Atualizar a sessão:** os blocos do topo (Saldo, A receber e Vendas hoje)
   só são clicáveis quando é preciso trocar os tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
   ou a sessão vence em até 3 dias. Com a sessão em dia, eles são só leitura.
-  **Provisório (29/11/2026):** ficam sempre clicáveis
-  (`INFINITEPAY_SALDO_SEMPRE_CLICAVEL`) para testar colar só o read-token.
   Tocar abre a janela *Sessão InfinitePay*, que mostra só o problema (sem o
   saldo) e as validades. Cola-se no campo de texto o cURL da requisição
   `read-token` (DevTools → Network → *Copy as cURL*, bash ou cmd). Ele basta:
