@@ -278,8 +278,8 @@ O formulário do Caixa Casa grava apenas no próprio Caixa. A antiga opção
 saldo = Σ(entradas) − Σ(saídas)
 ```
 
-Calculado **sobre os 50 lançamentos mais recentes**, não sobre o histórico todo
-(ver [Comportamentos conhecidos](#comportamentos-conhecidos-e-limitações)).
+Calculado sobre **todo o histórico** de lançamentos. Só a lista exibe os 50
+mais recentes; o saldo não depende desse limite.
 
 Saldo negativo é exibido em vermelho. Não há bloqueio para saldo negativo —
 o sistema registra o que aconteceu, não impede lançamentos.
@@ -744,7 +744,7 @@ mostra quanto foi descontado (*−R$ X do Caixa Casa*). Se a mesma semana estive
 card também usa o valor líquido. Quando o primeiro aluguel aberto pertence ao
 mês corrente, o resumo mensal também usa o valor líquido.
 
-O saldo usado é o do Caixa Casa (50 lançamentos mais recentes). Nenhum
+O saldo usado é o do Caixa Casa (histórico inteiro). Nenhum
 lançamento é criado ou alterado automaticamente por esse abatimento.
 
 ### Card do topo: esta semana e a próxima
@@ -1206,14 +1206,15 @@ não justifica.
 Coisas que funcionam assim de propósito, ou que são limitações aceitas.
 Registradas aqui para não serem "descobertas" como bug no futuro.
 
-### Limite de 50 lançamentos afeta o saldo do Caixa Casa
+### Saldo do Caixa Casa e o limite de linhas do Supabase
 
-Caixa Casa carrega apenas os **50 lançamentos mais recentes**, e o saldo é
-calculado sobre esses 50. Quando passar de 50 lançamentos, **o saldo exibido
-deixa de ser o saldo real** — passa a ser o saldo dos últimos 50.
+A lista mostra só os 50 lançamentos mais recentes, mas o saldo é somado numa
+consulta à parte, sobre o histórico inteiro (até nov/2026 o saldo também usava
+só os 50, e o 51º lançamento tirou o "Saldo Inicial" da conta).
 
-Se o Caixa Casa também precisar exibir o saldo histórico real, será necessário
-separar a lista limitada do cálculo completo.
+O Supabase limita cada consulta a um número máximo de linhas (1000 no padrão
+da plataforma). Se o Caixa Casa passar disso, o saldo volta a ficar incompleto
+e será preciso somar no banco.
 
 ### Comissão e teto são fixos no código
 
