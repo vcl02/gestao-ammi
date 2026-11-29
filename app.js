@@ -3598,6 +3598,7 @@ function executarTestes() {
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelectorAll('#view-salario .alternador-unico label').length, 1);
+    igual(document.querySelector('#view-salario .alternador-unico label').textContent, 'Gastos Pessoais');
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');
