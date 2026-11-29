@@ -649,7 +649,7 @@ ocorrência ao consultar o pagamento na lista. A linha guarda:
 - `valor_roberta`: a parte desse acumulado paga com dinheiro da Roberta.
 
 `valor_caixa + valor_roberta` nunca passa de `valor_pago`; o restante foi
-pago com o próprio dinheiro.
+pago com o Saldo.
 
 Marcar como paga **não altera** a conta nem a parcela, exceto quando o pagamento
 passa do valor da ocorrência (veja abaixo). Ao clicar no checkbox de
@@ -659,8 +659,8 @@ janela que pede:
 1. **Valor deste pagamento** — começa preenchido com todo o saldo restante e
    aceita um valor menor ou **maior**. Abaixo de R$ 0,01, a janela mostra o
    erro e não grava nada.
-2. **Dinheiro usado** — Meu dinheiro, Caixa Casa ou Dinheiro Roberta. Vem
-   marcado Meu dinheiro, exceto no **Aluguel** (descrição exatamente
+2. **Dinheiro usado** — Saldo, Caixa Casa ou Dinheiro Roberta. Vem
+   marcado Saldo, exceto no **Aluguel** (descrição exatamente
    "Aluguel", ignorando maiúsculas, minúsculas e espaços nas pontas), que vem
    com Caixa Casa marcado, mas pode ser trocado como em qualquer conta.
 
@@ -698,7 +698,7 @@ Efeitos de cada pagamento, conforme a origem escolhida:
 
 | Origem | Lançamento vinculado |
 |---|---|
-| Meu dinheiro | nenhum |
+| Saldo | nenhum |
 | Caixa Casa | saída no Caixa Casa com o acumulado pago pelo Caixa |
 | Dinheiro Roberta | dívida no bloco [Roberta](#roberta) com o acumulado pago com o dinheiro dela |
 
@@ -708,7 +708,7 @@ no Caixa Casa e na Roberta. Lançamentos manuais desses módulos não
 possuem o vínculo e não são afetados. Um pagamento parcial é desfeito pela
 lixeira de um lançamento vinculado a ele (Caixa ou Roberta), que
 desmarca a ocorrência inteira; se o pagamento parcial não tiver nenhum
-lançamento vinculado (pago só com o próprio dinheiro),
+lançamento vinculado (pago só com o Saldo),
 não há como desfazê-lo pela interface sem antes quitar e desmarcar.
 
 Ocorrências pagas ficam misturadas no mesmo bloco de semana das não pagas,

@@ -3134,7 +3134,7 @@ function executarTestes() {
       conta_id: 'c1', data: '2026-10-10', valor_pago: 125.5, valor_caixa: 40, valor_roberta: 30,
     });
   });
-  teste('Contas a Pagar — pagamento com meu dinheiro só aumenta o acumulado pago', () => {
+  teste('Contas a Pagar — pagamento com Saldo só aumenta o acumulado pago', () => {
     igualJson(calcularNovoPagamentoConta({ valorPago: 50, valorCaixa: 20, valorRoberta: 10 }, 30, 'proprio'), {
       valorPago: 80, valorCaixa: 20, valorRoberta: 10,
     });
