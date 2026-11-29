@@ -686,7 +686,8 @@ function showView(name) {
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (name === 'home' || name === 'contas-pagar') carregarSaldoInfinitepay();
-  if (name === 'home' || name === 'salario') carregarVendasHojeInfinitepay();
+  if (name === 'home') carregarVendasHojeInfinitepay();
+  if (name === 'salario') carregarVendasDoPainelPagamento();
 }
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
@@ -934,11 +935,13 @@ let vendaEsquecidaAtual = null;
 aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
+const salarioHojeRotuloElemento = document.getElementById('salario-hoje-rotulo');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
 const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
 const salarioPagamentoValorCampo = document.getElementById('salario-pagamento-valor');
+const salarioPagamentoDataCampo = document.getElementById('salario-pagamento-data');
 const salarioPagamentoSalvarElemento = document.getElementById('salario-pagamento-salvar');
 const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-erro');
 aplicarMascaraMoney(salarioPagamentoValorCampo);
@@ -947,8 +950,10 @@ const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
 let salarioComissaoPorMes = new Map();
 // Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
 let salarioVendasHoje = null;
-// Vendas do Salário já gravadas hoje (uma por pagamento registrado).
-let salarioVendasRegistradasHoje = [];
+// Vendas da InfinitePay na data escolhida no painel Pagamento ({ data, resposta }); null enquanto busca.
+let salarioVendasDoPainel = null;
+// Vendas do Salário já gravadas (uma por pagamento registrado), para achar as da data do painel.
+let salarioVendasHistoricas = [];
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -964,8 +969,8 @@ document.querySelectorAll('.aba-botao').forEach((botao) => {
   });
 });
 
-// Situação do pagamento de hoje: salário sobre o líquido de hoje (15% com teto), o que já foi
-// registrado hoje e o que falta. Vendas feitas depois de um pagamento viram um "restante".
+// Situação do pagamento de um dia: salário sobre o líquido do dia (15% com teto), o que já foi
+// registrado naquele dia e o que falta. Vendas feitas depois de um pagamento viram um "restante".
 function situacaoSalarioHoje(liquidoHoje, vendasRegistradasHoje, comissaoDoMes, hoje) {
   const baseRegistrada = round2(vendasRegistradasHoje.reduce((acc, venda) => acc + Number(venda.venda_base || 0), 0));
   const comissaoRegistrada = round2(vendasRegistradasHoje.reduce((acc, venda) => acc + Number(venda.valor || 0), 0));
@@ -975,30 +980,43 @@ function situacaoSalarioHoje(liquidoHoje, vendasRegistradasHoje, comissaoDoMes, 
   return { salario, baseRestante, restante, jaRegistrado: vendasRegistradasHoje.length > 0 };
 }
 
-// Mostra o Vendas hoje do topo e, no painel Pagamento, o salário de hoje, o aviso de
-// venda nova depois do pagamento e o valor que falta pagar, já no campo.
-function exibirSalarioHoje() {
-  const hoje = hojeISO();
+// Situação do dia escolhido no painel, com as vendas do Salário já gravadas nesse dia.
+function situacaoDoPainelPagamento(data, liquido) {
+  const registradas = salarioVendasHistoricas.filter((venda) => venda.data === data);
+  return situacaoSalarioHoje(liquido, registradas, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
+}
+
+// Rótulo do salário no painel: "Salário hoje" ou "Salário de 28/11/2026".
+function rotuloSalarioDoPainel(data, hoje = hojeISO()) {
+  return data === hoje ? 'Salário hoje' : `Salário de ${formatDataBR(data)}`;
+}
+
+// Mostra no topo o líquido vendido hoje (Vendas hoje).
+function exibirVendasHojeNoTopo() {
   const ok = salarioVendasHoje?.estado === 'ok';
   const textoErro = salarioVendasHoje ? textoErroVendasInfinitepay(salarioVendasHoje) : '…';
-  const alerta = Boolean(salarioVendasHoje) && !ok;
-
   salarioVendasHojeBlocos.forEach((bloco) => {
     bloco.querySelector('.infinitepay-receber-valor').textContent = ok ? formatMoney(salarioVendasHoje.liquido) : textoErro;
-    bloco.classList.toggle('infinitepay-vendas-hoje-alerta', alerta);
+    bloco.classList.toggle('infinitepay-vendas-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
   });
+}
 
+// Painel Pagamento: salário do dia escolhido, aviso de venda nova depois do pagamento e
+// o valor que falta pagar, já no campo (editável).
+function exibirSalarioHoje() {
+  const data = salarioPagamentoDataCampo.value || hojeISO();
+  salarioHojeRotuloElemento.textContent = rotuloSalarioDoPainel(data);
   salarioHojeAvisoElemento.hidden = true;
-  if (!ok) {
-    salarioHojeValorElemento.textContent = textoErro;
+
+  const resposta = salarioVendasDoPainel?.data === data ? salarioVendasDoPainel.resposta : null;
+  if (resposta?.estado !== 'ok') {
+    salarioHojeValorElemento.textContent = resposta ? textoErroVendasInfinitepay(resposta) : '…';
     salarioPagamentoSalvarElemento.disabled = true;
-    salarioPagamentoSalvarElemento.textContent = salarioVendasHoje ? 'Sem vendas de hoje' : 'Buscando vendas…';
+    salarioPagamentoSalvarElemento.textContent = resposta ? 'Sem vendas do dia' : 'Buscando vendas…';
     return;
   }
 
-  const situacao = situacaoSalarioHoje(
-    salarioVendasHoje.liquido, salarioVendasRegistradasHoje, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje,
-  );
+  const situacao = situacaoDoPainelPagamento(data, resposta.liquido);
   salarioHojeValorElemento.textContent = formatMoney(situacao.salario);
   const podeRegistrar = situacao.baseRestante > 0;
   if (situacao.jaRegistrado && podeRegistrar) {
@@ -1008,7 +1026,7 @@ function exibirSalarioHoje() {
   salarioPagamentoValorCampo.value = podeRegistrar ? formatarValorCampo(situacao.restante) : '';
   salarioPagamentoSalvarElemento.disabled = !podeRegistrar;
   if (podeRegistrar) atualizarRotuloBotaoPagamentoSalario();
-  else salarioPagamentoSalvarElemento.textContent = situacao.jaRegistrado ? 'Pagamento de hoje registrado ✓' : 'Sem vendas hoje';
+  else salarioPagamentoSalvarElemento.textContent = situacao.jaRegistrado ? 'Pagamento do dia registrado ✓' : 'Sem vendas no dia';
 }
 
 // O botão do Pagamento mostra o valor que será registrado.
@@ -1019,12 +1037,35 @@ function atualizarRotuloBotaoPagamentoSalario() {
 
 salarioPagamentoValorCampo.addEventListener('input', atualizarRotuloBotaoPagamentoSalario);
 
-// Busca na InfinitePay o líquido vendido hoje, para o Vendas hoje do topo e o painel Pagamento.
+// Busca na InfinitePay o líquido vendido hoje, para o Vendas hoje do topo (e o painel, se estiver em hoje).
 async function carregarVendasHojeInfinitepay() {
-  salarioVendasHoje = await chamarInfinitepay({ acao: 'vendas', data: hojeISO() });
-  exibirSalarioHoje();
+  const hoje = hojeISO();
+  salarioVendasHoje = await chamarInfinitepay({ acao: 'vendas', data: hoje });
+  exibirVendasHojeNoTopo();
+  if ((salarioPagamentoDataCampo.value || hoje) === hoje) {
+    salarioVendasDoPainel = { data: hoje, resposta: salarioVendasHoje };
+    exibirSalarioHoje();
+  }
   return salarioVendasHoje;
 }
+
+// Busca na InfinitePay as vendas da data escolhida no painel Pagamento.
+async function carregarVendasDoPainelPagamento() {
+  const data = salarioPagamentoDataCampo.value || hojeISO();
+  if (data === hojeISO()) return carregarVendasHojeInfinitepay();
+  salarioVendasDoPainel = null;
+  exibirSalarioHoje();
+  const resposta = await chamarInfinitepay({ acao: 'vendas', data });
+  if (salarioPagamentoDataCampo.value !== data) return resposta;
+  salarioVendasDoPainel = { data, resposta };
+  exibirSalarioHoje();
+  return resposta;
+}
+
+salarioPagamentoDataCampo.addEventListener('change', () => {
+  salarioPagamentoErroElemento.hidden = true;
+  carregarVendasDoPainelPagamento();
+});
 
 // Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição.
 // Devolve a mensagem de erro, ou null se deu certo.
@@ -1035,7 +1076,7 @@ async function registrarPagamentoDoDia(vendaBase, data, valorPago) {
   return error ? 'Erro ao salvar. Tente novamente.' : null;
 }
 
-// Painel Pagamento: busca as vendas atualizadas de hoje e grava a venda que ainda não foi
+// Painel Pagamento: busca as vendas atualizadas da data escolhida e grava a venda que ainda não foi
 // registrada (o restante, num segundo pagamento) junto com o pagamento do campo.
 bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
   e.preventDefault();
@@ -1048,20 +1089,18 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
     return;
   }
 
-  const hoje = hojeISO();
-  const restanteAntes = salarioPagamentoValorCampo.value;
-  const vendas = await carregarVendasHojeInfinitepay();
-  salarioPagamentoValorCampo.value = restanteAntes;
+  const data = salarioPagamentoDataCampo.value || hojeISO();
+  const valorAntes = salarioPagamentoValorCampo.value;
+  const vendas = await carregarVendasDoPainelPagamento();
+  salarioPagamentoValorCampo.value = valorAntes;
   if (vendas?.estado !== 'ok') return;
-  const { baseRestante } = situacaoSalarioHoje(
-    vendas.liquido, salarioVendasRegistradasHoje, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje,
-  );
+  const { baseRestante } = situacaoDoPainelPagamento(data, vendas.liquido);
   if (baseRestante <= 0) {
     await carregarSalario();
     return;
   }
 
-  const erro = await registrarPagamentoDoDia(baseRestante, hoje, valorDigitado);
+  const erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado);
   if (erro) {
     salarioPagamentoErroElemento.textContent = erro;
     salarioPagamentoErroElemento.hidden = false;
@@ -1227,6 +1266,7 @@ function exibirListaSalario(lancamentos) {
 // Lê o histórico do Salário para o painel Pagamento (lista e o que já foi pago hoje), o teto
 // do mês e o aviso de dias sem pagamento.
 async function carregarSalario() {
+  salarioPagamentoDataCampo.value = salarioPagamentoDataCampo.value || hojeISO();
   const { data: lancamentos, error } = await carregarLancamentosSalario();
   if (error) {
     salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
@@ -1236,9 +1276,8 @@ async function carregarSalario() {
   salarioComissaoPorMes = somarComissoesPorMes(lancamentos);
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
-  const vendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
-  salarioVendasRegistradasHoje = vendasHistoricas.filter((venda) => venda.data === hojeISO());
-  mostrarAvisoDiasSemVenda(vendasHistoricas);
+  salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
+  mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
   exibirSalarioHoje();
 }
 
@@ -3007,6 +3046,8 @@ function executarTestes() {
     igualJson(depois, { salario: 76.08, baseRestante: 100, restante: 15, jaRegistrado: true });
     igualJson(situacaoSalarioHoje(407.23, vendaGravada, 61.08, '2026-12-01'), { salario: 61.08, baseRestante: 0, restante: 0, jaRegistrado: true });
     igual(situacaoSalarioHoje(507.23, vendaGravada, 800, '2026-12-01').restante, 0);
+    igual(rotuloSalarioDoPainel('2026-12-01', '2026-12-01'), 'Salário hoje');
+    igual(rotuloSalarioDoPainel('2026-11-28', '2026-12-01'), 'Salário de 28/11/2026');
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
@@ -3207,6 +3248,7 @@ function executarTestes() {
     igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Pagamento');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
+    igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-venda-formulario'), null);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
