@@ -408,7 +408,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   Expirada*), sem repetir quando o Pix e as vendas falham pelo
   mesmo motivo. Nesse caso o valor grande mostra o que
   já está gravado.
-- **Aba única *Pagamento*** acima do formulário, só para manter o padrão
+- **Aba única *Gastos Pessoais*** acima do formulário, só para manter o padrão
   visual das outras colunas (não troca nada).
 - **Formulário (manual):** para pagamento ou desconto que **não** foi Pix
   (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
