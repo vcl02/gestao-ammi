@@ -82,12 +82,6 @@
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
-      <!-- Salário hoje: 15% das vendas de hoje; o toque registra a venda e o pagamento do dia -->
-      <button type="button" class="salario-hoje-badge" title="Registrar o pagamento do salário de hoje" disabled>
-        <span class="infinitepay-saldo-rotulo">Salário hoje</span>
-        <span class="infinitepay-receber-valor">…</span>
-        <span class="salario-hoje-badge-situacao"></span>
-      </button>
     </div>
 
     <nav class="menu">
@@ -96,8 +90,8 @@
         <span class="menu-subtitulo">Dinheiro guardado em casa</span>
       </button>
       <button class="menu-opcao" data-nav="salario">
-        <span class="menu-titulo">Salário</span>
-        <span class="menu-subtitulo">Comissão e retiradas</span>
+        <span class="menu-titulo">Pagamento</span>
+        <span class="menu-subtitulo">Salário de hoje da gerente</span>
       </button>
       <button class="menu-opcao" data-nav="contas-pagar">
         <span class="menu-titulo">Contas a Pagar</span>
@@ -141,11 +135,6 @@
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
       </div>
-      <button type="button" class="salario-hoje-badge" title="Registrar o pagamento do salário de hoje" disabled>
-        <span class="infinitepay-saldo-rotulo">Salário hoje</span>
-        <span class="infinitepay-receber-valor">…</span>
-        <span class="salario-hoje-badge-situacao"></span>
-      </button>
     </div>
 
     <!-- ===================== CAIXA CASA =====================
@@ -208,73 +197,39 @@
       </details>
     </section>
 
-    <!-- ===================== SALÁRIO =====================
-         Remuneração da gerente: comissão sobre vendas menos os pagamentos feitos a ela. -->
-    <section id="view-salario" class="pagina painel" aria-label="Salário" hidden>
+    <!-- ===================== SALÁRIO (painel "Pagamento") =====================
+         Pagamento da gerente: 15% das vendas de hoje na InfinitePay, registrado em um toque. -->
+    <section id="view-salario" class="pagina painel" aria-label="Pagamento" hidden>
 
       <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
       <header class="barra-topo">
         <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
         </button>
-        <h1>Salário</h1>
+        <h1>Pagamento</h1>
       </header>
-      <h2 class="painel-titulo">Salário</h2>
-      <!-- Saldo: quanto ainda é devido à gerente -->
+      <h2 class="painel-titulo">Pagamento</h2>
 
+      <!-- Salário de hoje: 15% (com teto) do líquido vendido hoje -->
       <section class="saldo-bloco">
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
-            <span id="salario-saldo" class="saldo-valor">R$ 0,00</span>
-            <span class="saldo-rotulo">Saldo da conta</span>
+            <span id="salario-hoje-valor" class="saldo-valor">…</span>
+            <span class="saldo-rotulo">Salário hoje</span>
           </span>
         </div>
       </section>
 
-      <!-- Escolha da aba: venda ou pagamento -->
-      <div class="alternador alternador-abas">
-        <input type="radio" name="salario-aba" id="salario-aba-venda" checked>
-        <label for="salario-aba-venda" class="aba-botao" data-aba="venda">Vendas Hoje</label>
-        <input type="radio" name="salario-aba" id="salario-aba-pagamento">
-        <label for="salario-aba-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
-        <span class="alternador-indicador"></span>
-      </div>
+      <!-- Formulário: pagamento de hoje, pré-preenchido com o que falta pagar -->
+      <form id="salario-pagamento-formulario" class="bloco">
+        <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
 
-      <!-- Formulários, um por aba; só o da aba escolhida fica visível -->
-      <div class="abas-paineis">
-        <!-- Aba Vendas Hoje: o valor vendido gera a comissão -->
-        <form id="salario-venda-formulario" class="bloco aba-painel aba-painel-ativo" data-aba-painel="venda">
-          <label for="salario-venda-valor">Valor</label>
-          <input type="text" id="salario-venda-valor" inputmode="decimal" placeholder="0,00" required>
+        <label for="salario-pagamento-valor">Valor</label>
+        <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
 
-          <label for="salario-venda-data">Data</label>
-          <input type="date" id="salario-venda-data" required>
-
-          <label for="salario-venda-descricao">Descrição</label>
-          <input type="text" id="salario-venda-descricao" placeholder="Vendas do dia">
-
-          <button type="submit" id="salario-venda-salvar">Salvar</button>
-          <p id="salario-venda-erro" class="erro" hidden></p>
-        </form>
-
-        <!-- Aba Pagamento: dinheiro entregue à gerente, que abate o saldo devido -->
-        <form id="salario-pagamento-formulario" class="bloco aba-painel" data-aba-painel="pagamento">
-          <div class="rotulo-com-acao">
-            <label for="salario-pagamento-valor">Valor</label>
-            <button type="button" id="salario-pagar-tudo" class="botao-link">Pagar tudo</button>
-          </div>
-          <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
-
-          <label for="salario-pagamento-data">Data</label>
-          <input type="date" id="salario-pagamento-data" required>
-
-          <label for="salario-pagamento-descricao">Descrição</label>
-          <input type="text" id="salario-pagamento-descricao" value="Pagamento" required>
-
-          <button type="submit">Salvar</button>
-          <p id="salario-pagamento-erro" class="erro" hidden></p>
-        </form>
-      </div>
+        <button type="submit" id="salario-pagamento-salvar" disabled>Buscando vendas…</button>
+        <p id="salario-pagamento-erro" class="erro" hidden></p>
+      </form>
 
       <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
       <details class="lista">

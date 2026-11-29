@@ -105,8 +105,8 @@ A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
-os blocos do topo (incluindo *Salário hoje*) e o menu; no desktop, com os
-quatro painéis (Caixa Casa, Salário, Contas a Pagar e Fiado).
+os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
+quatro painéis (Caixa Casa, Pagamento, Contas a Pagar e Fiado).
 
 ### Aplicação instalável
 
@@ -302,21 +302,10 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 ## Módulo: Salário
 
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
-pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. O
-registro do dia costuma ser feito pelo badge *Salário hoje* do topo e pelo aviso
-de pagamentos não registrados; o **painel do Salário** (removido em 28/11/2026 e
-devolvido em 29/11/2026) serve para lançar à mão.
-
-### Painel do Salário
-
-- **Saldo da conta:** comissões (vendas) menos pagamentos, sobre todo o
-  histórico. Positivo é o que ainda é devido à gerente.
-- **Aba Vendas Hoje:** valor, data e descrição digitados. Grava a venda com a
-  comissão calculada (15% com o teto do mês); o botão mostra *Salvar — R$ X*.
-  Não puxa da InfinitePay (isso fica com o badge).
-- **Aba Pagamento:** valor, data e descrição (padrão `Pagamento`). *Pagar tudo*
-  preenche o valor com o saldo e some com saldo zerado ou negativo.
-- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
+pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. Tudo
+acontece no painel **Pagamento** (antes chamado Salário; o badge *Salário hoje*
+do topo saiu em 29/11/2026) e no aviso de pagamentos não registrados. Não há
+mais lançamento manual de venda nem saldo da conta na tela.
 
 ### Comissão
 
@@ -340,8 +329,8 @@ comissão = mínimo(15% da venda, R$ 800 − comissão já gravada no mês)
 ```
 
 Batido o teto, as vendas seguintes daquele mês são registradas com comissão
-`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o badge
-Salário hoje e para os dias do aviso de pagamentos não registrados.
+`R$ 0,00` (o valor vendido continua em `venda_base`). Vale para o painel
+Pagamento e para os dias do aviso de pagamentos não registrados.
 
 O teto vale para vendas com data a partir de **01/12/2026**
 (`TETO_COMISSAO_INICIO`). Vendas de novembro/2026 ou antes têm 15% sem limite:
@@ -349,25 +338,27 @@ novembro começou com comissão de 25% e, contando essas comissões, o teto já
 estava praticamente batido no dia 20.
 Não há como alterar pela interface — mudar exige editar o código.
 
-### Salário hoje (badge do topo)
+### Painel Pagamento
 
-O registro do dia fica no topo, num badge verde **Salário hoje**,
-ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
-
-- Valor: 15% (com o teto) do **líquido vendido hoje** na InfinitePay. Sessão
-  vencida ou erro aparecem no lugar do valor.
-- Tocar no badge busca de novo o líquido de hoje e abre a confirmação com o
-  pagamento pré-preenchido com o salário. O valor pode ser mudado (pagar menos,
-  ou `0` para só registrar a venda). Ao confirmar, grava numa só requisição a
-  **venda** do dia (comissão em `valor`, líquido em `venda_base`) e o
-  **pagamento** (descrição `Pagamento`), na data de hoje. Pagando o salário
-  inteiro, o saldo não muda; pagando menos, a diferença fica no saldo. O
-  pagamento de verdade é feito fora do app (no banco).
-- Abaixo do valor: *Toque para registrar*, ou *Registrado ✓* quando hoje já
-  tem venda gravada. Sem vendas, com erro ou já registrado, o badge não responde
-  ao toque: um registro por dia. Vendas feitas depois do registro não entram;
-  por isso, o ideal é registrar no fim do dia.
-- Pagamento avulso (ex.: quitar saldo antigo) é feito na aba Pagamento do painel.
+- **Salário hoje** (no lugar do antigo *Saldo da conta*): 15% (com o teto) do
+  **líquido vendido hoje** na InfinitePay. Sessão vencida ou erro aparecem no
+  lugar do valor.
+- **Formulário:** só o campo **Valor**, pré-preenchido com o que falta pagar
+  hoje. Pode ser mudado (pagar menos, ou `0` para só registrar a venda). O
+  botão *Registrar pagamento — R$ X* busca de novo as vendas de hoje e grava,
+  numa só requisição, a **venda** ainda não registrada (comissão em `valor`,
+  líquido em `venda_base`) e o **pagamento** (descrição `Pagamento`), na data
+  de hoje. O pagamento de verdade é feito fora do app (no banco).
+- **Mais de um pagamento no mesmo dia:** se depois de um pagamento as vendas de
+  hoje crescerem, aparece um aviso amarelo (*⚠ Vendeu mais R$ X depois do último
+  pagamento…*) e o campo vem com o **restante**: salário sobre o total de hoje
+  menos a comissão já gravada hoje. Gravar cria outra venda (só com a diferença
+  de vendas) e outro pagamento no mesmo dia. Sem venda nova, o botão fica
+  *Pagamento de hoje registrado ✓* e não responde. Sem mudança no banco: o dia
+  pode ter várias vendas.
+- O restante cobre só as vendas novas. Se o primeiro pagamento foi menor que o
+  salário, a diferença fica no histórico e não aparece na tela.
+- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
 
 ### Vendas da InfinitePay
 
@@ -381,8 +372,8 @@ ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
   dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
   estorno) ficam fora da soma.
 - O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
-  do Saldo InfinitePay, do A receber e do Salário hoje (consultado ao abrir a
-  Home ou o Salário e no botão de atualizar).
+  do Saldo InfinitePay e do A receber (consultado ao abrir a Home ou o
+  Pagamento e no botão de atualizar).
 
 ### Sem movimento no Empréstimo ao registrar uma venda
 
@@ -406,7 +397,7 @@ o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
 mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
-com o salário (editável, como no badge Salário hoje). O botão *Registrar pagamento —
+com o salário (editável, como no painel Pagamento). O botão *Registrar pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
 cronológica. Com pagamento `0`, o botão diz *Registrar sem pagamento* e grava
 só a venda.

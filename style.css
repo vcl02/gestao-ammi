@@ -297,6 +297,14 @@ button[type="submit"]:disabled {
   font-size: var(--fonte-rotulo);
 }
 
+/* Aviso amarelo do Pagamento: vendeu mais depois do pagamento de hoje */
+.salario-hoje-aviso {
+  margin: 0;
+  color: var(--alerta);
+  font-size: var(--fonte-rotulo);
+  font-weight: 600;
+}
+
 /* Lembrete no pagamento do Fiado: lançar o dinheiro recebido na maquininha */
 .fiado-pagamento-aviso {
   margin: 0;
@@ -1052,8 +1060,7 @@ button[type="submit"]:disabled {
 
 .infinitepay-saldo-botao,
 .infinitepay-receber,
-.infinitepay-vendas-hoje,
-.salario-hoje-badge {
+.infinitepay-vendas-hoje {
   flex: 1 1 140px;
   min-width: 0;
   display: flex;
@@ -1093,8 +1100,7 @@ button[type="submit"]:disabled {
 
 .infinitepay-saldo-alerta .infinitepay-saldo-valor,
 .infinitepay-receber-alerta .infinitepay-receber-valor,
-.infinitepay-vendas-hoje-alerta .infinitepay-receber-valor,
-.salario-hoje-badge-alerta .infinitepay-receber-valor {
+.infinitepay-vendas-hoje-alerta .infinitepay-receber-valor {
   font-size: var(--fonte-rotulo);
   font-weight: 600;
   color: var(--perigo);
@@ -1102,33 +1108,6 @@ button[type="submit"]:disabled {
 
 .infinitepay-validade {
   font-size: var(--fonte-pequena);
-}
-
-/* Salário hoje: badge especial, em verde, que registra a venda e o pagamento do dia */
-.salario-hoje-badge {
-  background: linear-gradient(135deg, rgba(74, 222, 128, 0.24), rgba(74, 222, 128, 0.04)), var(--fundo-bloco);
-  border-color: rgba(74, 222, 128, 0.6);
-}
-
-.salario-hoje-badge .infinitepay-saldo-rotulo {
-  color: var(--sucesso);
-}
-
-.salario-hoje-badge:not(:disabled):hover {
-  border-color: var(--sucesso);
-}
-
-.salario-hoje-badge:disabled {
-  cursor: default;
-}
-
-.salario-hoje-badge-situacao {
-  font-size: var(--fonte-pequena);
-  color: var(--texto-suave);
-}
-
-.salario-hoje-badge-situacao:empty {
-  display: none;
 }
 
 /* Atualizar fica ao lado do Sair, no mesmo estilo, na cor da marca */
