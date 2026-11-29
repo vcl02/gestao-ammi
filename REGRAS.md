@@ -694,6 +694,10 @@ nele registra mais um pagamento. O valor principal da linha e os totais
 pendentes mostram somente o saldo restante. Os botões de editar valor e pular
 somem assim que existe algum pagamento.
 
+Toda ocorrência com algum pagamento (parcial ou quitada) mostra, ao lado da
+data, de onde saiu cada parte: ex. "R$ 500,00 Caixa + R$ 350,00 Saldo" (na
+parcial, precedido de "Pago"). Saldo é o que não veio do Caixa nem da Roberta.
+
 Efeitos de cada pagamento, conforme a origem escolhida:
 
 | Origem | Lançamento vinculado |
