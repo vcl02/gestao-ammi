@@ -106,7 +106,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Salário hoje*) e o menu; no desktop, com os
-três painéis (Caixa Casa, Contas a Pagar e Fiado).
+quatro painéis (Caixa Casa, Salário, Contas a Pagar e Fiado).
 
 ### Aplicação instalável
 
@@ -302,9 +302,21 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 ## Módulo: Salário
 
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
-pagamento feito a ela. **Não há painel do Salário** (retirado em 28/11/2026):
-tudo acontece no badge *Salário hoje* do topo e no aviso de pagamentos não
-registrados. Os lançamentos continuam gravados em `salario_lancamentos`.
+pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. O
+registro do dia costuma ser feito pelo badge *Salário hoje* do topo e pelo aviso
+de pagamentos não registrados; o **painel do Salário** (removido em 28/11/2026 e
+devolvido em 29/11/2026) serve para lançar à mão.
+
+### Painel do Salário
+
+- **Saldo da conta:** comissões (vendas) menos pagamentos, sobre todo o
+  histórico. Positivo é o que ainda é devido à gerente.
+- **Aba Vendas Hoje:** valor, data e descrição digitados. Grava a venda com a
+  comissão calculada (15% com o teto do mês); o botão mostra *Salvar — R$ X*.
+  Não puxa da InfinitePay (isso fica com o badge).
+- **Aba Pagamento:** valor, data e descrição (padrão `Pagamento`). *Pagar tudo*
+  preenche o valor com o saldo e some com saldo zerado ou negativo.
+- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
 
 ### Comissão
 
@@ -342,8 +354,14 @@ Não há como alterar pela interface — mudar exige editar o código.
 O registro do dia fica no topo, num badge verde **Salário hoje**,
 ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
 
-- Valor: 15% (com o teto) do **líquido vendido hoje** na InfinitePay. Sessão
-  vencida ou erro aparecem no lugar do valor.
+- Valor: 15% (com o teto) do **líquido de hoje em Pix e dinheiro** na
+  InfinitePay, ou seja, só o que já entrou no dia, para nunca adiantar dinheiro
+  que ainda não caiu. Débito e crédito ficam fora da base do salário de hoje
+  (por enquanto não entram depois em nenhum lugar). O líquido por forma de pagamento vem de
+  `methods_by_brand[].brands`, marca `all` (`methods[].net_amount` vem 0).
+  Ex.: 28/11/2026, Pix R$ 317,15 + dinheiro R$ 14,40 = R$ 331,55 → R$ 49,73.
+  Esse valor é o gravado em `venda_base`. Sessão vencida ou erro aparecem no
+  lugar do valor.
 - Tocar no badge busca de novo o líquido de hoje e abre a confirmação com o
   pagamento pré-preenchido com o salário. O valor pode ser mudado (pagar menos,
   ou `0` para só registrar a venda). Ao confirmar, grava numa só requisição a
@@ -355,7 +373,7 @@ ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
   tem venda gravada. Sem vendas, com erro ou já registrado, o badge não responde
   ao toque: um registro por dia. Vendas feitas depois do registro não entram;
   por isso, o ideal é registrar no fim do dia.
-- Não há mais pagamento avulso (ex.: quitar saldo antigo) pela interface.
+- Pagamento avulso (ex.: quitar saldo antigo) é feito na aba Pagamento do painel.
 
 ### Vendas da InfinitePay
 
@@ -368,7 +386,9 @@ ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
   Inclui o que foi registrado como dinheiro na maquininha (`paid`). Vendas em
   dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
   estorno) ficam fora da soma.
-- O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
+- A resposta traz também `liquido_por_metodo` (`pix`, `money`, `debit`,
+  `credit`, em reais), usado pelo *Salário hoje*.
+- O líquido total de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
   do Saldo InfinitePay, do A receber e do Salário hoje (consultado ao abrir a
   Home ou o Salário e no botão de atualizar).
 
@@ -392,7 +412,8 @@ até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois ele
 ainda pode ser registrado. Se algum dos demais dias não possuir venda, mostra
 o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
 
-Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
+Para cada dia, o modal busca sozinho o líquido **total** daquele dia (todas as
+formas de pagamento, diferente do badge Salário hoje) na InfinitePay e
 mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
 com o salário (editável, como no badge Salário hoje). O botão *Registrar pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem

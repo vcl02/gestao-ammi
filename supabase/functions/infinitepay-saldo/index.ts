@@ -16,7 +16,7 @@
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
-//   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
+//   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados?, liquido_por_metodo? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -435,7 +435,20 @@ function extrairVendas(corpo: Record<string, any>) {
       ignorados.push({ status: String(item.status), liquido: netAmount / 100 });
     }
   }
-  return { liquido: liquido / 100, bruto: bruto / 100, quantidade, status_ignorados: ignorados };
+  return { liquido: liquido / 100, bruto: bruto / 100, quantidade, status_ignorados: ignorados, liquido_por_metodo: liquidoPorMetodo(corpo) };
+}
+
+// Líquido de cada forma de pagamento (pix, money, debit, credit), em reais. O methods[] vem com
+// net_amount 0; o líquido real fica em methods_by_brand, na marca "all". O Salário de hoje usa pix + money.
+function liquidoPorMetodo(corpo: Record<string, any>) {
+  const porMetodo: Record<string, number> = {};
+  if (!Array.isArray(corpo?.methods_by_brand)) return porMetodo;
+  for (const item of corpo.methods_by_brand) {
+    const todas = Array.isArray(item?.brands) ? item.brands.find((marca: any) => marca?.brand === 'all') : null;
+    const netAmount = Number(todas?.net_amount);
+    if (typeof item?.method === 'string' && Number.isFinite(netAmount)) porMetodo[item.method] = netAmount / 100;
+  }
+  return porMetodo;
 }
 
 // Busca as vendas de um dia com o JWT em cache; renova uma vez se ele estiver vencido ou for recusado.
