@@ -1370,9 +1370,9 @@ const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pag
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
 const contasPagarListaOcorrenciasElemento = document.getElementById('contas-pagar-lista-ocorrencias');
 const contasPagarListaDividasElemento = document.getElementById('contas-pagar-lista-dividas');
-const contasPagarListaMesesFechadosElemento = document.getElementById('contas-pagar-lista-meses-fechados');
+const contasPagarListaSemanasFechadasElemento = document.getElementById('contas-pagar-lista-semanas-fechadas');
 // As três listas têm as mesmas linhas e botões, então recebem os mesmos eventos.
-const contasPagarListasComOcorrenciasElementos = [contasPagarListaOcorrenciasElemento, contasPagarListaDividasElemento, contasPagarListaMesesFechadosElemento];
+const contasPagarListasComOcorrenciasElementos = [contasPagarListaOcorrenciasElemento, contasPagarListaDividasElemento, contasPagarListaSemanasFechadasElemento];
 const contasPagarListaContasCadastradasElemento = document.getElementById('contas-pagar-lista-contas-cadastradas');
 const contasPagarSelecaoBarraElemento = document.getElementById('contas-pagar-selecao-barra');
 const contasPagarSelecaoResumoElemento = document.getElementById('contas-pagar-selecao-resumo');
@@ -1561,24 +1561,42 @@ function atualizarBarraSelecaoContasPagar() {
   contasPagarSelecaoLimparElemento.hidden = selecionadas.length < 2;
 }
 
-function abrirGrupoPorPadrao(itens, ehSemanaAtual = false) {
-  return ehSemanaAtual || itens.some((item) => !item.paga);
+// Semana aberta ao carregar: a destacada como atual sempre; as outras só se
+// tiverem pendência e forem do mês de hoje ou do seguinte. `mesesAbertos`
+// são as chaves "ano-mes" desses dois meses (vazio = sem limite de mês).
+function abrirGrupoPorPadrao(itens, ehSemanaAtual = false, grupo = null, mesesAbertos = []) {
+  if (ehSemanaAtual) return true;
+  if (grupo && mesesAbertos.length && !mesesAbertos.includes(`${grupo.ano}-${grupo.mes}`)) return false;
+  return itens.some((item) => !item.paga);
 }
 
-// Meses (AAAA-MM) anteriores ao de hoje com todas as ocorrências pagas. As
-// semanas deles saem das Ocorrências e vão para "Meses fechados". Linhas de
-// Empréstimo e Cartão não têm `paga`, então seguram o mês aberto.
-function mesesFechadosContasPagar(ocorrencias, hoje = hojeISO()) {
-  const mesAtual = hoje.slice(0, 7);
-  const abertos = new Set();
-  const passados = new Set();
-  ocorrencias.forEach((ocorrencia) => {
-    const mes = ocorrencia.data.slice(0, 7);
-    if (mes >= mesAtual) return;
-    passados.add(mes);
-    if (!ocorrencia.paga) abertos.add(mes);
+// Chaves "ano-mes" do mês de hoje e do seguinte, que começam abertos nas Ocorrências.
+function mesesAbertosPorPadraoContasPagar(hoje = hojeISO()) {
+  const [ano, mes] = hoje.split('-').map(Number);
+  return [`${ano}-${mes}`, mes === 12 ? `${ano + 1}-1` : `${ano}-${mes + 1}`];
+}
+
+// Semana já terminada (anterior à de hoje) com todas as ocorrências pagas: sai
+// das Ocorrências e vai para "Semanas fechadas". Linhas de Empréstimo e Cartão
+// não têm `paga`, então seguram a semana aberta.
+function semanaFechadaContasPagar(grupo, hoje = hojeISO()) {
+  const [ano, mes] = hoje.split('-').map(Number);
+  const semana = semanaDoMes(hoje);
+  const anterior = grupo.ano !== ano ? grupo.ano < ano
+    : grupo.mes !== mes ? grupo.mes < mes
+      : grupo.semana < semana;
+  return anterior && grupo.itens.every((item) => item.paga);
+}
+
+// Junta as semanas fechadas (já ordenadas) por mês, para a seção "Semanas fechadas".
+function agruparSemanasFechadasPorMes(grupos) {
+  const meses = [];
+  grupos.forEach((grupo) => {
+    const ultimo = meses[meses.length - 1];
+    if (ultimo && ultimo.ano === grupo.ano && ultimo.mes === grupo.mes) ultimo.semanas.push(grupo);
+    else meses.push({ ano: grupo.ano, mes: grupo.mes, semanas: [grupo] });
   });
-  return new Set([...passados].filter((mes) => !abertos.has(mes)));
+  return meses;
 }
 
 contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListener('click', (e) => {
@@ -1806,7 +1824,7 @@ async function carregarContasPagar() {
   if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
     contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : errRemarcacoes ? 'Aplique a migration 024 para habilitar a mudança de data.' : 'Erro ao carregar contas a pagar.'}</li>`;
     contasPagarListaDividasElemento.innerHTML = '';
-    contasPagarListaMesesFechadosElemento.innerHTML = '';
+    contasPagarListaSemanasFechadasElemento.innerHTML = '';
     contasPagarListaContasCadastradasElemento.innerHTML = '';
     return;
   }
@@ -1831,7 +1849,7 @@ async function carregarContasPagar() {
 
   if (contas.length === 0) {
     contasPagarListaOcorrenciasElemento.innerHTML = '<li class="estado-vazio">Nenhuma conta cadastrada.</li>';
-    contasPagarListaMesesFechadosElemento.innerHTML = '<li class="estado-vazio">Nenhum mês fechado.</li>';
+    contasPagarListaSemanasFechadasElemento.innerHTML = '<li class="estado-vazio">Nenhuma semana fechada.</li>';
     contasPagarListaContasCadastradasElemento.innerHTML = `<li class="estado-vazio">Nenhuma conta cadastrada.</li>`;
     contasPagarTotalMesPagoElemento.textContent = formatMoney(0);
     contasPagarTotalMesGeralElemento.textContent = formatMoney(0);
@@ -2030,7 +2048,7 @@ async function carregarContasPagar() {
       const rotuloSemana = `Semana ${grupo.semana}`;
       const totalGrupo = grupo.itens.reduce((acc, item) => acc + valorExibidoOcorrencia(item), 0);
       const chaveSemana = `${grupo.ano}-${grupo.mes}-${grupo.semana}`;
-      const aberta = contasPagarGruposAlteradosManualmente.get(chaveSemana) ?? abrirGrupoPorPadrao(grupo.itens, ehSemanaAtual);
+      const aberta = contasPagarGruposAlteradosManualmente.get(chaveSemana) ?? abrirGrupoPorPadrao(grupo.itens, ehSemanaAtual, grupo, mesesAbertosPorPadraoContasPagar(hoje));
 
       return `
         <li class="semana-grupo">
@@ -2046,13 +2064,32 @@ async function carregarContasPagar() {
     }).join('');
   }
 
-  const mesesFechados = mesesFechadosContasPagar(ocorrenciasResumoSemanal, hoje);
-  const ehMesFechado = (grupo) => mesesFechados.has(`${grupo.ano}-${String(grupo.mes).padStart(2, '0')}`);
+  // Cada mês das semanas fechadas vira um bloco, fechado ao abrir, com as semanas dentro.
+  function renderizarMesesSemanasFechadas(meses) {
+    return meses.map(({ ano, mes, semanas }) => {
+      const chaveMes = `semanas-fechadas-${ano}-${mes}`;
+      const aberto = contasPagarGruposAlteradosManualmente.get(chaveMes) ?? false;
+      const totalMes = semanas.reduce((acc, grupo) => acc + grupo.itens.reduce((soma, item) => soma + valorExibidoOcorrencia(item), 0), 0);
+      return `
+        <li class="semana-grupo">
+          <details class="contas-pagar-grupo-details" data-grupo="${chaveMes}"${aberto ? ' open' : ''}>
+            <summary class="semana-grupo-titulo">
+              <span>${NOMES_MES[mes - 1]} ${ano}</span>
+              <span class="semana-grupo-total">${formatMoney(totalMes)}</span>
+            </summary>
+            <ul class="lancamentos contas-pagar-semanas-fechadas-do-mes">${renderizarGruposSemana(semanas)}</ul>
+          </details>
+        </li>
+      `;
+    }).join('');
+  }
+
   const gruposSemana = agruparPorSemana(ocorrenciasResumoSemanal);
-  contasPagarListaOcorrenciasElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter((grupo) => !ehMesFechado(grupo)))
+  const ehSemanaFechada = (grupo) => semanaFechadaContasPagar(grupo, hoje);
+  contasPagarListaOcorrenciasElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter((grupo) => !ehSemanaFechada(grupo)))
     || '<li class="estado-vazio">Nenhuma ocorrência em aberto.</li>';
-  contasPagarListaMesesFechadosElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter(ehMesFechado))
-    || '<li class="estado-vazio">Nenhum mês fechado.</li>';
+  contasPagarListaSemanasFechadasElemento.innerHTML = renderizarMesesSemanasFechadas(agruparSemanasFechadasPorMes(gruposSemana.filter(ehSemanaFechada)))
+    || '<li class="estado-vazio">Nenhuma semana fechada.</li>';
   contasPagarListaOcorrenciasElemento.querySelectorAll('.contas-pagar-pago-checkbox[data-parcial="true"]').forEach((checkbox) => {
     checkbox.indeterminate = true;
   });
@@ -3294,6 +3331,15 @@ function executarTestes() {
     igual(abrirGrupoPorPadrao([{ paga: true }]), false);
     igual(abrirGrupoPorPadrao([{ paga: true }, { paga: false }]), true);
   });
+  teste('Ocorrências — só o mês de hoje e o seguinte começam abertos', () => {
+    const meses = mesesAbertosPorPadraoContasPagar('2026-12-10');
+    igualJson(meses, ['2026-12', '2027-1']);
+    const pendente = [{ paga: false }];
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2027, mes: 1 }, meses), true);
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2027, mes: 2 }, meses), false);
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2026, mes: 11 }, meses), false);
+    igual(abrirGrupoPorPadrao([{ paga: true }], true, { ano: 2027, mes: 3 }, meses), true);
+  });
   teste('Ocorrências — preserva o estado escolhido por semana e Empréstimo', () => {
     contasPagarListaOcorrenciasElemento.innerHTML = '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-1" open><summary>Semana 1</summary></details></li>'
       + '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-2"><summary>Semana 2</summary></details></li>';
@@ -3306,15 +3352,18 @@ function executarTestes() {
     contasPagarListaOcorrenciasElemento.innerHTML = '';
     contasPagarListaDividasElemento.innerHTML = '';
   });
-  teste('Ocorrências — mês passado todo pago vai para Meses fechados', () => {
-    const fechados = mesesFechadosContasPagar([
-      { data: '2026-09-10', paga: true },
+  teste('Ocorrências — semana passada toda paga vai para Semanas fechadas, por mês', () => {
+    const grupos = agruparPorSemana([
       { data: '2026-10-05', paga: true },
       { data: '2026-10-20', paga: false },
-      { data: '2026-08-15', valor: 200, tabela: EMPRESTIMO_TABLE },
-      { data: '2026-11-02', paga: true },
-    ], '2026-11-29');
-    igualJson([...fechados], ['2026-09']);
+      { data: '2026-10-28', paga: true },
+      { data: '2026-11-02', valor: 200, tabela: EMPRESTIMO_TABLE },
+      { data: '2026-11-10', paga: true },
+      { data: '2026-11-25', paga: true },
+    ]);
+    const fechadas = grupos.filter((grupo) => semanaFechadaContasPagar(grupo, '2026-11-26'));
+    igualJson(fechadas.map((grupo) => grupo.itens[0].data), ['2026-10-05', '2026-10-28', '2026-11-10']);
+    igualJson(agruparSemanasFechadasPorMes(fechadas).map(({ mes, semanas }) => [mes, semanas.length]), [[10, 2], [11, 1]]);
   });
   teste('Interface — Empréstimo, Cartão e Roberta começam fechados', () => {
     const fixture = document.createElement('ul');

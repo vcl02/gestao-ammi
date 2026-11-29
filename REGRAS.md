@@ -5,7 +5,7 @@ Não trata de stack, setup ou como rodar — só do que o sistema faz e por quê
 O objetivo é que essas regras não se percam com o tempo, já que boa parte
 delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 
-Última revisão: 2026-11-29 (Contas a Pagar: Empréstimo, Cartão e Roberta e os meses fechados em seções próprias).
+Última revisão: 2026-11-29 (Contas a Pagar: semanas fechadas por mês; só o mês atual e o seguinte abertos).
 
 ---
 
@@ -869,21 +869,25 @@ A lista de ocorrências é dividida em blocos com cabeçalho `Mês — Semana N`
 Cada cabeçalho pode ser acionado para colapsar ou expandir as ocorrências daquela
 semana, sem alterar os totais nem os pagamentos. Ao abrir a lista, a semana
 destacada como atual começa expandida mesmo se estiver toda paga. Outras
-semanas começam expandidas somente se tiverem ocorrências não pagas, inclusive
-as futuras ou atrasadas; semanas totalmente pagas começam colapsadas. Os blocos
+semanas começam expandidas somente se forem do **mês de hoje ou do seguinte**
+e tiverem ocorrências não pagas; semanas de outros meses (atrasadas de meses
+anteriores ou futuras mais distantes) e semanas totalmente pagas começam
+colapsadas. Os blocos
 de Empréstimo, Cartão e Roberta começam sempre fechados. Ao recarregar a lista após um pagamento, os blocos sem pendências
 passam a começar fechados. Uma abertura ou um fechamento feito manualmente
 prevalece durante a sessão, mesmo após atualizar a lista.
 
-#### Meses fechados
+#### Semanas fechadas
 
-Um mês **anterior ao de hoje** em que todas as ocorrências estão pagas sai da
-lista de Ocorrências e vai, com as suas semanas, para a seção **Meses
-fechados**, logo abaixo da seção do Empréstimo, Cartão e Roberta
-(`mesesFechadosContasPagar`). Uma pendência no mês (atrasada, parcial ou a
-linha de vencimento de Empréstimo ou Cartão) o mantém nas Ocorrências. O mês
-corrente fica sempre nas Ocorrências, mesmo todo pago. Os cards e o resumo do
-mês não mudam: a separação é só de exibição.
+Uma semana **já terminada** (anterior à semana de hoje) em que todas as
+ocorrências estão pagas sai da lista de Ocorrências e vai para a seção
+**Semanas fechadas**, logo abaixo da seção do Empréstimo, Cartão e Roberta
+(`semanaFechadaContasPagar`). Lá as semanas ficam agrupadas por mês
+(`agruparSemanasFechadasPorMes`): cada mês é um bloco "Mês Ano" com o total
+das suas semanas, fechado ao abrir. Uma pendência na semana (atrasada,
+parcial ou a linha de vencimento de Empréstimo ou Cartão) a mantém nas
+Ocorrências. A semana de hoje fica sempre nas Ocorrências, mesmo toda paga.
+Os cards e o resumo do mês não mudam: a separação é só de exibição.
 
 #### Definição de semana
 

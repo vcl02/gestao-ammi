@@ -811,7 +811,7 @@ button[type="submit"]:disabled {
   justify-content: flex-start;
 }
 
-.lista .contas-pagar-grupo-details:not([open]) .semana-grupo-titulo {
+.lista .contas-pagar-grupo-details:not([open]) > .semana-grupo-titulo {
   margin-bottom: 0;
 }
 
@@ -820,7 +820,7 @@ button[type="submit"]:disabled {
   flex-shrink: 0;
 }
 
-.lista .contas-pagar-grupo-details[open] .semana-grupo-titulo::before {
+.lista .contas-pagar-grupo-details[open] > .semana-grupo-titulo::before {
   transform: rotate(90deg);
 }
 
@@ -967,6 +967,27 @@ button[type="submit"]:disabled {
 }
 
 /* ===================== CONTAS A PAGAR ===================== */
+/* Blocos dentro das seções (Ocorrências, Empréstimo/Cartão/Roberta, Semanas
+   fechadas): recuados com uma linha à esquerda, para ficarem claramente abaixo
+   do título da seção, e com o mesmo espaço entre um bloco e outro. O título da
+   seção não muda, para alinhar com os "Últimos lançamentos" dos outros painéis. */
+.contas-pagar-lista-secao,
+.contas-pagar-semanas-fechadas-do-mes {
+  gap: var(--espaco-linha);
+  margin-left: 2px;
+  padding-left: var(--espaco-pagina);
+  border-left: 1px solid var(--borda);
+}
+
+.contas-pagar-lista-secao .semana-grupo + .semana-grupo {
+  margin-top: 0;
+}
+
+/* Depois de um bloco aberto, um respiro maior antes do próximo título. */
+.contas-pagar-lista-secao .semana-grupo:has(> details[open]) + .semana-grupo {
+  margin-top: var(--espaco-item);
+}
+
 .contas-pagar-selecionar-botao {
   display: inline;
   padding: 0;
