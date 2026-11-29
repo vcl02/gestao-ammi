@@ -107,10 +107,10 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado; na tela, Contas a Pagar aparece só como **Contas**). No desktop as quatro colunas compartilham as
-linhas (título, saldo, formulário, lista): os saldos e as listas começam na
-mesma altura, mas cada formulário tem a altura do próprio conteúdo (o Salvar vem
-logo depois do último campo). Nenhum painel tem abas grandes: o Fiado troca Venda e
+quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado; na tela, Contas a Pagar aparece só como **Contas**). No desktop cada coluna empilha título, saldo,
+formulário e lista: títulos e saldos ficam alinhados entre as colunas, cada
+formulário tem a altura do próprio conteúdo (o Salvar vem logo depois do último
+campo) e a lista vem logo abaixo do formulário da própria coluna. Nenhum painel tem abas grandes: o Fiado troca Venda e
 Pagamento por um seletor pequeno ao lado do Valor (como o Repetir/Dividir/Mensal
 de Contas a Pagar), e o formulário ocupa também a linha que era das abas.
 
