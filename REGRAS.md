@@ -361,7 +361,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   **Descrição** (vem `Mercado`; vazia grava `Mercado`). **Salvar** grava só
   o pagamento, com valor maior que zero. Não grava venda.
 - **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
-  Pix automáticos aparecem com a descrição `Pix`; a venda automática, com
+  Pix automáticos aparecem com a descrição `Pagamento`; a venda automática, com
   `Vendas do dia` (ou `Loja fechada`).
 
 ### Pagamentos e vendas automáticos
