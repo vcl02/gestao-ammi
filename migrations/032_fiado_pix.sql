@@ -4,9 +4,11 @@
 -- de um Pix (o app mostra o ícone de conciliado) e impede o mesmo Pix de entrar
 -- duas vezes. Lançamentos manuais ficam com origem nula.
 --
--- fiado_pix_pendentes guarda os Pix de clientes que devem e que não abatem
--- sozinhos (valor redondo que não quita a dívida): o Victor confirma ou ignora
--- no app. A Edge Function grava; o app lê e só muda a situação.
+-- fiado_pix_pendentes guarda todo Pix de cliente que já foi tratado. Os que não
+-- abatem sozinhos (valor redondo que não quita a dívida) ficam 'pendente' até o
+-- Victor confirmar ou ignorar no app; os automáticos entram como 'confirmado',
+-- para não voltarem se o pagamento for apagado. A Edge Function grava; o app lê
+-- e só muda a situação.
 
 alter table public.fiado_lancamentos add column if not exists origem text;
 create unique index if not exists fiado_lancamentos_origem_unico on public.fiado_lancamentos (origem);

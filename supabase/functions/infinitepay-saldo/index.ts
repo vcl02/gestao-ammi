@@ -650,6 +650,7 @@ function destinoPixDoFiado(centavos: number, saldo: number) {
 
 // Lê os Pix recebidos de clientes do Fiado (por pix_nome) feitos a partir de FIADO_PIX_DESDE, em
 // ordem de data: grava o pagamento (origem 'pix:<id>') ou o pendente para o Victor confirmar.
+// Pix já vistos (em fiado_pix_pendentes, em qualquer situação) nunca são tratados de novo.
 // Devolve quantos Pix novos foram tratados; uma falha aqui não derruba os Pix do Salário.
 async function lancarPixDoFiado(itens: any[]) {
   const { data: clientes, error } = await admin.from(TABELA_CLIENTES).select('nome, pix_nome').not('pix_nome', 'is', null);
@@ -702,9 +703,18 @@ async function lancarPixDoFiado(itens: any[]) {
       valor: centavos / 100,
       data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
     };
-    const { error: erroGravar } = destino === 'abater'
-      ? await admin.from(TABELA_FIADO).upsert({ ...linha, tipo: 'pagamento', descricao: 'Pix', origem }, { onConflict: 'origem', ignoreDuplicates: true })
-      : await admin.from(TABELA_FIADO_PENDENTES).upsert({ ...linha, id: String(item.id) }, { onConflict: 'id', ignoreDuplicates: true });
+    // Todo Pix tratado fica em fiado_pix_pendentes (o automático já como 'confirmado'): assim, se o
+    // Victor apagar o pagamento, o Pix não volta na próxima leitura.
+    let { error: erroGravar } = await admin.from(TABELA_FIADO_PENDENTES).upsert(
+      { ...linha, id: String(item.id), situacao: destino === 'abater' ? 'confirmado' : 'pendente' },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
+    if (!erroGravar && destino === 'abater') {
+      ({ error: erroGravar } = await admin.from(TABELA_FIADO).upsert(
+        { ...linha, tipo: 'pagamento', descricao: 'Pix', origem },
+        { onConflict: 'origem', ignoreDuplicates: true },
+      ));
+    }
     if (erroGravar) {
       console.error('fiado pix', erroGravar.message);
       return 'erro';

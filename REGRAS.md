@@ -1202,7 +1202,8 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 
 O pagamento que veio de Pix guarda `origem = 'pix:<id do extrato>'` (índice
 único: o mesmo Pix nunca entra duas vezes) e mostra um **✓ verde** de
-conciliado na linha. Pagamento de fiado por Pix **não deve mais ser lançado à
+conciliado na linha. Todo Pix tratado fica registrado em `fiado_pix_pendentes`:
+apagar um pagamento que veio de Pix não o faz voltar. Pagamento de fiado por Pix **não deve mais ser lançado à
 mão**, senão fica duplicado. Só a 1ª página do extrato (100 movimentos) é lida.
 O tipo `venda` aumenta a dívida e `pagamento` a reduz; ambos mantêm valor
 positivo para o sinal vir somente do tipo.
