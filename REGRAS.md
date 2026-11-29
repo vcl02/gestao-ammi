@@ -239,11 +239,14 @@ a API devolve em centavos e a função converte para reais.
 - **Atualizar a sessão:** o saldo só é clicável quando é preciso trocar os
   tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
   ou a sessão vence em até 3 dias. Com a sessão em dia, ele é só leitura.
+  **Provisório (29/11/2026):** fica sempre clicável
+  (`INFINITEPAY_SALDO_SEMPRE_CLICAVEL`) para testar colar só o read-token.
   Tocar abre a janela *Sessão InfinitePay*, que mostra só o problema (sem o
-  saldo) e as validades. Cola-se no campo de texto o cURL das requisições
-  `read-token` e `balance` (DevTools → Network → *Copy as cURL*, bash ou cmd;
-  as duas juntas valem). Tecnicamente o read-token sozinho basta; o balance
-  traz o primeiro token pronto e o user-agent do navegador. O
+  saldo) e as validades. Cola-se no campo de texto o cURL da requisição
+  `read-token` (DevTools → Network → *Copy as cURL*, bash ou cmd). Ele basta:
+  é com ele que o servidor gera os tokens novos. O cURL do `balance` continua
+  aceito (sozinho ou junto) e traz o primeiro token pronto e o user-agent do
+  navegador; sem ele, vale o último balance guardado. O
   servidor valida o básico: só endereços `https://app.infinitepay.io`, o
   read-token precisa de cookie e de `user_id` no corpo, e o balance de Bearer.
   O que não for colado mantém o que já estava guardado; na primeira vez o

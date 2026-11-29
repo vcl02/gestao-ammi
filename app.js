@@ -2812,6 +2812,10 @@ function infinitepaySessaoPrecisaTroca(estado, situacaoSessao) {
   return estado !== 'ok' || situacaoSessao === 'perto' || situacaoSessao === 'vencida';
 }
 
+// PROVISÓRIO (29/11/2026): o saldo fica sempre clicável para o Victor testar colar só o read-token.
+// Voltar para false depois do teste: aí ele só abre a sessão quando precisa trocar os tokens.
+const INFINITEPAY_SALDO_SEMPRE_CLICAVEL = true;
+
 // Situação da sessão lida na última consulta (vencida, perto, ok ou null), para liberar o botão.
 let infinitepaySituacaoSessao = null;
 
@@ -2856,8 +2860,9 @@ function exibirSaldoInfinitepay(resposta) {
   infinitepaySaldoBotoes.forEach((botao) => {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
-    botao.disabled = !precisaTroca;
-    botao.title = precisaTroca ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
+    const clicavel = INFINITEPAY_SALDO_SEMPRE_CLICAVEL || precisaTroca;
+    botao.disabled = !clicavel;
+    botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
   });
   exibirAReceberInfinitepay(resposta?.a_receber);
   atualizarAbatimentoInfinitepayContasPagar();
