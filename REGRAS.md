@@ -51,7 +51,8 @@ O CNPJ da empresa aparece só como número (`47.154.673/0001-60`, sem o prefixo
 "CNPJ"), em negrito e itálico: no desktop, na faixa do topo acima dos painéis,
 em tamanho do título, no canto direito ao lado dos botões Atualizar e Sair,
 com os três blocos da InfinitePay (Saldo, Amanhã e Vendas) à esquerda; no mobile, abaixo do menu da tela inicial.
-É só exibição, sem uso em cálculos.
+É só exibição, sem uso em cálculos. Um clique no CNPJ copia o número (como
+aparece, com pontos, barra e traço) e o texto vira *Copiado!* por um instante.
 
 ### Integrações entre os módulos
 

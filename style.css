@@ -1343,6 +1343,14 @@ input[readonly] {
 }
 
 .empresa-cnpj {
+  /* É um botão (clique copia), mas com cara de texto */
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
   margin: var(--espaco-secao) 0 0;
   font-size: var(--fonte-pequena);
   font-weight: 700;
@@ -1387,6 +1395,7 @@ input[readonly] {
      os botões Atualizar e Sair (36px cada + folgas) */
   .desktop-empresa {
     display: block;
+    width: auto;
     margin: 0 96px 0 auto;
     /* No topo da faixa, na mesma altura dos botões Atualizar e Sair */
     align-self: flex-start;

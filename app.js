@@ -1170,6 +1170,16 @@ function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Clique no CNPJ copia o número para a área de transferência e mostra "Copiado!" por um instante.
+document.querySelectorAll('.empresa-cnpj').forEach((botao) => {
+  const cnpj = botao.textContent;
+  botao.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(cnpj);
+    botao.textContent = 'Copiado!';
+    setTimeout(() => { botao.textContent = cnpj; }, 1500);
+  });
+});
+
 // Troca de aba nos painéis com abas (Fiado). Cada formulário tem seu seletor,
 // então os seletores dos dois formulários são marcados juntos.
 document.querySelectorAll('.aba-botao').forEach((botao) => {
