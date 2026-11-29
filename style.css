@@ -970,6 +970,10 @@ button[type="submit"]:disabled {
 }
 
 /* ===================== CONTAS A PAGAR ===================== */
+.contas-pagar-semanas-fechadas-do-mes {
+  padding-left: var(--espaco-item);
+}
+
 .contas-pagar-selecionar-botao {
   display: inline;
   padding: 0;
