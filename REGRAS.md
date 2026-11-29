@@ -1004,7 +1004,8 @@ saldo do empréstimo = Σ(dívidas) − Σ(abatimentos)
 ```
 
 **O Empréstimo é só leitura no app** (desde 29/11/2026): o bloco não tem
-botões nem lixeira, e a linha nas Ocorrências não tem checkbox nem lápis. O
+botões nem lixeira (exceto o lápis do empréstimo novo com data pendente, veja
+abaixo), e a linha nas Ocorrências não tem checkbox nem lápis. O
 saldo muda só pelos movimentos lidos do extrato (abaixo). Os movimentos
 anteriores, manuais, continuam no histórico. Correção à mão, se precisar, é
 feita direto no banco, com um movimento de `origem` nula (vira a nova âncora).
@@ -1024,15 +1025,22 @@ São Paulo:
 
 - **Âncora:** só entram movimentos feitos **depois** do movimento manual mais
   recente (`origem` nula). O valor informado à mão já incluía o que veio
-  antes. A âncora atual é R$ 403,16, de 29/11/2026 às 13:29.
+  antes. O marco zero é R$ 403,16, de 29/11/2026 às 13:29: nada do extrato
+  anterior a isso é lido.
 - **Sem duplicar:** cada movimento automático guarda `origem =
   extrato:<id do extrato>`, com índice único (migration 026).
 - **Juros e taxas não aparecem no extrato.** O crédito de um empréstimo novo
   entra pelo valor creditado, não pelo total a pagar, e os pagamentos não
   separam juros. Então o saldo pode se afastar do valor real.
-- **Empréstimo novo não traz data de finalização:** a dívida criada pelo
-  extrato fica com `data_vencimento` nula, e continua valendo a do movimento
-  mais recente que a tiver.
+- **Empréstimo novo fica com a data pendente:** a dívida criada pelo extrato
+  entra com `data_vencimento` nula (`emprestimoPendente`). Enquanto a dívida
+  mais recente for essa, o bloco mostra a tag *Data pendente* e um lápis que
+  pede o **valor total a pagar** (sugere o saldo atual) e a **data de
+  finalização** (não pode ser passada). Ao salvar, a data é gravada na própria
+  dívida do extrato (migration 027 libera o UPDATE só dessa coluna) e, se o
+  valor mudou (juros), um movimento manual com a diferença, que vira a nova
+  âncora. Com a data gravada, o lápis some. Enquanto pendente, o Empréstimo não
+  entra nos cards semanais.
 - Valem os mesmos limites do extrato do Salário (só a 1ª página, 100
   movimentos) e as mesmas regras de quando a InfinitePay é consultada.
 
