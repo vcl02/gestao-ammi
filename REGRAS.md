@@ -111,6 +111,9 @@ linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
 com a altura do maior. Só o Fiado tem abas; nos outros três o formulário sobe
 e ocupa também a linha das abas.
 
+Em todos os formulários dos painéis a ordem dos campos começa por **Valor** e
+**Descrição**; Data (ou Parcelas e datas, em Contas a Pagar) vem depois.
+
 ### Aplicação instalável
 
 O sistema pode ser instalado pelo Chrome como aplicativo. A instalação usa o

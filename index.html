@@ -175,11 +175,11 @@
           <input type="text" id="caixa-casa-valor" inputmode="decimal" placeholder="0,00" required>
         </div>
 
-        <label for="caixa-casa-data">Data</label>
-        <input type="date" id="caixa-casa-data" required>
-
         <label for="caixa-casa-descricao">Descrição <span id="caixa-casa-descricao-obrigatoria" class="campo-obrigatorio" hidden>*</span></label>
         <input type="text" id="caixa-casa-descricao" placeholder="Sangria">
+
+        <label for="caixa-casa-data">Data</label>
+        <input type="date" id="caixa-casa-data" required>
 
         <button type="submit">Salvar</button>
         <p id="caixa-casa-formulario-erro" class="erro" hidden></p>
@@ -223,11 +223,11 @@
         <label for="salario-pagamento-valor">Valor</label>
         <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
 
-        <label for="salario-pagamento-data">Data</label>
-        <input type="date" id="salario-pagamento-data" required>
-
         <label for="salario-pagamento-descricao">Descrição</label>
         <input type="text" id="salario-pagamento-descricao" placeholder="Mercado" value="Mercado">
+
+        <label for="salario-pagamento-data">Data</label>
+        <input type="date" id="salario-pagamento-data" required>
 
         <button type="submit" id="salario-pagamento-salvar">Salvar</button>
         <p id="salario-pagamento-erro" class="erro" hidden></p>
@@ -293,6 +293,9 @@
         </div>
         <input type="text" id="contas-pagar-valor" inputmode="decimal" placeholder="0,00" required>
 
+        <label for="contas-pagar-descricao">Descrição</label>
+        <input type="text" id="contas-pagar-descricao" placeholder="Luz" required>
+
         <!-- Quantidade de parcelas: no Mensal fica travada em 1 -->
         <label for="contas-pagar-quantidade-parcelas">Parcelas</label>
         <input type="text" id="contas-pagar-quantidade-parcelas" inputmode="numeric" maxlength="2" placeholder="3" value="1" readonly>
@@ -305,9 +308,6 @@
 
         <!-- Repetir/Dividir: uma data por parcela -->
         <div id="contas-pagar-datas-parcelas" hidden></div>
-
-        <label for="contas-pagar-descricao">Descrição</label>
-        <input type="text" id="contas-pagar-descricao" placeholder="Luz" required>
 
         <button type="submit">Salvar</button>
         <p id="contas-pagar-formulario-erro" class="erro" hidden></p>
@@ -376,11 +376,11 @@
           <label for="fiado-venda-valor">Valor</label>
           <input type="text" id="fiado-venda-valor" inputmode="decimal" placeholder="0,00" required>
 
-          <label for="fiado-venda-data">Data</label>
-          <input type="date" id="fiado-venda-data" required>
-
           <label for="fiado-venda-descricao">Descrição</label>
           <input type="text" id="fiado-venda-descricao" placeholder="2 papéis higiênicos">
+
+          <label for="fiado-venda-data">Data</label>
+          <input type="date" id="fiado-venda-data" required>
 
           <label for="fiado-venda-pessoa">Pessoa</label>
           <input type="text" id="fiado-venda-pessoa" list="fiado-pessoas-datalist" placeholder="Bruna Frameschi" required
@@ -395,11 +395,11 @@
           <label for="fiado-pagamento-valor">Valor</label>
           <input type="text" id="fiado-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
 
-          <label for="fiado-pagamento-data">Data</label>
-          <input type="date" id="fiado-pagamento-data" required>
-
           <label for="fiado-pagamento-descricao">Descrição</label>
           <input type="text" id="fiado-pagamento-descricao" placeholder="Pagamento" value="Pagamento">
+
+          <label for="fiado-pagamento-data">Data</label>
+          <input type="date" id="fiado-pagamento-data" required>
 
           <label for="fiado-pagamento-pessoa">Pessoa</label>
           <select id="fiado-pagamento-pessoa" required>

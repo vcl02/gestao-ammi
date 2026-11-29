@@ -3722,6 +3722,13 @@ function executarTestes() {
   teste('Interface — Caixa não possui mais duplicação explícita no Salário', () => {
     igual(Boolean(document.getElementById('caixa-casa-duplicar-salario')), false);
   });
+  teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
+    ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
+      const campos = Array.from(document.querySelectorAll(`#${modulo}-valor, #${modulo}-descricao, #${modulo}-data, #${modulo}-data-inicio`));
+      igual(campos[0].id, `${modulo}-valor`);
+      igual(campos[1].id, `${modulo}-descricao`);
+    });
+  });
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
