@@ -2845,10 +2845,18 @@ function aReceberDaResposta(resposta) {
   return resposta?.a_receber ?? { estado: resposta?.estado || 'erro' };
 }
 
+// Rótulo do bloco "A receber": o dia em que o dinheiro cai. Amanhã sábado ou domingo, cai na segunda.
+function rotuloAReceberInfinitepay(hoje) {
+  const amanha = new Date(`${hoje}T12:00:00Z`);
+  amanha.setUTCDate(amanha.getUTCDate() + 1);
+  return [0, 6].includes(amanha.getUTCDay()) ? 'Segunda' : 'Amanhã';
+}
+
 // Mostra o "A receber" (mobile e desktop); com formato desconhecido, a estrutura vai para a janela.
 function exibirAReceberInfinitepay(aReceber) {
   const { texto, alerta } = textoAReceberInfinitepay(aReceber);
   infinitepayReceberBlocos.forEach((bloco) => {
+    bloco.querySelector('.infinitepay-receber-rotulo').textContent = rotuloAReceberInfinitepay(hojeISO());
     bloco.querySelector('.infinitepay-receber-valor').textContent = texto;
     bloco.classList.toggle('infinitepay-receber-alerta', alerta);
   });
@@ -3801,6 +3809,14 @@ function executarTestes() {
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
+  });
+  teste('Interface — topo diz Saldo, o dia do A receber e Vendas', () => {
+    const rotulos = [...document.querySelectorAll('.infinitepay-blocos .infinitepay-saldo-rotulo')].map((r) => r.textContent);
+    igual(rotulos.includes('Saldo') && rotulos.includes('Vendas'), true);
+    igual(rotuloAReceberInfinitepay('2026-11-26'), 'Amanhã'); // quinta
+    igual(rotuloAReceberInfinitepay('2026-11-27'), 'Segunda'); // sexta
+    igual(rotuloAReceberInfinitepay('2026-11-28'), 'Segunda'); // sábado
+    igual(rotuloAReceberInfinitepay('2026-11-29'), 'Amanhã'); // domingo
   });
   teste('InfinitePay — repete uma vez só falha de rede ou servidor, nunca 401/403/429', () => {
     const okSaldo = { estado: 'ok', saldo: 1, a_receber: { estado: 'ok', valor: 2 } };
