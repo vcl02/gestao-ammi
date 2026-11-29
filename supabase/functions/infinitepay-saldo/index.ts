@@ -14,12 +14,15 @@
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
-// abate do Empréstimo os pagamentos "Empréstimo Inteligente" feitos depois do último ajuste manual.
+// lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
+// A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
+// (sugestões de nome no Fiado).
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas? }
+//   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -56,6 +59,10 @@ const TABELA_SALARIO = 'salario_lancamentos';
 // Pagamentos do empréstimo da InfinitePay aparecem no extrato com este tipo, saindo da conta.
 const EMPRESTIMO_TIPO_EXTRATO = 'Emprestimo Inteligente';
 const TABELA_EMPRESTIMO = 'emprestimo_lancamentos';
+// Clientes cadastrados na InfinitePay (mesmo JWT), 100 por página; resposta { data[], pagination.total_pages }
+// conferida em 2026-11-29.
+const CLIENTES_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/customers';
+const TABELA_CLIENTES = 'fiado_clientes';
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -616,8 +623,9 @@ async function sincronizarPixDaGerente() {
   return { estado: 'ok', encontrados: pix.length, emprestimo, fora_das_vendas: pixForaDasVendasPorDia(corpo.data) };
 }
 
-// Abate do Empréstimo cada pagamento "Empréstimo Inteligente" do extrato feito depois do último
-// movimento manual (a âncora: o valor que o Victor informou). Origem 'extrato:<id>' evita repetir.
+// Lança no Empréstimo cada movimento "Empréstimo Inteligente" do extrato feito depois do último
+// movimento manual (a âncora: o valor que o Victor informou): saída = pagamento (abatimento),
+// entrada = empréstimo novo creditado na conta (dívida). Origem 'extrato:<id>' evita repetir.
 // Falha aqui não derruba os Pix do Salário: só volta 'erro' no campo emprestimo.
 async function abaterEmprestimoPeloExtrato(itens: any[]) {
   const { data: ancora, error } = await admin.from(TABELA_EMPRESTIMO).select('created_at')
@@ -629,11 +637,11 @@ async function abaterEmprestimoPeloExtrato(itens: any[]) {
   const desde = Date.parse(ancora.created_at);
   const tipo = normalizarNome(EMPRESTIMO_TIPO_EXTRATO);
   const linhas = itens
-    .filter((item: any) => item?.direction === 'out' && normalizarNome(item?.type) === tipo && !item?.striked
+    .filter((item: any) => ['in', 'out'].includes(item?.direction) && normalizarNome(item?.type) === tipo && !item?.striked
       && Date.parse(item?.dateTime) > desde
       && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
     .map((item: any) => ({
-      tipo: 'abatimento',
+      tipo: item.direction === 'in' ? 'divida' : 'abatimento',
       valor: Math.round(Number(item.rawAmount)) / 100,
       data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
       origem: `extrato:${item.id}`,
@@ -645,6 +653,49 @@ async function abaterEmprestimoPeloExtrato(itens: any[]) {
     return 'erro';
   }
   return linhas.length;
+}
+
+// Copia os clientes da InfinitePay para fiado_clientes (upsert pelo id; nada é apagado), no máximo
+// uma vez por dia: o dia da última cópia boa fica em infinitepay_sessao.clientes_sincronizados_em.
+// As páginas são pedidas uma de cada vez e a primeira recusa encerra tudo, sem gravar nada.
+async function sincronizarClientes() {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
+  const { data: sessao, error } = await admin.from(TABELA).select('clientes_sincronizados_em').eq('id', 1).maybeSingle();
+  if (error) return { estado: 'erro' };
+  if (!sessao) return { estado: 'sem_sessao' };
+  if (sessao.clientes_sincronizados_em === hoje) return { estado: 'ok', ja_sincronizado: true };
+
+  const linhas: Record<string, unknown>[] = [];
+  for (let pagina = 1; ; pagina += 1) {
+    const url = `${CLIENTES_URL}?${new URLSearchParams({ order_by: 'asc', limit: '100', page: String(pagina) })}`;
+    const { corpo, ...falha } = await buscarComSessao(url);
+    if (!corpo) return falha;
+    if (!Array.isArray(corpo.data)) {
+      const formato = estrutura(corpo);
+      console.log('customers formato', JSON.stringify(formato));
+      return { estado: 'formato_desconhecido', formato };
+    }
+    corpo.data
+      .filter((cliente: any) => Number.isInteger(cliente?.id) && String(cliente?.name ?? '').trim())
+      .forEach((cliente: any) => linhas.push({
+        infinitepay_id: cliente.id,
+        nome: String(cliente.name).trim().replace(/\s+/g, ' '),
+        telefone: cliente.phone_number || null,
+        ativo: cliente.is_active !== false,
+        atualizado_em: new Date().toISOString(),
+      }));
+    if (pagina >= Number(corpo.pagination?.total_pages ?? 1)) break;
+  }
+
+  if (linhas.length) {
+    const { error: erroGravar } = await admin.from(TABELA_CLIENTES).upsert(linhas, { onConflict: 'infinitepay_id' });
+    if (erroGravar) {
+      console.error('clientes', erroGravar.message);
+      return { estado: 'erro' };
+    }
+  }
+  await admin.from(TABELA).update({ clientes_sincronizados_em: hoje }).eq('id', 1);
+  return { estado: 'ok', sincronizados: linhas.length };
 }
 
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
@@ -752,6 +803,7 @@ Deno.serve(async (requisicao) => {
     const corpo = await requisicao.json().catch(() => ({}));
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
     if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
+    if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo();
     // cURL inválido não consultou nada: não há o que completar com o cache.
     return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));

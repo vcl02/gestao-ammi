@@ -23,6 +23,8 @@ const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
 const ROBERTA_TABLE = 'roberta_lancamentos';
 const FIADO_TABELA = 'fiado_lancamentos';
+// Clientes copiados da InfinitePay pela Edge Function; o app só lê, para sugerir nomes no Fiado.
+const FIADO_CLIENTES_TABELA = 'fiado_clientes';
 const PERCENTUAL_COMISSAO = 0.15;
 // Teto mensal de comissão: custos da Isabella (~R$ 593) mais uma folga para ela.
 const TETO_COMISSAO_MES = 800;
@@ -412,6 +414,13 @@ function nomesDistintosFiado(lancamentos) {
   return [...nomes.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+// Sugestões do campo Pessoa: nomes já usados no Fiado e clientes ativos da InfinitePay, sem
+// repetir; quando o nome já existe no Fiado, vale a grafia de lá.
+function sugestoesPessoaFiado(lancamentos, clientes) {
+  const nomesClientes = clientes.filter((cliente) => cliente.ativo).map((cliente) => ({ pessoa_nome: cliente.nome }));
+  return nomesDistintosFiado([...lancamentos, ...nomesClientes]);
+}
+
 function calcularSaldoAposAluguel(saldoCaixa, valorAluguel) {
   return Math.max(round2(saldoCaixa - (valorAluguel || 0)), 0);
 }
@@ -435,14 +444,6 @@ function dadosLancamentoDivida(tipo, valor, data = hojeISO()) {
   return { tipo, valor: round2(Number(valor)), data };
 }
 
-function dadosAtualizacaoValorDivida(valorAtualInformado, saldoAtual, data = hojeISO(), dataVencimento = null) {
-  const delta = round2(Number(valorAtualInformado) - Number(saldoAtual));
-  if (delta === 0) return null;
-  const dados = dadosLancamentoDivida(delta > 0 ? 'divida' : 'abatimento', Math.abs(delta), data);
-  if (delta > 0 && dataVencimento) dados.data_vencimento = dataVencimento;
-  return dados;
-}
-
 // Primeiro valor preenchido de `campo` nos movimentos, que já vêm do mais
 // recente para o mais antigo. Serve para achar o vencimento vigente.
 function vencimentoMaisRecente(lancamentos, campo) {
@@ -450,27 +451,39 @@ function vencimentoMaisRecente(lancamentos, campo) {
   return lancamento ? lancamento[campo] : null;
 }
 
+// Empréstimo novo lido do extrato que ainda espera a data de finalização: a dívida mais recente
+// veio do extrato ('extrato:<id>') sem data_vencimento. Enquanto pendente, o valor pode ser ajustado.
+function emprestimoPendente(lancamentos) {
+  const ultimaDivida = lancamentos.find((lancamento) => lancamento.tipo === 'divida');
+  return ultimaDivida?.origem?.startsWith('extrato:') && !ultimaDivida.data_vencimento ? ultimaDivida : null;
+}
+
 // Empréstimo e Cartão em aberto viram uma linha nas Ocorrências e entram nos
 // cards semanais: o saldo inteiro cai na data de vencimento. Sem vencimento
-// preenchido, não entram. O Cartão vem da InfinitePay: { valor, vencimento }.
+// preenchido (ou com o Empréstimo novo ainda pendente), não entram. O Cartão vem da InfinitePay: { valor, vencimento }.
 function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSaldo, cartao, hoje = hojeISO() }) {
   const pendencias = [];
-  const dataEmprestimo = vencimentoMaisRecente(emprestimoLancamentos, 'data_vencimento');
+  const dataEmprestimo = emprestimoPendente(emprestimoLancamentos) ? null : vencimentoMaisRecente(emprestimoLancamentos, 'data_vencimento');
   if (emprestimoSaldo > 0 && dataEmprestimo) {
     pendencias.push({ data: dataEmprestimo, valor: round2(emprestimoSaldo), tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' });
   }
   if (cartao?.valor > 0 && cartao.vencimento) {
-    pendencias.push({ data: cartao.vencimento, valor: round2(cartao.valor), tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true });
+    pendencias.push({ data: cartao.vencimento, valor: round2(cartao.valor), tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito' });
   }
   return pendencias;
 }
 
-function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, saldo, valorAtualUnico }) {
+// Bloco do Empréstimo ou da Roberta. Com somenteLeitura (Empréstimo), não há botões nem lixeira:
+// o saldo só muda pelos movimentos lidos do extrato da InfinitePay.
+function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, saldo, somenteLeitura = false }) {
   const aberto = contasPagarGruposAlteradosManualmente.get(grupo) ?? false;
   const movimentos = lancamentos.map((lancamento) => {
     const divida = lancamento.tipo === 'divida';
-    // Abatimentos lidos do extrato (origem 'extrato:<id>') aparecem como pagamento da InfinitePay.
-    const rotulo = divida ? 'Dívida adicionada' : lancamento.origem?.startsWith('extrato:') ? 'Pagamento InfinitePay' : 'Abatimento';
+    // Movimentos lidos do extrato (origem 'extrato:<id>') aparecem como crédito ou pagamento da InfinitePay.
+    const doExtrato = lancamento.origem?.startsWith('extrato:');
+    const rotulo = divida
+      ? (doExtrato ? 'Crédito InfinitePay' : 'Dívida adicionada')
+      : (doExtrato ? 'Pagamento InfinitePay' : 'Abatimento');
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
@@ -478,21 +491,22 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           <span class="lancamento-data">${formatDataBR(lancamento.data)}${lancamento.data_vencimento ? ` · vence ${formatDataBR(lancamento.data_vencimento)}` : ''}</span>
         </div>
         <span class="lancamento-valor ${divida ? 'negativo' : 'positivo'}">${divida ? '+' : '−'} ${formatMoney(lancamento.valor)}</span>
-        <button type="button" class="botao-icone divida-excluir-botao" data-id="${lancamento.id}" data-tabela="${tabela}" data-nome="${titulo}" data-conta-id="${lancamento.conta_pagar_id || ''}" data-data-ocorrencia="${lancamento.data_ocorrencia || ''}" aria-label="Excluir movimento do ${titulo}" title="Excluir movimento">
+        ${somenteLeitura ? '' : `<button type="button" class="botao-icone divida-excluir-botao" data-id="${lancamento.id}" data-tabela="${tabela}" data-nome="${titulo}" data-conta-id="${lancamento.conta_pagar_id || ''}" data-data-ocorrencia="${lancamento.data_ocorrencia || ''}" aria-label="Excluir movimento do ${titulo}" title="Excluir movimento">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path>
           </svg>
-        </button>
+        </button>`}
       </li>`;
   }).join('') || '<li class="estado-vazio">Nenhum movimento registrado.</li>';
 
-  const botoes = valorAtualUnico
-    ? `<button type="button" class="botao-icone botao-icone-neutro divida-valor-atual-botao" data-tabela="${tabela}" data-nome="${titulo}" aria-label="Atualizar valor atual do ${titulo}" title="Atualizar valor atual">
+  const pendente = somenteLeitura ? emprestimoPendente(lancamentos) : null;
+  const botoes = somenteLeitura
+    ? (pendente ? `<button type="button" class="botao-icone botao-icone-neutro emprestimo-completar-botao" data-id="${pendente.id}" aria-label="Informar data e valor do Empréstimo" title="Informar data e valor">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
               <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
             </svg>
-          </button>`
+          </button>` : '')
     : `<button type="button" class="botao-icone botao-aporte divida-movimento-botao" data-tabela="${tabela}" data-tipo="divida" data-nome="${titulo}" aria-label="Adicionar dívida no ${titulo}" title="Adicionar dívida">+</button>
           <button type="button" class="botao-icone botao-abater divida-movimento-botao" data-tabela="${tabela}" data-tipo="abatimento" data-nome="${titulo}" aria-label="Abater ${titulo}" title="Abater dívida"${saldo <= 0 ? ' disabled' : ''}>−</button>`;
 
@@ -507,7 +521,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           <li class="lancamento-item cartao-credito-resumo">
             <div class="lancamento-info">
               <span class="lancamento-desc">Saldo devedor</span>
-              <span class="lancamento-data">${valorAtualUnico ? 'informe o valor atual' : '+ aumenta a dívida · − abate'}</span>
+              <span class="lancamento-data">${pendente ? '<span class="tag-atrasada">Data pendente</span> informe a data e o valor total' : somenteLeitura ? 'atualizado pelo extrato da InfinitePay' : '+ aumenta a dívida · − abate'}</span>
             </div>
             <span class="lancamento-valor negativo">${formatMoney(saldo)}</span>
             ${botoes}
@@ -518,38 +532,18 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
     </li>`;
 }
 
-// Linha de Empréstimo ou Cartão dentro da semana do vencimento: o checkbox
-// quita o saldo inteiro e o lápis abre o "Atualizar valor atual". O Cartão vem
-// da InfinitePay e é só leitura: sem checkbox e sem lápis.
-function renderizarItemDividaOcorrencia({ data, valor, tabela, titulo, somenteLeitura = false }, hoje = hojeISO()) {
+// Linha de Empréstimo ou Cartão dentro da semana do vencimento. As duas são só leitura:
+// o Cartão vem da InfinitePay e o Empréstimo é abatido pelo extrato.
+function renderizarItemDividaOcorrencia({ data, valor, titulo }, hoje = hojeISO()) {
   const atrasada = data < hoje;
-  if (somenteLeitura) {
-    return `
-      <li class="lancamento-item divida-somente-leitura${atrasada ? ' lancamento-atrasada' : ''}">
-        <div class="lancamento-info">
-          <div class="lancamento-nome-tags"><span>${titulo}</span>${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
-          <span class="lancamento-data">${formatDataBR(data)} · InfinitePay</span>
-        </div>
-        <span class="lancamento-valor negativo">${formatMoney(valor)}</span>
-      </li>`;
-  }
   return `
-      <li class="lancamento-item${atrasada ? ' lancamento-atrasada' : ''}">
-        <div class="lancamento-checkbox">
-          <input type="checkbox" class="contas-pagar-divida-quitar-checkbox" data-tabela="${tabela}" data-nome="${titulo}" data-valor="${valor}" aria-label="Quitar ${titulo}">
-          <div class="lancamento-info">
-            <div class="lancamento-nome-tags"><span>${titulo}</span>${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
-            <span class="lancamento-data">${formatDataBR(data)}</span>
-          </div>
-        </div>
-        <span class="lancamento-valor negativo">${formatMoney(valor)}</span>
-        <button type="button" class="botao-icone botao-icone-neutro divida-valor-atual-botao" data-tabela="${tabela}" data-nome="${titulo}" aria-label="Alterar valor total do ${titulo}" title="Alterar valor total">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-            <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-          </svg>
-        </button>
-      </li>`;
+    <li class="lancamento-item divida-somente-leitura${atrasada ? ' lancamento-atrasada' : ''}">
+      <div class="lancamento-info">
+        <div class="lancamento-nome-tags"><span>${titulo}</span>${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
+        <span class="lancamento-data">${formatDataBR(data)} · InfinitePay</span>
+      </div>
+      <span class="lancamento-valor negativo">${formatMoney(valor)}</span>
+    </li>`;
 }
 
 // Bloco do Cartão nas Ocorrências: só leitura, com a fatura em aberto da
@@ -586,7 +580,7 @@ function renderizarCartaoCredito(cartao) {
 function renderizarEmprestimo(lancamentos, saldo) {
   return renderizarDividaEspecial({
     grupo: 'emprestimo', classe: 'emprestimo-grupo', titulo: 'Empréstimo',
-    tabela: EMPRESTIMO_TABLE, lancamentos, saldo, valorAtualUnico: true,
+    tabela: EMPRESTIMO_TABLE, lancamentos, saldo, somenteLeitura: true,
   });
 }
 
@@ -785,10 +779,25 @@ async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']
     const sincronizacao = lista.includes('vendas') ? await sincronizarSalarioComInfinitepay(parouNoSaldo) : null;
     return [saldo, sincronizacao];
   };
-  const faltando = partesInfinitepaySemDados(...await consultar(partes));
+  const [saldo, sincronizacao] = await consultar(partes);
+  await sincronizarClientesFiadoSePrecisar(saldo);
+  const faltando = partesInfinitepaySemDados(saldo, sincronizacao);
   if (!faltando.length) return;
   await new Promise((resolver) => setTimeout(resolver, INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS));
   await consultar(faltando);
+}
+
+// Dia em que os clientes da InfinitePay já foram copiados nesta aba (o servidor também só copia 1x/dia).
+let fiadoClientesSincronizadosEm = null;
+
+// No primeiro acesso do dia, pede à Edge Function a cópia dos clientes da InfinitePay para o Fiado.
+// Não chama se o saldo já mostrou sessão caída, bloqueio ou limite.
+async function sincronizarClientesFiadoSePrecisar(saldo) {
+  if (fiadoClientesSincronizadosEm === hojeISO() || infinitepayDeveParar(saldo?.estado)) return;
+  const resposta = await chamarInfinitepay({ acao: 'clientes' });
+  if (resposta?.estado !== 'ok') return;
+  fiadoClientesSincronizadosEm = hojeISO();
+  if (resposta.sincronizados > 0) carregarFiado();
 }
 
 // Pausa das consultas automáticas depois de um 429 (limite): 10 min, dobrando a cada novo 429
@@ -1534,44 +1543,27 @@ const valorJanelaTituloElemento = document.getElementById('valor-janela-titulo')
 const valorJanelaRotuloElemento = document.getElementById('valor-janela-rotulo');
 const valorJanelaCampo = document.getElementById('valor-janela-campo');
 const valorJanelaErroElemento = document.getElementById('valor-janela-erro');
-const valorJanelaDataVencimentoElemento = document.getElementById('valor-janela-data-vencimento');
-const valorJanelaDataVencimentoCampo = document.getElementById('valor-janela-data-vencimento-campo');
 const valorJanelaDataOcorrenciaElemento = document.getElementById('valor-janela-data-ocorrencia');
 const valorJanelaDataOcorrenciaCampo = document.getElementById('valor-janela-data-ocorrencia-campo');
 let valorJanelaPendente = null;
 
 aplicarMascaraMoney(valorJanelaCampo);
 
-// Mostra o campo de data de finalização só enquanto o valor digitado passa
-// do saldo devido (Empréstimo quitado e contraído de novo, ou saindo do zero).
-function atualizarDataVencimentoValorJanela() {
-  const limite = valorJanelaPendente?.pedirDataAcimaDe;
-  const valor = parseMoney(valorJanelaCampo.value);
-  valorJanelaDataVencimentoElemento.hidden = limite === null || limite === undefined
-    || !(Number.isFinite(valor) && round2(valor) > round2(limite));
-}
-
-valorJanelaCampo.addEventListener('input', atualizarDataVencimentoValorJanela);
-
 function valorInformadoValido(valor, permitirZero) {
   return Number.isFinite(valor) && (permitirZero ? valor >= 0 : round2(valor) > 0);
 }
 
-// Resolve com o número digitado ou null se cancelar. Com `pedirDataAcimaDe`,
-// resolve com { valor, dataVencimento }: a data só é pedida quando o valor
-// passa desse limite, senão vem null. Com `dataInicial`, mostra também o campo
+// Resolve com o número digitado ou null se cancelar. Com `dataInicial`, mostra também o campo
 // de data (lápis de Contas a Pagar) e resolve com { valor, data };
 // `validarData` devolve a mensagem de erro da data, ou null.
-function pedirValor({ titulo, rotulo = 'Valor', valorInicial = null, permitirZero = false, pedirDataAcimaDe = null, dataInicial = null, validarData = null }) {
+function pedirValor({ titulo, rotulo = 'Valor', valorInicial = null, permitirZero = false, dataInicial = null, validarData = null }) {
   valorJanelaTituloElemento.textContent = titulo;
   valorJanelaRotuloElemento.textContent = rotulo;
   valorJanelaCampo.value = valorInicial === null ? '' : formatarValorCampo(valorInicial);
-  valorJanelaDataVencimentoCampo.value = '';
   valorJanelaDataOcorrenciaElemento.hidden = dataInicial === null;
   valorJanelaDataOcorrenciaCampo.value = dataInicial ?? '';
   valorJanelaErroElemento.hidden = true;
-  valorJanelaPendente = { resolve: null, permitirZero, pedirDataAcimaDe, pedeDataOcorrencia: dataInicial !== null, validarData };
-  atualizarDataVencimentoValorJanela();
+  valorJanelaPendente = { resolve: null, permitirZero, pedeDataOcorrencia: dataInicial !== null, validarData };
   valorJanelaElemento.showModal();
   valorJanelaCampo.focus({ preventScroll: true });
   return new Promise((resolve) => {
@@ -1606,17 +1598,7 @@ document.getElementById('valor-janela-formulario').addEventListener('submit', (e
     concluirPedidoValor({ valor: round2(valor), data });
     return;
   }
-  if (valorJanelaPendente.pedirDataAcimaDe === null) {
-    concluirPedidoValor(round2(valor));
-    return;
-  }
-  const pedeData = !valorJanelaDataVencimentoElemento.hidden;
-  if (pedeData && !valorJanelaDataVencimentoCampo.value) {
-    valorJanelaErroElemento.textContent = 'Informe a data de finalização.';
-    valorJanelaErroElemento.hidden = false;
-    return;
-  }
-  concluirPedidoValor({ valor: round2(valor), dataVencimento: pedeData ? valorJanelaDataVencimentoCampo.value : null });
+  concluirPedidoValor(round2(valor));
 });
 document.getElementById('valor-janela-fechar').addEventListener('click', () => concluirPedidoValor(null));
 valorJanelaElemento.addEventListener('close', () => concluirPedidoValor(null));
@@ -2340,30 +2322,32 @@ async function alternarPagoContasPagar(e) {
 
 contasPagarListasComOcorrenciasElementos.forEach((lista) => {
   lista.addEventListener('change', alternarPagoContasPagar);
-  lista.addEventListener('change', quitarDividaContasPagar);
 });
 
-// Checkbox da linha do Empréstimo: grava um abatimento do saldo inteiro, e a
-// linha some da lista por ficar sem saldo. (O Cartão é só leitura.)
-async function quitarDividaContasPagar(e) {
-  if (!e.target.classList.contains('contas-pagar-divida-quitar-checkbox')) return;
-  const checkbox = e.target;
-  const { tabela, nome } = checkbox.dataset;
-  const saldoAtual = emprestimoSaldoAtual;
-  if (saldoAtual <= 0 || !confirm(`Quitar ${nome} (${formatMoney(saldoAtual)})?`)) {
-    checkbox.checked = false;
-    return;
-  }
-  const { error } = await supabase.from(tabela).insert(dadosLancamentoDivida('abatimento', saldoAtual));
-  if (error) {
-    checkbox.checked = false;
-    alert(`Erro ao quitar o ${nome}.`);
-    return;
-  }
-  await carregarContasPagar();
-}
-
 contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListener('click', async (e) => {
+  const emprestimoCompletarBotao = e.target.closest('.emprestimo-completar-botao');
+  if (emprestimoCompletarBotao) {
+    // Empréstimo novo pendente: grava a data de finalização na dívida do extrato e, se o valor
+    // total mudou (juros), um movimento manual com a diferença, que vira a nova âncora.
+    const saldoAtual = emprestimoSaldoAtual;
+    const resposta = await pedirValor({
+      titulo: 'Novo empréstimo',
+      rotulo: 'Valor total a pagar',
+      valorInicial: saldoAtual,
+      dataInicial: '',
+      validarData: (data) => (data < hojeISO() ? 'A data de finalização não pode estar no passado.' : null),
+    });
+    if (resposta === null) return;
+    const { error } = await supabase.from(EMPRESTIMO_TABLE).update({ data_vencimento: resposta.data }).eq('id', emprestimoCompletarBotao.dataset.id);
+    const diferenca = round2(resposta.valor - saldoAtual);
+    const { error: erroDiferenca } = !error && diferenca !== 0
+      ? await supabase.from(EMPRESTIMO_TABLE).insert(dadosLancamentoDivida(diferenca > 0 ? 'divida' : 'abatimento', Math.abs(diferenca)))
+      : {};
+    if (error || erroDiferenca) alert('Erro ao salvar o Empréstimo. Confira se a migration 027 foi aplicada.');
+    await carregarContasPagar();
+    return;
+  }
+
   const dividaExcluirBotao = e.target.closest('.divida-excluir-botao');
   if (dividaExcluirBotao) {
     const nome = dividaExcluirBotao.dataset.nome;
@@ -2381,32 +2365,6 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
     const { error } = await excluirLancamentoFinanceiro(dividaExcluirBotao.dataset.tabela, lancamento);
     if (error) alert(`Não foi possível excluir o movimento ${doNome}.`);
     await Promise.all([carregarContasPagar(), carregarSalario(), carregarCaixaCasa()]);
-    return;
-  }
-
-  const dividaValorAtualBotao = e.target.closest('.divida-valor-atual-botao');
-  if (dividaValorAtualBotao) {
-    // Só o Empréstimo tem "Atualizar valor atual"; acima do saldo, pede a data de finalização.
-    const nome = dividaValorAtualBotao.dataset.nome;
-    const saldoAtual = emprestimoSaldoAtual;
-    const resposta = await pedirValor({
-      titulo: `Valor atual do ${nome}`,
-      rotulo: 'Quanto a dívida vale hoje',
-      valorInicial: saldoAtual,
-      permitirZero: true,
-      pedirDataAcimaDe: saldoAtual,
-    });
-    if (resposta === null) return;
-
-    const dados = dadosAtualizacaoValorDivida(resposta.valor, saldoAtual, hojeISO(), resposta.dataVencimento);
-    if (!dados) return;
-
-    const { error } = await supabase.from(EMPRESTIMO_TABLE).insert(dados);
-    if (error) {
-      alert('Erro ao registrar o movimento. Confira se as migrations 012 e 020 foram aplicadas.');
-      return;
-    }
-    await carregarContasPagar();
     return;
   }
 
@@ -2586,8 +2544,10 @@ async function carregarFiado() {
   fiadoVendaDataCampo.value = fiadoVendaDataCampo.value || hojeISO();
   fiadoPagamentoDataCampo.value = fiadoPagamentoDataCampo.value || hojeISO();
 
-  const { data: lancamentos, error } = await supabase
-    .from(FIADO_TABELA).select('*').order('data', { ascending: false }).order('created_at', { ascending: false });
+  const [{ data: lancamentos, error }, { data: clientes }] = await Promise.all([
+    supabase.from(FIADO_TABELA).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from(FIADO_CLIENTES_TABELA).select('nome, ativo'),
+  ]);
 
   if (error) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar fiado.</li>`;
@@ -2595,7 +2555,8 @@ async function carregarFiado() {
   }
 
   const pessoas = nomesDistintosFiado(lancamentos);
-  fiadoPessoasDatalistElemento.innerHTML = pessoas.map((nome) => `<option value="${nome}">`).join('');
+  fiadoPessoasDatalistElemento.innerHTML = sugestoesPessoaFiado(lancamentos, clientes || [])
+    .map((nome) => `<option value="${nome}">`).join('');
 
   if (pessoas.length === 0) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
@@ -3254,32 +3215,6 @@ function executarTestes() {
       tipo: 'divida', valor: 80, data: '2026-10-06',
     });
   });
-  teste('Empréstimo — valor atual maior que o saldo grava dívida com a diferença', () => {
-    igualJson(dadosAtualizacaoValorDivida(300, 225.5, '2026-10-06'), {
-      tipo: 'divida', valor: 74.5, data: '2026-10-06',
-    });
-  });
-  teste('Empréstimo — valor atual menor que o saldo grava abatimento com a diferença', () => {
-    igualJson(dadosAtualizacaoValorDivida(100, 225.5, '2026-10-06'), {
-      tipo: 'abatimento', valor: 125.5, data: '2026-10-06',
-    });
-  });
-  teste('Empréstimo — valor atual igual ao saldo não gera movimento', () => {
-    igual(dadosAtualizacaoValorDivida(225.5, 225.5), null);
-  });
-  teste('Empréstimo — valor atual zero abate o saldo inteiro', () => {
-    igualJson(dadosAtualizacaoValorDivida(0, 225.5, '2026-10-06'), {
-      tipo: 'abatimento', valor: 225.5, data: '2026-10-06',
-    });
-  });
-  teste('Empréstimo — data de finalização só é gravada quando o valor aumenta', () => {
-    igualJson(dadosAtualizacaoValorDivida(300, 0, '2026-10-06', '2027-03-10'), {
-      tipo: 'divida', valor: 300, data: '2026-10-06', data_vencimento: '2027-03-10',
-    });
-    igualJson(dadosAtualizacaoValorDivida(100, 225.5, '2026-10-06', '2027-03-10'), {
-      tipo: 'abatimento', valor: 125.5, data: '2026-10-06',
-    });
-  });
   teste('Resumo semanal — Empréstimo e Cartão entram com o saldo na data de vencimento', () => {
     igualJson(pendenciasDividasNoResumoSemanal({
       emprestimoLancamentos: [
@@ -3292,7 +3227,7 @@ function executarTestes() {
       hoje: '2026-11-28',
     }), [
       { data: '2026-12-05', valor: 250, tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo' },
-      { data: '2026-12-07', valor: 261.96, tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true },
+      { data: '2026-12-07', valor: 261.96, tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito' },
     ]);
   });
   teste('Resumo semanal — sem vencimento ou sem saldo, Empréstimo e Cartão ficam fora', () => {
@@ -3406,6 +3341,11 @@ function executarTestes() {
     igualJson(nomesDistintosFiado([
       { pessoa_nome: 'Darnel' }, { pessoa_nome: 'darnel' }, { pessoa_nome: 'Ana' }, { pessoa_nome: 'ANA' },
     ]), ['Ana', 'Darnel']);
+  });
+  teste('Fiado — sugere clientes ativos da InfinitePay sem repetir nomes já usados', () => {
+    igualJson(sugestoesPessoaFiado([{ pessoa_nome: 'bruna frameschi' }], [
+      { nome: 'Bruna Frameschi', ativo: true }, { nome: 'Rose', ativo: true }, { nome: 'Inativa', ativo: false },
+    ]), ['bruna frameschi', 'Rose']);
   });
   teste('Fiado — normaliza a chave do nome sem alterar a grafia exibida', () => {
     igual(chavePessoaFiado('  Darnel  '), 'darnel');
@@ -3664,23 +3604,14 @@ function executarTestes() {
     igual(fixture.querySelector('.cartao-credito-antigo') !== null, true);
     fixture.remove();
   });
-  teste('Interface — linha do Cartão nas Ocorrências não tem checkbox nem lápis', () => {
+  teste('Interface — linhas do Cartão e do Empréstimo nas Ocorrências não têm checkbox nem lápis', () => {
     const fixture = document.createElement('ul');
-    fixture.innerHTML = renderizarItemDividaOcorrencia({
-      data: '2026-12-07', valor: 261.96, tabela: CARTAO_INFINITEPAY, titulo: 'Cartão de Crédito', somenteLeitura: true,
-    }, '2026-11-28');
+    fixture.innerHTML = renderizarItemDividaOcorrencia({ data: '2026-12-07', valor: 261.96, titulo: 'Cartão de Crédito' }, '2026-11-28')
+      + renderizarItemDividaOcorrencia({ data: '2026-11-02', valor: 200, titulo: 'Empréstimo' }, '2026-11-28');
+    igual(fixture.querySelectorAll('.divida-somente-leitura').length, 2);
+    igual(fixture.querySelector('.tag-atrasada') !== null, true);
     igual(fixture.querySelector('input'), null);
     igual(fixture.querySelector('button'), null);
-    fixture.remove();
-  });
-  teste('Interface — linha do Empréstimo nas Ocorrências tem checkbox de quitar e lápis', () => {
-    const fixture = document.createElement('ul');
-    fixture.innerHTML = renderizarItemDividaOcorrencia({
-      data: '2026-11-02', valor: 200, tabela: EMPRESTIMO_TABLE, titulo: 'Empréstimo',
-    }, '2026-11-28');
-    igual(fixture.querySelector('.contas-pagar-divida-quitar-checkbox').dataset.tabela, EMPRESTIMO_TABLE);
-    igual(fixture.querySelector('.divida-valor-atual-botao') !== null, true);
-    igual(fixture.querySelector('.tag-atrasada') !== null, true);
     fixture.remove();
   });
   teste('Interface — Roberta fica visível mesmo sem movimentos', () => {
@@ -3711,21 +3642,36 @@ function executarTestes() {
       .map((input) => input.value);
     igualJson(origens, ['proprio', 'caixa', 'roberta']);
   });
-  teste('Interface — Empréstimo fica visível mesmo sem movimentos', () => {
+  teste('Interface — Empréstimo é só leitura e fica visível mesmo sem movimentos', () => {
     const fixture = document.createElement('ul');
-    fixture.innerHTML = renderizarEmprestimo([], 0);
-    igual(fixture.querySelector('.emprestimo-grupo .divida-valor-atual-botao') !== null, true);
-    igual(fixture.querySelector('.emprestimo-grupo .divida-movimento-botao'), null);
+    fixture.innerHTML = renderizarEmprestimo([{ id: 'a', tipo: 'abatimento', valor: 50, data: '2026-11-30', origem: 'extrato:1' }], 0);
+    igual(fixture.querySelector('.emprestimo-grupo') !== null, true);
+    igual(fixture.querySelector('.emprestimo-grupo button'), null);
     fixture.remove();
   });
-  teste('Interface — abatimento lido do extrato aparece como pagamento da InfinitePay', () => {
+  teste('Empréstimo — crédito novo do extrato sem data fica pendente e sai dos cards', () => {
+    const lancamentos = [
+      { id: 'n', tipo: 'divida', valor: 1676.61, data: '2026-12-01', origem: 'extrato:9', data_vencimento: null },
+      { id: 'v', tipo: 'divida', valor: 1.59, data: '2026-11-29', origem: null, data_vencimento: '2027-01-07' },
+    ];
+    igual(emprestimoPendente(lancamentos).id, 'n');
+    igualJson(pendenciasDividasNoResumoSemanal({ emprestimoLancamentos: lancamentos, emprestimoSaldo: 2080, cartao: null, hoje: '2026-12-01' }), []);
+    const fixture = document.createElement('ul');
+    fixture.innerHTML = renderizarEmprestimo(lancamentos, 2080);
+    igual(fixture.querySelector('.emprestimo-completar-botao').dataset.id, 'n');
+    fixture.remove();
+    igual(emprestimoPendente([{ ...lancamentos[0], data_vencimento: '2027-06-01' }]), null);
+    igual(emprestimoPendente(lancamentos.slice(1)), null);
+  });
+  teste('Interface — movimentos lidos do extrato aparecem como crédito ou pagamento da InfinitePay', () => {
     const fixture = document.createElement('ul');
     fixture.innerHTML = renderizarEmprestimo([
+      { id: 'c', tipo: 'divida', valor: 1676.61, data: '2026-12-01', origem: 'extrato:124' },
       { id: 'a', tipo: 'abatimento', valor: 50, data: '2026-11-30', origem: 'extrato:123' },
       { id: 'b', tipo: 'abatimento', valor: 20, data: '2026-11-29', origem: null },
     ], 330);
     igualJson([...fixture.querySelectorAll('.emprestimo-grupo .lancamento-desc')].slice(1).map((item) => item.textContent),
-      ['Pagamento InfinitePay', 'Abatimento']);
+      ['Crédito InfinitePay', 'Pagamento InfinitePay', 'Abatimento']);
     fixture.remove();
   });
   teste('Interface — aviso de venda esquecida possui data automática e valor', () => {
