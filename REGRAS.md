@@ -155,6 +155,28 @@ mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
   sincroniza o Salário (Pix da gerente e vendas). Fora disso, só chamam a
   InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
   pagamentos não registrados. Não há consulta por tempo nem cron.
+- **Proteção contra bloqueio:**
+  - **Uma chamada por vez:** o app pede o saldo e só depois os Pix e as vendas.
+    Na Edge Function, cada chamada à InfinitePay espera a anterior, com pelo
+    menos 300 ms entre elas e limite de 15 s cada. Antes, a recarga saía em rajada.
+  - **Menos chamadas:** a fatura do Cartão só é pedida de novo quando a última
+    leitura boa tem mais de 1 hora; antes disso, usa a guardada. O A receber
+    por dia (do ✅ e da sobra) continua com 1 chamada por dia, porque é ele que
+    diz o que entra até cada vencimento. Essas chamadas por dia só saem se o
+    total vier bom.
+  - **JWT reaproveitado:** o token de ~30 min fica guardado e só é renovado com
+    menos de 1 minuto de validade, ou uma única vez quando uma API recusa com 401.
+  - **Sem insistir:** o read-token nunca é repetido. Com sessão expirada
+    (401/403), bloqueio da Cloudflare, limite (429) ou sem sessão, o app para:
+    as vendas nem são pedidas e mostram o mesmo erro do saldo.
+  - **Limite (429):** aparece *Muitas consultas, aguarde*. As consultas
+    automáticas ficam pausadas por 10 min, e cada novo 429 dobra a pausa, até
+    1 hora. A primeira resposta boa volta ao normal. O botão de atualizar
+    continua consultando. Os blocos do topo não ficam clicáveis por isso,
+    porque trocar a sessão não resolve um 429.
+  - **Mesmo navegador:** todas as chamadas levam o user-agent e os
+    `accept-language`/`sec-ch-ua*` do cURL colado (read-token ou balance).
+    Antes, sem o cURL do balance, iam sem user-agent.
 
 - **Desconto em Contas a Pagar:** do mesmo jeito que o Caixa Casa abate o
   primeiro aluguel aberto, o Saldo é descontado do **primeiro número** do card
@@ -230,9 +252,10 @@ mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as
   duas (verde com mais de 3 dias) e a do JWT (que renova sozinho; amarelo a
   menos de 5 minutos).
-- **Nova tentativa:** se o Saldo, o A receber ou as vendas não trouxerem dados,
-  a consulta é repetida uma única vez, 3 segundos depois, só para o que faltou.
-  Sem sessão salva não há nova tentativa. Ao salvar a sessão, as vendas e os
+- **Nova tentativa:** se o Saldo, o A receber ou as vendas falharem por rede ou
+  erro do servidor (5xx), a consulta é repetida uma única vez, 3 segundos
+  depois, só para o que faltou. Sessão expirada, bloqueio, 429, outros 4xx e
+  sem sessão não são repetidos. Ao salvar a sessão, as vendas e os
   Pix são buscados logo em seguida (o saldo já vem do próprio salvar).
 
 A InfinitePay não tem API pública para isso. A Edge Function

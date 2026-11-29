@@ -744,33 +744,78 @@ function infinitepayPodeConsultar(ultimaConsultaMs, agoraMs) {
   return ultimaConsultaMs === null || agoraMs - ultimaConsultaMs >= INFINITEPAY_INTERVALO_MINIMO_MS;
 }
 
-// Se o Saldo, o A receber ou as vendas não trouxerem dados, a consulta é repetida uma vez, 3 s depois,
-// só para o que faltou. Sem sessão não adianta repetir.
+// Se o Saldo, o A receber ou as vendas não trouxerem dados por falha de rede ou do servidor
+// (estado "erro" sem 4xx), a consulta é repetida uma vez, 3 s depois, só para o que faltou.
+// Sessão expirada (401/403), bloqueio, limite (429) e sem sessão nunca são repetidos.
 const INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS = 3000;
+
+// Estados em que insistir não adianta e só arrisca o bloqueio: para tudo até a próxima consulta.
+const INFINITEPAY_ESTADOS_PARAR = new Set(['sem_sessao', 'sessao_expirada', 'bloqueado_cloudflare', 'limite']);
+function infinitepayDeveParar(estado) {
+  return INFINITEPAY_ESTADOS_PARAR.has(estado);
+}
+
+// Diz se uma falha merece a nova tentativa: só "erro" de rede ou 5xx.
+function infinitepayFalhaRepetivel(falha) {
+  return falha?.estado === 'erro' && !(falha.status >= 400 && falha.status < 500);
+}
 
 // Partes ('saldo', 'vendas') que não trouxeram dados e merecem a nova tentativa.
 function partesInfinitepaySemDados(saldo, sincronizacao) {
   const partes = [];
-  const saldoFalhou = saldo && (saldo.estado !== 'ok' || saldo.a_receber?.estado !== 'ok');
-  if (saldoFalhou && saldo.estado !== 'sem_sessao') partes.push('saldo');
-  if (sincronizacao && !sincronizacao.ok && sincronizacao.estado !== 'sem_sessao') partes.push('vendas');
+  const saldoRepete = infinitepayFalhaRepetivel(saldo) || (saldo?.estado === 'ok' && infinitepayFalhaRepetivel(saldo.a_receber));
+  if (saldoRepete) partes.push('saldo');
+  if (sincronizacao && !sincronizacao.ok && infinitepayFalhaRepetivel(sincronizacao)) partes.push('vendas');
   return partes;
 }
 
-// Consulta as partes pedidas e repete uma vez, 3 s depois, as que não trouxeram dados.
+// Consulta as partes pedidas uma depois da outra (nunca em rajada) e repete uma vez, 3 s depois,
+// as que falharam por rede ou servidor. Se o saldo já mostrou a sessão caída, as vendas nem são pedidas.
 async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']) {
-  const consultar = (lista) => Promise.all([
-    lista.includes('saldo') ? carregarSaldoInfinitepay() : null,
-    lista.includes('vendas') ? sincronizarSalarioComInfinitepay() : null,
-  ]);
+  const consultar = async (lista) => {
+    const saldo = lista.includes('saldo') ? await carregarSaldoInfinitepay() : null;
+    const parouNoSaldo = infinitepayDeveParar(saldo?.estado) ? saldo : null;
+    const sincronizacao = lista.includes('vendas') ? await sincronizarSalarioComInfinitepay(parouNoSaldo) : null;
+    return [saldo, sincronizacao];
+  };
   const faltando = partesInfinitepaySemDados(...await consultar(partes));
   if (!faltando.length) return;
   await new Promise((resolver) => setTimeout(resolver, INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS));
   await consultar(faltando);
 }
 
-// Consulta saldo e sincroniza o Salário, se a última consulta já tiver mais de 5 minutos.
+// Pausa das consultas automáticas depois de um 429 (limite): 10 min, dobrando a cada novo 429
+// até 1 hora; volta ao normal na primeira resposta boa. O botão de atualizar continua consultando.
+const INFINITEPAY_PAUSA_INICIAL_MS = 10 * 60 * 1000;
+const INFINITEPAY_PAUSA_MAXIMA_MS = 60 * 60 * 1000;
+let infinitepayPausaAteMs = 0;
+let infinitepayProximaPausaMs = INFINITEPAY_PAUSA_INICIAL_MS;
+
+// Diz se alguma parte da resposta veio com 429.
+function respostaComLimiteInfinitepay(resposta) {
+  return [resposta?.estado, resposta?.a_receber?.estado, resposta?.cartao?.estado, resposta?.cartao?.motivo].includes('limite');
+}
+
+// Próxima pausa depois de um 429: o dobro da anterior, até o máximo.
+function proximaPausaInfinitepay(pausaMs) {
+  return Math.min(pausaMs * 2, INFINITEPAY_PAUSA_MAXIMA_MS);
+}
+
+// Registra o resultado de uma chamada: 429 pausa as automáticas; resposta boa zera a pausa.
+function registrarLimiteInfinitepay(resposta, agoraMs = Date.now()) {
+  if (respostaComLimiteInfinitepay(resposta)) {
+    infinitepayPausaAteMs = agoraMs + infinitepayProximaPausaMs;
+    infinitepayProximaPausaMs = proximaPausaInfinitepay(infinitepayProximaPausaMs);
+  } else if (resposta?.estado === 'ok') {
+    infinitepayPausaAteMs = 0;
+    infinitepayProximaPausaMs = INFINITEPAY_PAUSA_INICIAL_MS;
+  }
+}
+
+// Consulta saldo e sincroniza o Salário, se a última consulta já tiver mais de 5 minutos
+// e não houver pausa por 429.
 function consultarInfinitepaySePrecisar() {
+  if (Date.now() < infinitepayPausaAteMs) return;
   if (!infinitepayPodeConsultar(infinitepayUltimaConsultaMs, Date.now())) return;
   infinitepayUltimaConsultaMs = Date.now();
   consultarInfinitepayComNovaTentativa();
@@ -1114,26 +1159,36 @@ function exibirSalarioHoje() {
 
 // Lê a InfinitePay e grava sozinho o que falta no Salário: os Pix enviados à gerente (pela Edge
 // Function) e a venda de cada dia desde a última registrada. Depois recarrega o painel.
-function sincronizarSalarioComInfinitepay() {
+// Com falhaDoSaldo (a sessão já caiu no saldo), não chama a InfinitePay: só mostra o mesmo erro.
+function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
   salarioSincronizacaoAtual ||= (async () => {
     const hoje = hojeISO();
-    const [pix, lidos] = await Promise.all([chamarInfinitepay({ acao: 'pagamentos_pix' }), carregarLancamentosSalario()]);
+    const [pix, lidos] = await Promise.all([
+      falhaDoSaldo ?? chamarInfinitepay({ acao: 'pagamentos_pix' }),
+      carregarLancamentosSalario(),
+    ]);
     const avisos = [];
-    // Estado da primeira parte que falhou, para saber se vale repetir (sem sessão não vale).
-    let estadoFalha = pix?.estado !== 'ok' ? pix?.estado || 'erro' : null;
+    // Primeira falha ({ estado, status }), para saber se vale a nova tentativa.
+    let falha = pix?.estado !== 'ok' ? { estado: pix?.estado || 'erro', status: pix?.status } : null;
     if (pix?.estado !== 'ok') avisos.push(textoErroVendasInfinitepay(pix));
     if (lidos.error) return { ok: false, estado: 'erro' };
+    // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
+    const parar = infinitepayDeveParar(pix?.estado);
+    if (parar) {
+      salarioVendasHoje = pix;
+      exibirVendasHojeNoTopo();
+    }
 
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
     const comissaoPorMes = somarComissoesPorMes(vendas);
-    for (const data of diasParaSincronizarVendas(vendas, hoje)) {
+    for (const data of parar ? [] : diasParaSincronizarVendas(vendas, hoje)) {
       const resposta = await chamarInfinitepay({ acao: 'vendas', data });
       if (data === hoje) {
         salarioVendasHoje = resposta;
         exibirVendasHojeNoTopo();
       }
       if (resposta?.estado !== 'ok') {
-        estadoFalha ||= resposta?.estado || 'erro';
+        falha ||= { estado: resposta?.estado || 'erro', status: resposta?.status };
         avisos.push(textoErroVendasInfinitepay(resposta));
         break;
       }
@@ -1142,7 +1197,7 @@ function sincronizarSalarioComInfinitepay() {
       if (!linha) continue;
       const { error } = await supabase.from(SALARIO_TABELA).upsert(linha, { onConflict: 'origem' });
       if (error) {
-        estadoFalha ||= 'erro';
+        falha ||= { estado: 'erro' };
         avisos.push('Erro ao gravar as vendas do dia.');
         break;
       }
@@ -1154,7 +1209,7 @@ function sincronizarSalarioComInfinitepay() {
     await carregarSalario();
     // Só depois de gravar as vendas automáticas, para não perguntar de dias que já foram preenchidos.
     mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
-    return { ok: avisos.length === 0, estado: estadoFalha };
+    return { ok: avisos.length === 0, ...falha };
   })().finally(() => { salarioSincronizacaoAtual = null; });
   return salarioSincronizacaoAtual;
 }
@@ -2729,6 +2784,7 @@ const INFINITEPAY_MENSAGENS = {
   sem_sessao: 'Cole o cURL da sessão',
   curl_invalido: 'cURL inválido',
   sessao_expirada: 'Sessão Expirada',
+  limite: 'Muitas consultas, aguarde',
   bloqueado_cloudflare: 'Bloqueado pela Cloudflare',
   formato_desconhecido: 'Resposta em formato desconhecido',
   erro: 'Erro ao consultar',
@@ -2847,6 +2903,8 @@ function atualizarAbatimentoInfinitepayContasPagar() {
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
 function infinitepaySessaoPrecisaTroca(estado, situacaoSessao) {
+  // O limite (429) passa sozinho: trocar a sessão não resolve.
+  if (estado === 'limite') return situacaoSessao === 'perto' || situacaoSessao === 'vencida';
   return estado !== 'ok' || situacaoSessao === 'perto' || situacaoSessao === 'vencida';
 }
 
@@ -2913,7 +2971,9 @@ function exibirSaldoInfinitepay(resposta) {
 async function chamarInfinitepay(corpo) {
   const { data, error } = await supabase.functions.invoke(INFINITEPAY_FUNCAO, { body: corpo });
   if (error) console.warn('InfinitePay:', error);
-  return error ? { estado: 'erro' } : data;
+  const resposta = error ? { estado: 'erro' } : data;
+  registrarLimiteInfinitepay(resposta);
+  return resposta;
 }
 
 // Busca o saldo atual ao abrir a Home.
@@ -3696,13 +3756,27 @@ function executarTestes() {
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
   });
-  teste('InfinitePay — repete uma vez só o que não trouxe dados, menos sem sessão', () => {
+  teste('InfinitePay — repete uma vez só falha de rede ou servidor, nunca 401/403/429', () => {
     const okSaldo = { estado: 'ok', saldo: 1, a_receber: { estado: 'ok', valor: 2 } };
     igualJson(partesInfinitepaySemDados(okSaldo, { ok: true }), []);
     igualJson(partesInfinitepaySemDados(okSaldo, { ok: false, estado: 'erro' }), ['vendas']);
+    igualJson(partesInfinitepaySemDados(okSaldo, { ok: false, estado: 'erro', status: 502 }), ['vendas']);
+    igualJson(partesInfinitepaySemDados(okSaldo, { ok: false, estado: 'erro', status: 404 }), []);
     igualJson(partesInfinitepaySemDados({ ...okSaldo, a_receber: { estado: 'erro' } }, { ok: true }), ['saldo']);
     igualJson(partesInfinitepaySemDados({ estado: 'sem_sessao' }, { ok: false, estado: 'sem_sessao' }), []);
-    igualJson(partesInfinitepaySemDados(null, { ok: false, estado: 'sessao_expirada' }), ['vendas']);
+    igualJson(partesInfinitepaySemDados({ estado: 'sessao_expirada' }, { ok: false, estado: 'sessao_expirada' }), []);
+    igualJson(partesInfinitepaySemDados({ estado: 'limite' }, { ok: false, estado: 'limite' }), []);
+    igual(infinitepayDeveParar('limite'), true);
+    igual(infinitepayDeveParar('erro'), false);
+  });
+  teste('InfinitePay — 429 pausa as consultas automáticas, dobrando até 1 hora', () => {
+    igual(respostaComLimiteInfinitepay({ estado: 'ok', a_receber: { estado: 'limite' } }), true);
+    igual(respostaComLimiteInfinitepay({ estado: 'ok', cartao: { estado: 'cache', motivo: 'limite' } }), true);
+    igual(respostaComLimiteInfinitepay({ estado: 'ok', a_receber: { estado: 'ok' } }), false);
+    igual(proximaPausaInfinitepay(10 * 60 * 1000), 20 * 60 * 1000);
+    igual(proximaPausaInfinitepay(40 * 60 * 1000), 60 * 60 * 1000);
+    igual(infinitepaySessaoPrecisaTroca('limite', 'ok'), false);
+    igual(INFINITEPAY_MENSAGENS.limite, 'Muitas consultas, aguarde');
   });
   teste('InfinitePay — Saldo, A receber e Vendas hoje abrem a janela da sessão', () => {
     igual(document.querySelectorAll('.infinitepay-blocos button.infinitepay-sessao-botao').length, 6);
