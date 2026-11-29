@@ -2652,14 +2652,16 @@ async function carregarFiado() {
 function exibirPixPendentesFiado(pendentes) {
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
   fiadoPixPendentesListaElemento.innerHTML = pendentes.map((pix) => `
-    <li class="lancamento-item">
+    <li class="fiado-pix-pendente">
       <div class="lancamento-info">
         <span class="lancamento-desc">Pix de ${pix.pessoa_nome}</span>
         <span class="lancamento-data">${formatDataBR(pix.data)} · é pagamento do fiado?</span>
       </div>
       <span class="lancamento-valor positivo">${formatMoney(pix.valor)}</span>
-      <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
-      <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}">Ignorar</button>
+      <div class="fiado-pix-pendente-botoes">
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}">Ignorar</button>
+        <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
+      </div>
     </li>
   `).join('');
 }
