@@ -656,15 +656,23 @@ input[readonly] {
   margin: 0;
 }
 
+/* O primeiro rótulo do formulário (Valor) encosta no padding do card, sem
+   a margem de cima dos outros rótulos */
+.bloco > label:first-child,
+.bloco > [hidden]:first-child + label,
+.bloco > .rotulo-com-alternador:first-child {
+  margin-top: 0;
+}
+
 /* Grade de colunas iguais: todas as opções têm a largura da maior palavra,
    e o indicador (1/2 ou 1/3 da largura) cobre a opção inteira */
-/* Na mesma linha do rótulo Valor, à direita, com a base alinhada à dele. Fica
-   absoluto para não deixar a linha mais alta: o Valor fica na mesma altura dos
-   outros painéis */
+/* Na mesma linha do rótulo Valor, à direita, centrado nela. Fica absoluto para
+   não deixar a linha mais alta: o Valor fica na mesma altura dos outros painéis */
 .alternador-mini {
   position: absolute;
-  bottom: 0;
+  top: 50%;
   right: 0;
+  transform: translateY(-50%);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -673,7 +681,7 @@ input[readonly] {
 }
 
 .alternador-mini label {
-  padding: var(--espaco-minimo) var(--espaco-item);
+  padding: 2px var(--espaco-item);
   font-size: var(--fonte-minuscula);
   white-space: nowrap;
 }
@@ -691,25 +699,13 @@ input[readonly] {
 }
 
 /* ===================== ABAS ===================== */
-/* Painéis sobrepostos: altura travada no maior dos dois */
-.abas-paineis {
-  display: grid;
-  grid-template-rows: 1fr;
-}
-
+/* Só o formulário da aba escolhida aparece, com a altura do próprio conteúdo */
 .abas-paineis .aba-painel {
-  grid-area: 1 / 1;
-  min-height: 0;
-  overflow-y: auto;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 .abas-paineis .aba-painel.aba-painel-ativo {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
+  display: block;
 }
 
 /* ===================== MODAL ===================== */
@@ -1370,10 +1366,8 @@ input[readonly] {
     position: relative;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    /* Linha 1: CNPJ. Linhas 2 a 6: título, saldo, abas, formulário e lista de cada
-       painel, compartilhadas pelas 4 colunas (subgrid) para tudo ficar alinhado e
-       todos os formulários terem a altura do maior. */
-    grid-template-rows: auto auto minmax(160px, auto) auto auto auto;
+    /* Linha 1: CNPJ. Linha 2: os quatro painéis, cada um uma coluna. */
+    grid-template-rows: auto auto;
     gap: var(--espaco-secao);
     max-width: 1600px;
     margin: 0 auto;
@@ -1428,14 +1422,24 @@ input[readonly] {
   }
 
   /* !important: no desktop todos os painéis aparecem, mesmo com o atributo hidden */
+  /* Cada painel empilha título, saldo, formulário e lista: cada parte vem logo
+     abaixo da anterior, sem buraco quando o formulário é curto. Títulos e saldos
+     ficam alinhados entre as colunas porque têm a mesma altura (saldo com
+     min-height de 160px). */
   .grade-desktop .painel {
-    display: grid !important;
-    grid-row: 2 / span 5;
-    grid-template-rows: subgrid;
-    row-gap: var(--espaco-pagina);
+    display: flex !important;
+    flex-direction: column;
+    align-self: start;
+    grid-row: 2;
+    gap: var(--espaco-pagina);
     max-width: none;
     margin: 0;
     padding: 0;
+  }
+
+  .grade-desktop .painel > * {
+    margin-top: 0;
+    margin-bottom: 0;
   }
 
   .grade-desktop .painel .barra-topo {
@@ -1447,28 +1451,6 @@ input[readonly] {
     font-size: var(--fonte-titulo);
     margin: 0;
     text-align: left;
-  }
-
-  /* O formulário ocupa as linhas 3 e 4 (a 3 era das abas grandes, que saíram).
-     Só o filho direto do painel: os forms dentro de .abas-paineis são .bloco
-     também e cairiam numa linha implícita do próprio .abas-paineis. */
-  .grade-desktop .painel > .bloco,
-  .grade-desktop .painel > .abas-paineis {
-    grid-row: 3 / span 2;
-  }
-
-  /* Cada formulário tem a altura do próprio conteúdo: o Salvar vem logo depois
-     do último campo, sem espaço vazio antes dele */
-  .grade-desktop .painel > .bloco,
-  .grade-desktop .painel > .abas-paineis {
-    align-self: start;
-  }
-
-  .grade-desktop .painel .lista,
-  .grade-desktop .painel .lista-grupo,
-  .grade-desktop .painel > .fiado-lista-area {
-    grid-row: 5;
-    margin-top: 0;
   }
 
   /* A barra de seleção deixa de ocupar a largura toda e fica à direita */
