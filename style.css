@@ -643,7 +643,6 @@ input[readonly] {
 }
 
 .rotulo-com-alternador {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -655,10 +654,20 @@ input[readonly] {
   margin: 0;
 }
 
+/* O seletor pequeno fica encostado no canto superior direito do card */
+.bloco:has(> .rotulo-com-alternador) {
+  position: relative;
+}
+
+/* Grade de colunas iguais: todas as opções têm a largura da maior palavra,
+   e o indicador (1/2 ou 1/3 da largura) cobre a opção inteira */
 .alternador-mini {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  top: var(--espaco-item);
+  right: var(--espaco-item);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   padding: 2px;
   margin-bottom: 0;
 }
@@ -666,6 +675,19 @@ input[readonly] {
 .alternador-mini label {
   padding: var(--espaco-minimo) var(--espaco-item);
   font-size: var(--fonte-minuscula);
+  white-space: nowrap;
+}
+
+/* Indicador alinhado ao padding de 2px do seletor pequeno */
+.alternador-mini .alternador-indicador {
+  top: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / 2);
+  height: calc(100% - 4px);
+}
+
+.alternador-mini.alternador-triplo .alternador-indicador {
+  width: calc((100% - 4px) / 3);
 }
 
 /* ===================== ABAS ===================== */
