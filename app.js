@@ -212,9 +212,10 @@ function diasParaSincronizarVendas(vendas, hoje) {
 }
 
 // Total pago à gerente numa data (Pix e lançamentos manuais), para o "Pago hoje" do painel.
-function totalPagoNoDia(lancamentos, data) {
+// Com tipo 'devolucao', o total que ela devolveu, para o "Devolvido hoje".
+function totalPagoNoDia(lancamentos, data, tipo = 'pagamento') {
   return round2(lancamentos
-    .filter((lancamento) => lancamento.tipo === 'pagamento' && lancamento.data === data)
+    .filter((lancamento) => lancamento.tipo === tipo && lancamento.data === data)
     .reduce((acc, lancamento) => acc + Number(lancamento.valor), 0));
 }
 
@@ -1109,6 +1110,7 @@ aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
 const salarioHojeSituacaoElemento = document.getElementById('salario-hoje-situacao');
+const salarioHojeDevolvidoElemento = document.getElementById('salario-hoje-devolvido');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
 const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
@@ -1131,6 +1133,7 @@ let salarioVendasHistoricas = [];
 let salarioSaldoAtual = 0;
 // Quanto foi pago à gerente hoje (Pix e manual).
 let salarioPagoHoje = 0;
+let salarioDevolvidoHoje = 0;
 // Problema na última leitura da InfinitePay (texto do aviso amarelo), ou '' se deu certo.
 let salarioAvisoSincronizacao = '';
 // Sincronização em andamento, para não rodar duas ao mesmo tempo.
@@ -1168,6 +1171,9 @@ function exibirSalarioHoje() {
   salarioHojeSituacaoElemento.textContent = salarioPagoHoje > 0
     ? `Pago hoje: ${formatMoney(salarioPagoHoje)}`
     : 'Nenhum pagamento hoje';
+  // Só aparece quando a gerente devolveu algo hoje (Pix dela).
+  salarioHojeDevolvidoElemento.textContent = `Devolvido hoje: ${formatMoney(salarioDevolvidoHoje)}`;
+  salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
   salarioHojeAvisoElemento.textContent = salarioAvisoSincronizacao;
   salarioHojeAvisoElemento.hidden = !salarioAvisoSincronizacao;
   // O devido à gerente entra na projeção de Contas a Pagar.
@@ -1439,6 +1445,7 @@ async function carregarSalario() {
   salarioComissaoPorMes = somarComissoesPorMes(lancamentos);
   salarioSaldoAtual = calcularSaldoSalario(lancamentos);
   salarioPagoHoje = totalPagoNoDia(lancamentos, hojeISO());
+  salarioDevolvidoHoje = totalPagoNoDia(lancamentos, hojeISO(), 'devolucao');
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
@@ -3295,6 +3302,10 @@ function executarTestes() {
       { tipo: 'venda', valor: 30, data: '2026-11-29' },
       { tipo: 'pagamento', valor: 9, data: '2026-11-28' },
     ], '2026-11-29'), 17.38);
+    igual(totalPagoNoDia([
+      { tipo: 'pagamento', valor: 77.6, data: '2026-11-29' },
+      { tipo: 'devolucao', valor: 24.52, data: '2026-11-29' },
+    ], '2026-11-29', 'devolucao'), 24.52);
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
