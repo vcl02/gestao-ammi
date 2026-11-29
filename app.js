@@ -1052,6 +1052,8 @@ function exibirSalarioHoje() {
     : 'Nenhum pagamento hoje';
   salarioHojeAvisoElemento.textContent = salarioAvisoSincronizacao;
   salarioHojeAvisoElemento.hidden = !salarioAvisoSincronizacao;
+  // O devido à gerente entra na projeção de Contas a Pagar.
+  atualizarAbatimentoInfinitepayContasPagar();
 }
 
 // Lê a InfinitePay e grava sozinho o que falta no Salário: os Pix enviados à gerente (pela Edge
@@ -2690,6 +2692,18 @@ function calcularSobraContasPagar(totalPrimeiroCard, saldo, acumuladoAReceber) {
   return round2(Math.max(Math.max(saldo || 0, 0) + aReceber - totalPrimeiroCard, 0));
 }
 
+// Projeção de Contas a Pagar com o pagamento da gerente: o que está devido a ela hoje (valor grande
+// do painel Pagamento) entra como uma conta de hoje, paga antes das outras. Adiantamento não conta.
+function pendenciasComPagamentoGerente(pendencias, devidoGerente, hoje) {
+  const valor = round2(Math.max(devidoGerente || 0, 0));
+  return valor > 0 ? [{ data: hoje, valor }, ...pendencias] : pendencias;
+}
+
+// Saldo InfinitePay que sobra para as contas depois de pagar a gerente hoje (null sem saldo lido).
+function saldoAposPagamentoGerente(saldo, devidoGerente) {
+  return saldo === null || saldo === undefined ? saldo : round2(saldo - Math.max(devidoGerente || 0, 0));
+}
+
 // Classifica uma data de expiração: vencida, perto (dentro do limite de alerta) ou ok.
 function situacaoValidade(expiraEmIso, agoraMs, limiteAlertaMs) {
   if (!expiraEmIso) return null;
@@ -2705,14 +2719,18 @@ function formatarDataHoraCurta(iso) {
 
 // Mostra o primeiro card de Contas a Pagar já com o saldo descontado, quando o saldo e as contas chegaram.
 // Com tudo coberto, o ✅ toma o lugar do primeiro número e a sobra é descontada do segundo.
+// O pagamento da gerente devido hoje sai do saldo antes das contas.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
   const abatimentoElemento = document.getElementById('contas-pagar-abatimento-infinitepay');
   const sobraElemento = document.getElementById('contas-pagar-abatimento-sobra');
-  const cobertas = contasPagarCobertas(contasPagarPendenciasPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
-  const { restante, abatimento } = calcularContasPagarAposSaldoInfinitepay(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual ?? 0);
+  const devidoGerente = Math.max(salarioSaldoAtual, 0);
+  const pendencias = pendenciasComPagamentoGerente(contasPagarPendenciasPrimeiroCard, devidoGerente, hojeISO());
+  const cobertas = contasPagarCobertas(pendencias, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
+  const saldoParaContas = saldoAposPagamentoGerente(infinitepaySaldoAtual ?? 0, devidoGerente);
+  const { restante, abatimento } = calcularContasPagarAposSaldoInfinitepay(contasPagarTotalPrimeiroCard, saldoParaContas);
   const sobra = cobertas
-    ? calcularSobraContasPagar(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado)
+    ? calcularSobraContasPagar(round2(contasPagarTotalPrimeiroCard + devidoGerente), infinitepaySaldoAtual, infinitepayAReceberAcumulado)
     : 0;
   const abatimentoSobra = round2(Math.min(sobra, contasPagarTotalSegundoCard));
 
@@ -3562,6 +3580,19 @@ function executarTestes() {
     // Dinheiro que entra depois não cobre a conta que vence antes.
     igual(contasPagarCobertas([{ data: '2026-11-29', valor: 600 }], 568.95, acumulado), false);
     igual(contasPagarCobertas([], null, null), true);
+  });
+  teste('Contas a Pagar — pagamento da gerente devido hoje sai do saldo antes das contas', () => {
+    const pendencias = [{ data: '2026-11-29', valor: 350 }, { data: '2026-11-30', valor: 314.53 }];
+    const acumulado = { '2026-11-29': 0, '2026-11-30': 138.77, '2026-12-02': 138.77 };
+    const comGerente = pendenciasComPagamentoGerente(pendencias, 87.59, '2026-11-29');
+    igualJson(comGerente[0], { data: '2026-11-29', valor: 87.59 });
+    // 568,95 + 138,77 cobrem 664,53 de contas, mas não com mais 87,59 da gerente.
+    igual(contasPagarCobertas(comGerente, 568.95, acumulado), false);
+    // Adiantamento (devido negativo) não entra.
+    igual(pendenciasComPagamentoGerente(pendencias, -20, '2026-11-29'), pendencias);
+    igual(saldoAposPagamentoGerente(568.95, 87.59), 481.36);
+    igual(saldoAposPagamentoGerente(568.95, -20), 568.95);
+    igual(saldoAposPagamentoGerente(null, 87.59), null);
   });
   teste('InfinitePay — validade vencida, perto do limite ou com folga', () => {
     const agora = Date.parse('2026-11-28T12:00:00Z');
