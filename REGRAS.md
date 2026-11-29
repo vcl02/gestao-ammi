@@ -711,6 +711,22 @@ desmarca a ocorrência inteira; se o pagamento parcial não tiver nenhum
 lançamento vinculado (pago só com o Saldo),
 não há como desfazê-lo pela interface sem antes quitar e desmarcar.
 
+#### Aluguel pago por Pix ao Fernando
+
+O mesmo extrato da InfinitePay que alimenta o [Salário](#módulo-salário) traz os Pix
+**enviados a Fernando Silva** (dono do imóvel; título começando com "Pix
+Fernando Silva"), feitos a partir de 29/11/2026. Cada Pix novo vira um
+pagamento do **primeiro Aluguel em aberto**, com origem **Saldo**, somando ao
+que já foi pago (ex.: R$ 500 do Caixa Casa à mão + R$ 350 do Pix = quitado).
+
+- O Pix entra só até o que falta; o excedente não altera o valor do aluguel.
+- Só paga aluguel já vencido ou que vence **até 10 dias depois** do Pix. Se
+  não houver nenhum assim (ex.: aquele aluguel já foi marcado à mão), o Pix é
+  ignorado e o do mês seguinte não é afetado.
+- Cada Pix é tratado uma vez só (tabela `contas_pagar_pix_aluguel`):
+  desmarcar o aluguel depois não faz o Pix voltar.
+- A parte do Caixa Casa continua sendo marcada à mão.
+
 Ocorrências pagas ficam misturadas no mesmo bloco de semana das não pagas,
 ordenadas por data como as demais — não há seção separada. A única
 diferença visual é o checkbox já vir marcado, e os botões de editar valor
