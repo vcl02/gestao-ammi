@@ -349,7 +349,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay e o
   rótulo vira *Salário de dd/mm/aaaa*. O valor vem pré-preenchido com o que
   falta pagar no dia e pode ser mudado (pagar menos, ou `0` para só registrar a
-  venda). O botão *Registrar pagamento — R$ X* busca de novo as vendas do dia e
+  venda). O botão *Salvar* busca de novo as vendas do dia e
   grava, numa só requisição, a **venda** ainda não registrada (comissão em
   `valor`, líquido em `venda_base`) e o **pagamento** (com a descrição do campo),
   na data escolhida. O *Vendas hoje* do topo continua sempre em hoje. O

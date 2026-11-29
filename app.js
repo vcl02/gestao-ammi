@@ -1026,17 +1026,10 @@ function exibirSalarioHoje() {
   }
   salarioPagamentoValorCampo.value = podeRegistrar ? formatarValorCampo(situacao.restante) : '';
   salarioPagamentoSalvarElemento.disabled = !podeRegistrar;
-  if (podeRegistrar) atualizarRotuloBotaoPagamentoSalario();
+  if (podeRegistrar) salarioPagamentoSalvarElemento.textContent = 'Salvar';
   else salarioPagamentoSalvarElemento.textContent = situacao.jaRegistrado ? 'Pagamento do dia registrado ✓' : 'Sem vendas no dia';
 }
 
-// O botão do Pagamento mostra o valor que será registrado.
-function atualizarRotuloBotaoPagamentoSalario() {
-  const valor = parseMoney(salarioPagamentoValorCampo.value);
-  salarioPagamentoSalvarElemento.textContent = valor > 0 ? `Registrar pagamento — ${formatMoney(valor)}` : 'Registrar sem pagamento';
-}
-
-salarioPagamentoValorCampo.addEventListener('input', atualizarRotuloBotaoPagamentoSalario);
 
 // Busca na InfinitePay o líquido vendido hoje, para o Vendas hoje do topo (e o painel, se estiver em hoje).
 async function carregarVendasHojeInfinitepay() {
