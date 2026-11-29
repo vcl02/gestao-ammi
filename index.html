@@ -215,17 +215,20 @@
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="salario-hoje-valor" class="saldo-valor">…</span>
-            <span class="saldo-rotulo">Salário hoje</span>
+            <span id="salario-hoje-rotulo" class="saldo-rotulo">Salário hoje</span>
           </span>
         </div>
       </section>
 
-      <!-- Formulário: pagamento de hoje, pré-preenchido com o que falta pagar -->
+      <!-- Formulário: pagamento do dia (padrão hoje), pré-preenchido com o que falta pagar -->
       <form id="salario-pagamento-formulario" class="bloco">
         <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
 
         <label for="salario-pagamento-valor">Valor</label>
         <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
+
+        <label for="salario-pagamento-data">Data</label>
+        <input type="date" id="salario-pagamento-data" required>
 
         <button type="submit" id="salario-pagamento-salvar" disabled>Buscando vendas…</button>
         <p id="salario-pagamento-erro" class="erro" hidden></p>

@@ -344,18 +344,21 @@ Não há como alterar pela interface — mudar exige editar o código.
 - **Salário hoje** (no lugar do antigo *Saldo da conta*): 15% (com o teto) do
   **líquido vendido hoje** na InfinitePay. Sessão vencida ou erro aparecem no
   lugar do valor.
-- **Formulário:** só o campo **Valor**, pré-preenchido com o que falta pagar
-  hoje. Pode ser mudado (pagar menos, ou `0` para só registrar a venda). O
-  botão *Registrar pagamento — R$ X* busca de novo as vendas de hoje e grava,
-  numa só requisição, a **venda** ainda não registrada (comissão em `valor`,
-  líquido em `venda_base`) e o **pagamento** (descrição `Pagamento`), na data
-  de hoje. O pagamento de verdade é feito fora do app (no banco).
+- **Formulário:** **Valor** e **Data**. A data vem com hoje e pode ser
+  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay e o
+  rótulo vira *Salário de dd/mm/aaaa*. O valor vem pré-preenchido com o que
+  falta pagar no dia e pode ser mudado (pagar menos, ou `0` para só registrar a
+  venda). O botão *Registrar pagamento — R$ X* busca de novo as vendas do dia e
+  grava, numa só requisição, a **venda** ainda não registrada (comissão em
+  `valor`, líquido em `venda_base`) e o **pagamento** (descrição `Pagamento`),
+  na data escolhida. O *Vendas hoje* do topo continua sempre em hoje. O
+  pagamento de verdade é feito fora do app (no banco).
 - **Mais de um pagamento no mesmo dia:** se depois de um pagamento as vendas de
   hoje crescerem, aparece um aviso amarelo (*⚠ Vendeu mais R$ X depois do último
   pagamento…*) e o campo vem com o **restante**: salário sobre o total de hoje
   menos a comissão já gravada hoje. Gravar cria outra venda (só com a diferença
   de vendas) e outro pagamento no mesmo dia. Sem venda nova, o botão fica
-  *Pagamento de hoje registrado ✓* e não responde. Sem mudança no banco: o dia
+  *Pagamento do dia registrado ✓* e não responde. Sem mudança no banco: o dia
   pode ter várias vendas.
 - O restante cobre só as vendas novas. Se o primeiro pagamento foi menor que o
   salário, a diferença fica no histórico e não aparece na tela.
