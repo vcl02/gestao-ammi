@@ -935,7 +935,6 @@ let vendaEsquecidaAtual = null;
 aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
-const salarioHojeRotuloElemento = document.getElementById('salario-hoje-rotulo');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
@@ -987,11 +986,6 @@ function situacaoDoPainelPagamento(data, liquido) {
   return situacaoSalarioHoje(liquido, registradas, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
 }
 
-// Rótulo do salário no painel: "Salário hoje" ou "Salário de 28/11/2026".
-function rotuloSalarioDoPainel(data, hoje = hojeISO()) {
-  return data === hoje ? 'Salário hoje' : `Salário de ${formatDataBR(data)}`;
-}
-
 // Mostra no topo o líquido vendido hoje (Vendas hoje).
 function exibirVendasHojeNoTopo() {
   const ok = salarioVendasHoje?.estado === 'ok';
@@ -1006,7 +1000,6 @@ function exibirVendasHojeNoTopo() {
 // o valor que falta pagar, já no campo (editável).
 function exibirSalarioHoje() {
   const data = salarioPagamentoDataCampo.value || hojeISO();
-  salarioHojeRotuloElemento.textContent = rotuloSalarioDoPainel(data);
   salarioHojeAvisoElemento.hidden = true;
 
   const resposta = salarioVendasDoPainel?.data === data ? salarioVendasDoPainel.resposta : null;
@@ -3041,8 +3034,6 @@ function executarTestes() {
     igualJson(depois, { salario: 76.08, baseRestante: 100, restante: 15, jaRegistrado: true });
     igualJson(situacaoSalarioHoje(407.23, vendaGravada, 61.08, '2026-12-01'), { salario: 61.08, baseRestante: 0, restante: 0, jaRegistrado: true });
     igual(situacaoSalarioHoje(507.23, vendaGravada, 800, '2026-12-01').restante, 0);
-    igual(rotuloSalarioDoPainel('2026-12-01', '2026-12-01'), 'Salário hoje');
-    igual(rotuloSalarioDoPainel('2026-11-28', '2026-12-01'), 'Salário de 28/11/2026');
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
@@ -3219,7 +3210,7 @@ function executarTestes() {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
-    const ids = ['caixa-casa-saldo-apos-aluguel', 'salario-hoje-valor', 'contas-pagar-total-semana-atual', 'fiado-total'];
+    const ids = ['caixa-casa-saldo-apos-aluguel', 'contas-pagar-total-semana-atual', 'fiado-total'];
     ids.forEach((id) => {
       const valor = document.getElementById(id);
       igual(valor.parentElement.classList.contains('saldo-semana-item'), true);
@@ -3242,6 +3233,7 @@ function executarTestes() {
     igual(document.querySelectorAll('.salario-hoje-badge').length, 0);
     igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Pagamento');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
+    igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');
