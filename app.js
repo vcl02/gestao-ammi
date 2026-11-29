@@ -2715,6 +2715,12 @@ function textoAReceberInfinitepay(aReceber) {
   return { texto: INFINITEPAY_MENSAGENS[aReceber.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
 }
 
+// O "A receber" de uma resposta do saldo. Se a consulta inteira falhou (sessão expirada, erro...),
+// ele não vem: usa o mesmo motivo do saldo, para o bloco mostrar o erro em vez de "—".
+function aReceberDaResposta(resposta) {
+  return resposta?.a_receber ?? { estado: resposta?.estado || 'erro' };
+}
+
 // Mostra o "A receber" (mobile e desktop); com formato desconhecido, a estrutura vai para a janela.
 function exibirAReceberInfinitepay(aReceber) {
   const { texto, alerta } = textoAReceberInfinitepay(aReceber);
@@ -2864,7 +2870,7 @@ function exibirSaldoInfinitepay(resposta) {
     botao.disabled = !clicavel;
     botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
   });
-  exibirAReceberInfinitepay(resposta?.a_receber);
+  exibirAReceberInfinitepay(aReceberDaResposta(resposta));
   atualizarAbatimentoInfinitepayContasPagar();
   // O Cartão de Contas a Pagar vem daqui: redesenha quando a fatura mudar.
   const cartao = resposta?.cartao ?? { estado: resposta?.estado || 'erro' };
@@ -3636,6 +3642,11 @@ function executarTestes() {
     const desconhecido = textoAReceberInfinitepay({ estado: 'formato_desconhecido' });
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
+    // Com a sessão quebrada, o A receber mostra o mesmo erro do saldo.
+    const quebrada = textoAReceberInfinitepay(aReceberDaResposta({ estado: 'sessao_expirada' }));
+    igual(quebrada.texto, INFINITEPAY_MENSAGENS.sessao_expirada);
+    igual(quebrada.alerta, true);
+    igual(textoAReceberInfinitepay(aReceberDaResposta(null)).alerta, true);
   });
   teste('InfinitePay — Vendas hoje fica no topo, junto do Saldo, no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-vendas-hoje').length, 2);
