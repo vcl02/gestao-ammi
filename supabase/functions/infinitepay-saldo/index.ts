@@ -14,7 +14,7 @@
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
-// abate do Empréstimo os pagamentos "Empréstimo Inteligente" feitos depois do último ajuste manual.
+// lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
 //
@@ -604,8 +604,9 @@ async function sincronizarPixDaGerente() {
   return { estado: 'ok', encontrados: pix.length, emprestimo };
 }
 
-// Abate do Empréstimo cada pagamento "Empréstimo Inteligente" do extrato feito depois do último
-// movimento manual (a âncora: o valor que o Victor informou). Origem 'extrato:<id>' evita repetir.
+// Lança no Empréstimo cada movimento "Empréstimo Inteligente" do extrato feito depois do último
+// movimento manual (a âncora: o valor que o Victor informou): saída = pagamento (abatimento),
+// entrada = empréstimo novo creditado na conta (dívida). Origem 'extrato:<id>' evita repetir.
 // Falha aqui não derruba os Pix do Salário: só volta 'erro' no campo emprestimo.
 async function abaterEmprestimoPeloExtrato(itens: any[]) {
   const { data: ancora, error } = await admin.from(TABELA_EMPRESTIMO).select('created_at')
@@ -617,11 +618,11 @@ async function abaterEmprestimoPeloExtrato(itens: any[]) {
   const desde = Date.parse(ancora.created_at);
   const tipo = normalizarNome(EMPRESTIMO_TIPO_EXTRATO);
   const linhas = itens
-    .filter((item: any) => item?.direction === 'out' && normalizarNome(item?.type) === tipo && !item?.striked
+    .filter((item: any) => ['in', 'out'].includes(item?.direction) && normalizarNome(item?.type) === tipo && !item?.striked
       && Date.parse(item?.dateTime) > desde
       && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
     .map((item: any) => ({
-      tipo: 'abatimento',
+      tipo: item.direction === 'in' ? 'divida' : 'abatimento',
       valor: Math.round(Number(item.rawAmount)) / 100,
       data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
       origem: `extrato:${item.id}`,
