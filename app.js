@@ -404,8 +404,8 @@ function calcularSaldoFiado(lancamentos) {
 // Frase do card do Fiado com quantas pessoas devem (saldo positivo).
 function textoPessoasDevendoFiado(saldos) {
   const quantidade = saldos.filter((saldo) => saldo > 0).length;
-  if (quantidade === 0) return 'Ninguém devendo';
-  return quantidade === 1 ? '1 pessoa devendo' : `${quantidade} pessoas devendo`;
+  if (quantidade === 0) return 'Nenhum Devedor';
+  return quantidade === 1 ? '1 Devedor' : `${quantidade} Devedores`;
 }
 
 // Saldo negativo é crédito do cliente com a loja.
@@ -501,7 +501,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
     // Movimentos lidos do extrato (origem 'extrato:<id>') aparecem como crédito ou pagamento da InfinitePay.
     const doExtrato = lancamento.origem?.startsWith('extrato:');
     const rotulo = divida
-      ? (doExtrato ? 'Crédito InfinitePay' : 'Dívida adicionada')
+      ? (doExtrato ? 'Crédito InfinitePay' : 'Dívida Adicionada')
       : (doExtrato ? 'Pagamento InfinitePay' : 'Abatimento');
     return `
       <li class="lancamento-item">
@@ -540,7 +540,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           <li class="lancamento-item cartao-credito-resumo">
             <div class="lancamento-info">
               <span class="lancamento-desc">Saldo devedor</span>
-              <span class="lancamento-data">${pendente ? '<span class="tag-atrasada">Data pendente</span> informe a data e o valor total' : somenteLeitura ? 'atualizado pelo extrato da InfinitePay' : '+ aumenta a dívida · − abate'}</span>
+              <span class="lancamento-data">${pendente ? '<span class="tag-atrasada">Data Pendente</span> Informe Data E Valor' : somenteLeitura ? 'Pelo Extrato Da InfinitePay' : '+ Aumenta · − Abate'}</span>
             </div>
             <span class="lancamento-valor negativo">${formatMoney(saldo)}</span>
             ${botoes}
@@ -617,10 +617,10 @@ function valorExibidoOcorrencia(ocorrencia) {
   return round2(valorBase - (ocorrencia.abatimentoCaixa || 0));
 }
 
-// Etiqueta "−R$ X do Caixa Casa" na ocorrência do aluguel que recebeu o abatimento do caixa.
+// Etiqueta "−R$ X Do Caixa Casa" na ocorrência do aluguel que recebeu o abatimento do caixa.
 function etiquetaAbatimentoCaixaOcorrencia(ocorrencia) {
   if (!(ocorrencia.abatimentoCaixa > 0)) return '';
-  return ` <span class="contas-pagar-abatimento-caixa">−${formatMoney(ocorrencia.abatimentoCaixa)} do Caixa Casa</span>`;
+  return ` <span class="contas-pagar-abatimento-caixa">−${formatMoney(ocorrencia.abatimentoCaixa)} Do Caixa Casa</span>`;
 }
 
 function entraNoResumoSemanal(ocorrencia) {
@@ -938,7 +938,7 @@ function exibirSaldoAposAluguelCaixaCasa(saldoCaixa, valorAluguel) {
   caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(calcularSaldoAposAluguel(saldoCaixa, valorAluguel));
   const abatimento = valorAluguel ? calcularAbatimentoAluguel(saldoCaixa, valorAluguel) : 0;
   caixaCasaAbatimentoAluguelElemento.hidden = abatimento <= 0;
-  caixaCasaAbatimentoAluguelElemento.textContent = `−${formatMoney(abatimento)} do Aluguel`;
+  caixaCasaAbatimentoAluguelElemento.textContent = `−${formatMoney(abatimento)} Do Aluguel`;
 }
 const caixaCasaSaldoTotalElemento = document.getElementById('caixa-casa-saldo-total');
 const caixaCasaListaLancamentosElemento = document.getElementById('caixa-casa-lista-lancamentos');
@@ -1212,7 +1212,7 @@ function exibirSalarioHoje() {
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
   salarioHojeSituacaoElemento.textContent = salarioPagoHoje > 0
     ? `Pago Hoje: ${formatMoney(salarioPagoHoje)}`
-    : 'Nenhum pagamento hoje';
+    : 'Nenhum Pagamento Hoje';
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
   salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
@@ -1333,25 +1333,25 @@ async function buscarVendasDoDiaEsquecido() {
   salarioAvisoDiasSemVendaPagamentoElemento.hidden = true;
   salarioAvisoDiasSemVendaVendasElemento.textContent = '';
   salarioAvisoDiasSemVendaSalvarElemento.disabled = true;
-  salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscando vendas…';
+  salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscando Vendas…';
 
   const resposta = await chamarInfinitepay({ acao: 'vendas', data });
   if (diasSemVendaPendentes[0] !== data) return;
   salarioAvisoDiasSemVendaSalvarElemento.disabled = false;
   if (resposta?.estado !== 'ok') {
     salarioAvisoDiasSemVendaVendasElemento.textContent = textoErroVendasInfinitepay(resposta);
-    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscar de novo';
+    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscar De Novo';
     return;
   }
 
   vendaEsquecidaAtual = { data, liquido: resposta.liquido };
   if (resposta.liquido <= 0) {
-    salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem vendas na InfinitePay.';
-    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Registrar loja fechada';
+    salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem Vendas Na InfinitePay';
+    salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Registrar Loja Fechada';
     return;
   }
   const salario = calcularComissao(resposta.liquido, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
-  salarioAvisoDiasSemVendaVendasElemento.textContent = `Vendas ${formatMoney(resposta.liquido)} · salário ${formatMoney(salario)}`;
+  salarioAvisoDiasSemVendaVendasElemento.textContent = `Vendas ${formatMoney(resposta.liquido)} · Salário ${formatMoney(salario)}`;
   salarioAvisoDiasSemVendaValorCampo.value = formatarValorCampo(salario);
   salarioAvisoDiasSemVendaPagamentoElemento.hidden = false;
   atualizarRotuloBotaoSalvarVendaEsquecida();
@@ -1365,7 +1365,7 @@ function atualizarVendaEsquecidaAtual() {
   }
 
   const numeroAtual = totalDiasSemVenda - diasSemVendaPendentes.length + 1;
-  salarioAvisoDiasSemVendaProgressoElemento.textContent = `${numeroAtual} de ${totalDiasSemVenda} dia(s) sem pagamento registrado`;
+  salarioAvisoDiasSemVendaProgressoElemento.textContent = `Dia ${numeroAtual} De ${totalDiasSemVenda}`;
   salarioAvisoDiasSemVendaDataElemento.textContent = formatDataBR(data);
   salarioAvisoDiasSemVendaErroElemento.hidden = true;
   buscarVendasDoDiaEsquecido();
@@ -1375,7 +1375,7 @@ function atualizarVendaEsquecidaAtual() {
 function atualizarRotuloBotaoSalvarVendaEsquecida() {
   if (!vendaEsquecidaAtual || vendaEsquecidaAtual.liquido <= 0) return;
   const valor = parseMoney(salarioAvisoDiasSemVendaValorCampo.value);
-  salarioAvisoDiasSemVendaSalvarElemento.textContent = valor > 0 ? `Registrar pagamento — ${formatMoney(valor)}` : 'Registrar sem pagamento';
+  salarioAvisoDiasSemVendaSalvarElemento.textContent = valor > 0 ? `Registrar Pagamento — ${formatMoney(valor)}` : 'Registrar Sem Pagamento';
 }
 
 salarioAvisoDiasSemVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaEsquecida);
@@ -1577,7 +1577,7 @@ function atualizarAvisoPagamentoConta() {
 function pedirPagamentoConta({ descricao, valorTotal, valorJaPago, origemPadrao }) {
   const valorRestante = calcularSaldoConta(valorTotal, valorJaPago);
   contasPagarPagamentoTituloElemento.textContent = descricao;
-  contasPagarPagamentoResumoElemento.textContent = `Falta pagar ${formatMoney(valorRestante)}`;
+  contasPagarPagamentoResumoElemento.textContent = `Falta Pagar ${formatMoney(valorRestante)}`;
   contasPagarPagamentoValorCampo.value = valorRestante.toFixed(2).replace('.', ',');
   contasPagarPagamentoFormularioElemento.elements['contas-pagar-pagamento-origem'].value = origemPadrao;
   contasPagarPagamentoErroElemento.hidden = true;
@@ -1687,7 +1687,7 @@ function textoResumoSelecaoContasPagar(selecionadas) {
   const total = somarValoresSelecionados(selecionadas);
   return selecionadas.length === 1
     ? `Selecionada: ${selecionadas[0].nome} — ${formatMoney(total)}`
-    : `${selecionadas.length} itens — ${formatMoney(total)}`;
+    : `${selecionadas.length} Itens — ${formatMoney(total)}`;
 }
 
 function atualizarBarraSelecaoContasPagar() {
@@ -2202,7 +2202,7 @@ async function carregarContasPagar() {
   function rotuloDistanciaSemana(saltos) {
     if (saltos === 0) return 'Esta Semana';
     if (saltos === 1) return 'Próxima Semana';
-    return `Em ${saltos} semanas`;
+    return `Em ${saltos} Semanas`;
   }
 
   const semanaAtual = acharSemanaComPendencia(hoje, 0);
@@ -2215,7 +2215,7 @@ async function carregarContasPagar() {
   contasPagarTotalSegundoCard = round2(proximaSemana.total);
   atualizarAbatimentoInfinitepayContasPagar();
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
-    ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos).toLowerCase()}`
+    ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos)}`
     : rotuloDistanciaSemana(semanaAtual.saltos);
   contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
 
@@ -2331,7 +2331,7 @@ async function carregarContasPagar() {
     <li class="lancamento-item">
       <div class="lancamento-info">
         <span class="lancamento-desc">${conta.descricao}</span>
-        <span class="lancamento-data">${conta.tipo === 'parcelado' ? 'parcelado' : `mensal — dia ${conta.dia_vencimento}`}</span>
+        <span class="lancamento-data">${conta.tipo === 'parcelado' ? 'Parcelado' : `Mensal — Dia ${conta.dia_vencimento}`}</span>
       </div>
       <span class="lancamento-valor negativo">${formatMoney(valorExibido)}</span>
       <button type="button" class="botao-icone contas-pagar-remover-botao" data-conta-id="${conta.id}" aria-label="Remover conta" title="Remover conta">
@@ -2474,8 +2474,8 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
     // total mudou (juros), um movimento manual com a diferença, que vira a nova âncora.
     const saldoAtual = emprestimoSaldoAtual;
     const resposta = await pedirValor({
-      titulo: 'Novo empréstimo',
-      rotulo: 'Valor total a pagar',
+      titulo: 'Novo Empréstimo',
+      rotulo: 'Valor Total',
       valorInicial: saldoAtual,
       dataInicial: '',
       validarData: (data) => (data < hojeISO() ? 'A data de finalização não pode estar no passado.' : null),
@@ -2517,8 +2517,8 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
     const abatimento = dividaMovimentoBotao.dataset.tipo === 'abatimento';
     const saldoAtual = robertaSaldoAtual;
     const valorInformado = await pedirValor({
-      titulo: abatimento ? 'Abater da Roberta' : 'Adicionar à Roberta',
-      rotulo: abatimento ? 'Valor para abater' : 'Valor para adicionar',
+      titulo: abatimento ? 'Abater Da Roberta' : 'Adicionar À Roberta',
+      rotulo: abatimento ? 'Valor A Abater' : 'Valor A Adicionar',
       valorInicial: abatimento ? saldoAtual : null,
     });
     if (valorInformado === null) return;
@@ -2708,7 +2708,7 @@ async function carregarFiado() {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
     fiadoTotalElemento.textContent = formatMoney(0);
     fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([]);
-    fiadoPagamentoPessoaSeletorElemento.innerHTML = `<option value="">Nenhuma pessoa cadastrada</option>`;
+    fiadoPagamentoPessoaSeletorElemento.innerHTML = `<option value="">Nenhuma Pessoa</option>`;
     return;
   }
 
@@ -2720,7 +2720,7 @@ async function carregarFiado() {
 
   const pessoaSelecionada = fiadoPagamentoPessoaSeletorElemento.value;
   fiadoPagamentoPessoaSeletorElemento.innerHTML = `
-    <option value="">Escolha a pessoa</option>
+    <option value="">Escolha A Pessoa</option>
     ${pessoas.map((nome) => `<option value="${nome}">${nome} — ${rotuloSaldoFiado(saldosPorPessoa.get(chavePessoaFiado(nome)))}</option>`).join('')}
   `;
   fiadoPagamentoPessoaSeletorElemento.value = pessoaSelecionada;
@@ -2737,7 +2737,7 @@ async function carregarFiado() {
       ? `<li class="estado-vazio">Nenhum lançamento ainda.</li>`
       : lancamentosDaPessoa.map((lancamento) => {
         const pagamento = lancamento.tipo === 'pagamento';
-        const descricao = lancamento.descricao || (pagamento ? 'Pagamento' : 'Sem descrição');
+        const descricao = lancamento.descricao || (pagamento ? 'Pagamento' : 'Sem Descrição');
         const rotuloRemover = pagamento ? 'Remover pagamento' : 'Remover venda';
         return `
         <li class="lancamento-item">
@@ -2942,13 +2942,13 @@ let infinitepayAReceberAcumulado = null;
 let infinitepayCartaoAtual = null;
 
 const INFINITEPAY_MENSAGENS = {
-  sem_sessao: 'Cole o cURL da sessão',
-  curl_invalido: 'cURL inválido',
+  sem_sessao: 'Cole O cURL Da Sessão',
+  curl_invalido: 'cURL Inválido',
   sessao_expirada: 'Sessão Expirada',
-  limite: 'Muitas consultas, aguarde',
-  bloqueado_cloudflare: 'Bloqueado pela Cloudflare',
-  formato_desconhecido: 'Resposta em formato desconhecido',
-  erro: 'Erro ao consultar',
+  limite: 'Muitas Consultas, Aguarde',
+  bloqueado_cloudflare: 'Bloqueado Pela Cloudflare',
+  formato_desconhecido: 'Formato Desconhecido',
+  erro: 'Erro Na Consulta',
 };
 
 // Converte a resposta da função no texto do botão; alerta = precisa de atenção do usuário.
@@ -3063,7 +3063,7 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   contasPagarTotalSemanaAtualElemento.hidden = cobertas;
   contasPagarTotalSemanaAtualElemento.textContent = formatMoney(restante);
   abatimentoElemento.hidden = cobertas || abatimento <= 0;
-  abatimentoElemento.textContent = `−${formatMoney(abatimento)} do Saldo`;
+  abatimentoElemento.textContent = `−${formatMoney(abatimento)} Do Saldo`;
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
   sobraElemento.hidden = abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
@@ -3091,7 +3091,7 @@ function exibirValidadesInfinitepay(validades) {
     // Só aparece quando a sessão já venceu ou vence em até 3 dias.
     linha.hidden = situacaoSessao !== 'perto' && situacaoSessao !== 'vencida';
     linha.className = `infinitepay-validade${situacaoSessao ? ` infinitepay-validade-${situacaoSessao}` : ''}`;
-    if (sessao) linha.textContent = `Sessão ${situacaoSessao === 'vencida' ? 'venceu em' : 'até'} ${formatarDataHoraCurta(sessao)}`;
+    if (sessao) linha.textContent = `Sessão ${situacaoSessao === 'vencida' ? 'Venceu Em' : 'Até'} ${formatarDataHoraCurta(sessao)}`;
   });
 
   const itens = [
@@ -3101,7 +3101,7 @@ function exibirValidadesInfinitepay(validades) {
   ];
   infinitepayJanelaValidadesElemento.innerHTML = itens.map(([nome, data, limite]) => {
     const situacao = situacaoValidade(data, agora, limite);
-    return `<li class="${situacao ? `infinitepay-validade-${situacao}` : ''}">${nome}: ${data ? formatarDataHoraCurta(data) : 'desconhecida'}</li>`;
+    return `<li class="${situacao ? `infinitepay-validade-${situacao}` : ''}">${nome}: ${data ? formatarDataHoraCurta(data) : 'Desconhecida'}</li>`;
   }).join('');
 }
 
@@ -3348,12 +3348,12 @@ function executarTestes() {
     const etiqueta = document.getElementById('caixa-casa-abatimento-aluguel');
     exibirSaldoAposAluguelCaixaCasa(800, 500);
     igual(etiqueta.hidden, false);
-    igual(etiqueta.textContent, `−${formatMoney(500)} do Aluguel`);
+    igual(etiqueta.textContent, `−${formatMoney(500)} Do Aluguel`);
     exibirSaldoAposAluguelCaixaCasa(-10, 500);
     igual(etiqueta.hidden, true);
   });
   teste('Aluguel — primeira ocorrência aberta mostra etiqueta do desconto do Caixa Casa', () => {
-    igual(etiquetaAbatimentoCaixaOcorrencia({ abatimentoCaixa: 300 }).includes(`−${formatMoney(300)} do Caixa Casa`), true);
+    igual(etiquetaAbatimentoCaixaOcorrencia({ abatimentoCaixa: 300 }).includes(`−${formatMoney(300)} Do Caixa Casa`), true);
     igual(etiquetaAbatimentoCaixaOcorrencia({ abatimentoCaixa: 0 }), '');
     igual(etiquetaAbatimentoCaixaOcorrencia({}), '');
   });
@@ -3503,7 +3503,7 @@ function executarTestes() {
     igual(somarValoresSelecionados([{ valor: 100.15 }, { valor: 20.2 }]), 120.35);
   });
   teste('Contas a Pagar — várias ocorrências selecionadas aparecem como itens', () => {
-    igual(textoResumoSelecaoContasPagar([{ nome: 'Luz', valor: 100 }, { nome: 'Água', valor: 20 }]), `2 itens — ${formatMoney(120)}`);
+    igual(textoResumoSelecaoContasPagar([{ nome: 'Luz', valor: 100 }, { nome: 'Água', valor: 20 }]), `2 Itens — ${formatMoney(120)}`);
   });
   teste('Contas a Pagar — sair limpa a seleção visual', () => {
     contasPagarOcorrenciasSelecionadas.set('c1|2026-09-28', { nome: 'Luz', valor: 10 });
@@ -3750,9 +3750,9 @@ function executarTestes() {
     igual(Boolean(document.getElementById('caixa-casa-duplicar-salario')), false);
   });
   teste('Fiado — card conta só quem tem saldo devedor', () => {
-    igual(textoPessoasDevendoFiado([]), 'Ninguém devendo');
-    igual(textoPessoasDevendoFiado([10, 0, -5]), '1 pessoa devendo');
-    igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 pessoas devendo');
+    igual(textoPessoasDevendoFiado([]), 'Nenhum Devedor');
+    igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
+    igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
@@ -3882,7 +3882,7 @@ function executarTestes() {
       id: 'r1', tipo: 'divida', valor: 120, data: '2026-10-10', descricao: 'Internet',
       conta_pagar_id: 'c1', data_ocorrencia: '2026-10-10',
     }], 120);
-    igual(fixture.textContent.includes('Dívida adicionada · Internet'), true);
+    igual(fixture.textContent.includes('Dívida Adicionada · Internet'), true);
     igual(fixture.querySelector('.divida-excluir-botao').dataset.contaId, 'c1');
     fixture.remove();
   });
@@ -3979,7 +3979,7 @@ function executarTestes() {
   teste('InfinitePay — Vendas hoje fica no topo, junto do Saldo, no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-vendas-hoje').length, 2);
     igual(textoErroVendasInfinitepay({ estado: 'sessao_expirada' }), 'Sessão Expirada');
-    igual(textoErroVendasInfinitepay(null), 'Erro ao consultar');
+    igual(textoErroVendasInfinitepay(null), 'Erro Na Consulta');
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
@@ -4012,7 +4012,7 @@ function executarTestes() {
     igual(proximaPausaInfinitepay(10 * 60 * 1000), 20 * 60 * 1000);
     igual(proximaPausaInfinitepay(40 * 60 * 1000), 60 * 60 * 1000);
     igual(infinitepaySessaoPrecisaTroca('limite', 'ok'), false);
-    igual(INFINITEPAY_MENSAGENS.limite, 'Muitas consultas, aguarde');
+    igual(INFINITEPAY_MENSAGENS.limite, 'Muitas Consultas, Aguarde');
   });
   teste('InfinitePay — Saldo, A receber e Vendas hoje abrem a janela da sessão', () => {
     igual(document.querySelectorAll('.infinitepay-blocos button.infinitepay-sessao-botao').length, 6);

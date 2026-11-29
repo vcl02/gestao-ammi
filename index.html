@@ -87,19 +87,19 @@
     <nav class="menu">
       <button class="menu-opcao" data-nav="caixa-casa">
         <span class="menu-titulo">Caixa Casa</span>
-        <span class="menu-subtitulo">Dinheiro guardado em casa</span>
+        <span class="menu-subtitulo">Dinheiro Em Casa</span>
       </button>
       <button class="menu-opcao" data-nav="salario">
         <span class="menu-titulo">Gastos Pessoais</span>
-        <span class="menu-subtitulo">Salário de hoje da gerente</span>
+        <span class="menu-subtitulo">Salário Da Gerente</span>
       </button>
       <button class="menu-opcao" data-nav="contas-pagar">
         <span class="menu-titulo">Contas</span>
-        <span class="menu-subtitulo">Mensal ou parcelado</span>
+        <span class="menu-subtitulo">Mensal Ou Parcelado</span>
       </button>
       <button class="menu-opcao" data-nav="fiado">
         <span class="menu-titulo">Fiado</span>
-        <span class="menu-subtitulo">Vendas e pagamentos por pessoa</span>
+        <span class="menu-subtitulo">Vendas E Pagamentos</span>
       </button>
     </nav>
 
@@ -158,7 +158,7 @@
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="caixa-casa-saldo-apos-aluguel" class="saldo-valor">R$ 0,00</span>
-            <span class="saldo-rotulo">Após aluguel</span>
+            <span class="saldo-rotulo">Após Aluguel</span>
           </span>
           <span class="saldo-semana-item">
             <span id="caixa-casa-saldo-total" class="saldo-valor-secundario">R$ 0,00</span>
@@ -259,8 +259,8 @@
       <!-- Resumo: pago no mês no topo; pendências da semana em destaque e da seguinte -->
       <section class="saldo-bloco">
         <span class="saldo-subtitulo"><span id="contas-pagar-total-mes-pago" class="saldo-subtitulo-destaque">R$ 0,00</span>
-          <span class="saldo-subtitulo-destaque">pago de</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> no
-          mês</span>
+          <span class="saldo-subtitulo-destaque">Pagos De</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> No
+          Mês</span>
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span class="contas-pagar-valor-linha">
@@ -324,7 +324,7 @@
         </details>
 
         <details class="lista">
-          <summary>Empréstimo, Cartão e Roberta</summary>
+          <summary>Empréstimo, Cartão E Roberta</summary>
           <ul id="contas-pagar-lista-dividas" class="lancamentos contas-pagar-lista-secao"></ul>
         </details>
 
@@ -417,11 +417,11 @@
 
           <label for="fiado-pagamento-pessoa">Pessoa</label>
           <select id="fiado-pagamento-pessoa" required>
-            <option value="">Escolha a pessoa</option>
+            <option value="">Escolha A Pessoa</option>
           </select>
 
           <!-- Lembrete: o pagamento só entra nas vendas do dia (e no salário) se passar pela maquininha -->
-          <p class="fiado-pagamento-aviso">Pago em dinheiro? Lance também na maquininha.</p>
+          <p class="fiado-pagamento-aviso">Em Dinheiro? Lance Na Maquininha</p>
 
           <button type="submit">Salvar</button>
           <p id="fiado-pagamento-erro" class="erro" hidden></p>
@@ -454,16 +454,16 @@
   <dialog id="salario-aviso-dias-sem-venda" class="modal-aviso" aria-labelledby="salario-aviso-dias-sem-venda-titulo">
     <button type="button" id="salario-aviso-dias-sem-venda-fechar" class="botao-icone modal-aviso-fechar"
       aria-label="Fechar aviso">×</button>
-    <h2 id="salario-aviso-dias-sem-venda-titulo">Pagamentos não registrados</h2>
+    <h2 id="salario-aviso-dias-sem-venda-titulo">Pagamentos Não Registrados</h2>
     <p id="salario-aviso-dias-sem-venda-progresso" class="modal-venda-progresso"></p>
     <form id="salario-aviso-dias-sem-venda-formulario" class="modal-venda-form">
-      <p>Pagamento não registrado em <strong id="salario-aviso-dias-sem-venda-data"></strong></p>
+      <p>Sem Pagamento Em <strong id="salario-aviso-dias-sem-venda-data"></strong></p>
       <p id="salario-aviso-dias-sem-venda-vendas" class="salario-aviso-dias-sem-venda-vendas"></p>
       <div id="salario-aviso-dias-sem-venda-pagamento" hidden>
         <label for="salario-aviso-dias-sem-venda-valor">Pagamento</label>
         <input type="text" id="salario-aviso-dias-sem-venda-valor" inputmode="decimal" placeholder="0,00">
       </div>
-      <button type="submit" id="salario-aviso-dias-sem-venda-salvar" disabled>Buscando vendas…</button>
+      <button type="submit" id="salario-aviso-dias-sem-venda-salvar" disabled>Buscando Vendas…</button>
       <p id="salario-aviso-dias-sem-venda-erro" class="erro" hidden></p>
     </form>
   </dialog>
@@ -488,14 +488,14 @@
   <dialog id="contas-pagar-pagamento-janela" class="modal-aviso" aria-labelledby="contas-pagar-pagamento-titulo">
     <button type="button" id="contas-pagar-pagamento-fechar" class="botao-icone modal-aviso-fechar"
       aria-label="Cancelar pagamento">×</button>
-    <h2 id="contas-pagar-pagamento-titulo">Pagar conta</h2>
+    <h2 id="contas-pagar-pagamento-titulo">Pagar Conta</h2>
     <p id="contas-pagar-pagamento-resumo" class="modal-venda-progresso"></p>
     <form id="contas-pagar-pagamento-formulario" class="modal-venda-form">
-      <label for="contas-pagar-pagamento-valor">Valor deste pagamento</label>
+      <label for="contas-pagar-pagamento-valor">Valor Pago</label>
       <input type="text" id="contas-pagar-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
       <p id="contas-pagar-pagamento-aviso" class="contas-pagar-pagamento-aviso" hidden></p>
       <fieldset class="contas-pagar-pagamento-origens">
-        <legend>Dinheiro usado</legend>
+        <legend>Dinheiro Usado</legend>
         <label><input type="radio" name="contas-pagar-pagamento-origem" value="proprio" checked> Saldo</label>
         <label><input type="radio" name="contas-pagar-pagamento-origem" value="caixa"> Caixa Casa</label>
         <label><input type="radio" name="contas-pagar-pagamento-origem" value="roberta"> Dinheiro Roberta</label>
@@ -512,7 +512,7 @@
     <p id="infinitepay-janela-situacao" class="modal-venda-progresso" hidden></p>
     <ul id="infinitepay-janela-validades" class="infinitepay-janela-validades"></ul>
     <form id="infinitepay-formulario" class="modal-venda-form">
-      <label for="infinitepay-curl">cURL do read-token</label>
+      <label for="infinitepay-curl">cURL Do Read-Token</label>
       <textarea id="infinitepay-curl" class="infinitepay-curl" rows="6" autocomplete="off" spellcheck="false"></textarea>
       <button type="submit">Salvar</button>
       <ul id="infinitepay-formulario-erro" class="erro infinitepay-erros" hidden></ul>
@@ -521,7 +521,7 @@
 
   <!-- ===================== TESTES DE REGRESSÃO (?testes=1) ===================== -->
   <main id="view-testes" class="pagina testes-pagina" hidden>
-    <h1>Testes de regressão</h1>
+    <h1>Testes De Regressão</h1>
     <p id="testes-resumo" class="testes-resumo">Executando…</p>
     <ul id="testes-lista" class="testes-lista"></ul>
   </main>
