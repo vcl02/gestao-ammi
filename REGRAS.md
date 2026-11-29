@@ -344,13 +344,14 @@ Não há como alterar pela interface — mudar exige editar o código.
 - **Salário hoje** (no lugar do antigo *Saldo da conta*): 15% (com o teto) do
   **líquido vendido hoje** na InfinitePay. Sessão vencida ou erro aparecem no
   lugar do valor.
-- **Formulário:** **Valor** e **Data**. A data vem com hoje e pode ser
+- **Formulário:** **Valor**, **Data** e **Descrição** (vem `Pagamento`, como
+  nos outros formulários, e pode ser mudada; vazia grava `Pagamento`). A data vem com hoje e pode ser
   trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay e o
   rótulo vira *Salário de dd/mm/aaaa*. O valor vem pré-preenchido com o que
   falta pagar no dia e pode ser mudado (pagar menos, ou `0` para só registrar a
   venda). O botão *Registrar pagamento — R$ X* busca de novo as vendas do dia e
   grava, numa só requisição, a **venda** ainda não registrada (comissão em
-  `valor`, líquido em `venda_base`) e o **pagamento** (descrição `Pagamento`),
+  `valor`, líquido em `venda_base`) e o **pagamento** (com a descrição do campo),
   na data escolhida. O *Vendas hoje* do topo continua sempre em hoje. O
   pagamento de verdade é feito fora do app (no banco).
 - **Mais de um pagamento no mesmo dia:** se depois de um pagamento as vendas de

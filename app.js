@@ -147,10 +147,10 @@ function valorVendaEsquecidaValido(vendaBase) {
 
 // Lançamentos de um dia no "Registrar pagamento": a venda (com a comissão) e o pagamento
 // à gerente na mesma data. Dia sem vendas vira "Loja fechada"; pagamento 0 não é gravado.
-function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago) {
+function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago, descricao = DESCRICAO_PADRAO_PAGAMENTO_SALARIO) {
   const lancamentos = [dadosVendaEsquecida(vendaBase, data, comissaoJaNoMes)];
   if (vendaBase > 0 && valorPago > 0) {
-    lancamentos.push({ tipo: 'pagamento', valor: round2(valorPago), data, descricao: DESCRICAO_PADRAO_PAGAMENTO_SALARIO });
+    lancamentos.push({ tipo: 'pagamento', valor: round2(valorPago), data, descricao: descricao || DESCRICAO_PADRAO_PAGAMENTO_SALARIO });
   }
   return lancamentos;
 }
@@ -942,6 +942,7 @@ const salarioListaLancamentosElemento = document.getElementById('salario-lista-l
 const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
 const salarioPagamentoValorCampo = document.getElementById('salario-pagamento-valor');
 const salarioPagamentoDataCampo = document.getElementById('salario-pagamento-data');
+const salarioPagamentoDescricaoCampo = document.getElementById('salario-pagamento-descricao');
 const salarioPagamentoSalvarElemento = document.getElementById('salario-pagamento-salvar');
 const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-erro');
 aplicarMascaraMoney(salarioPagamentoValorCampo);
@@ -1069,10 +1070,10 @@ salarioPagamentoDataCampo.addEventListener('change', () => {
 
 // Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição.
 // Devolve a mensagem de erro, ou null se deu certo.
-async function registrarPagamentoDoDia(vendaBase, data, valorPago) {
+async function registrarPagamentoDoDia(vendaBase, data, valorPago, descricao) {
   const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
   if (erroComissao) return 'Erro ao conferir a comissão do mês. Tente novamente.';
-  const { error } = await supabase.from(SALARIO_TABELA).insert(lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago));
+  const { error } = await supabase.from(SALARIO_TABELA).insert(lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago, descricao));
   return error ? 'Erro ao salvar. Tente novamente.' : null;
 }
 
@@ -1100,12 +1101,13 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
     return;
   }
 
-  const erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado);
+  const erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado, salarioPagamentoDescricaoCampo.value.trim());
   if (erro) {
     salarioPagamentoErroElemento.textContent = erro;
     salarioPagamentoErroElemento.hidden = false;
     return;
   }
+  salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
   await carregarSalario();
 });
 
@@ -3249,6 +3251,7 @@ function executarTestes() {
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
+    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');
     igual(document.getElementById('salario-venda-formulario'), null);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
@@ -3273,6 +3276,8 @@ function executarTestes() {
       { tipo: 'pagamento', valor: 61.08, data: '2026-11-28', descricao: 'Pagamento' },
     ]);
     igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 30)[1].valor, 30);
+    igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 30, 'Pix da gerente')[1].descricao, 'Pix da gerente');
+    igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 30, '')[1].descricao, 'Pagamento');
     igual(lancamentosPagamentoDoDia(407.23, '2026-11-28', 0, 0).length, 1);
     igualJson(lancamentosPagamentoDoDia(0, '2026-11-02', 0, 0), [
       { tipo: 'venda', valor: 0, venda_base: 0, descricao: 'Loja fechada', data: '2026-11-02' },
