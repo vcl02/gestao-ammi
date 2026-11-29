@@ -800,6 +800,7 @@ async function carregarCaixaCasa() {
     { data: pagos, error: errPag },
     { data: ajustesRows, error: errAjustes },
     { data: remarcacoesRows, error: errRemarcacoes },
+    { data: caixaSaldoRows, error: errCaixaSaldo },
   ] = await Promise.all([
     supabase.from(CAIXA_CASA_TABELA)
       .select('*')
@@ -812,14 +813,16 @@ async function carregarCaixaCasa() {
     supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
+    // O saldo soma o histórico inteiro; só a lista fica nos 50 mais recentes.
+    supabase.from(CAIXA_CASA_TABELA).select('tipo, valor'),
   ]);
 
-  if (error || errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes) {
+  if (error || errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixaSaldo) {
     caixaCasaListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
     return;
   }
 
-  const saldo = calcularSaldoCaixa(data);
+  const saldo = calcularSaldoCaixa(caixaSaldoRows);
   const aluguelAberto = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldo, aluguelAberto?.valor);
   caixaCasaSaldoTotalElemento.textContent = formatMoney(saldo);
@@ -1759,11 +1762,7 @@ async function carregarContasPagar() {
     supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
     supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
-    supabase.from(CAIXA_CASA_TABELA)
-      .select('tipo, valor')
-      .order('data', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(50),
+    supabase.from(CAIXA_CASA_TABELA).select('tipo, valor'),
     supabase.from(EMPRESTIMO_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from(ROBERTA_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
   ]);
