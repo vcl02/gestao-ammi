@@ -307,7 +307,8 @@ button[type="submit"]:disabled {
 
 .salario-hoje-aviso {
   margin: 0;
-  color: var(--alerta);
+  /* Mesmo vermelho dos erros do Saldo e do A receber */
+  color: var(--perigo);
   font-size: var(--fonte-rotulo);
   font-weight: 600;
 }

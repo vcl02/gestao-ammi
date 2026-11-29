@@ -376,8 +376,10 @@ Não há como alterar pela interface — mudar exige editar o código.
   R$ 13,00 → R$ 0,20).
 - **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum pagamento hoje*.
-- **Aviso amarelo:** só quando a leitura da InfinitePay falha (ex.:
-  *⚠ Pix da Isabella: sessão vencida*). Nesse caso o valor grande mostra o que
+- **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
+  mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão expirada,
+  cole o cURL de novo*), sem repetir quando o Pix e as vendas falham pelo
+  mesmo motivo. Nesse caso o valor grande mostra o que
   já está gravado.
 - **Aba única *Pagamento*** acima do formulário, só para manter o padrão
   visual das outras colunas (não troca nada).
