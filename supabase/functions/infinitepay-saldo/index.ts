@@ -22,7 +22,13 @@
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
-//   ok | sem_sessao | curl_invalido | sessao_expirada | bloqueado_cloudflare | formato_desconhecido | erro
+//   ok | sem_sessao | curl_invalido | sessao_expirada | bloqueado_cloudflare | limite | formato_desconhecido | erro
+//   (limite = a InfinitePay respondeu 429, excesso de chamadas)
+//
+// Para não ser bloqueado: as chamadas à InfinitePay saem uma de cada vez, com um intervalo mínimo
+// entre elas (chamarApi); o JWT é reaproveitado até perto de vencer; 401/403/429 nunca são repetidos
+// (só o 401 de uma API de dados troca o JWT uma vez); a fatura do cartão é relida no máximo a cada
+// CARTAO_CACHE_MS; e todas as chamadas levam o user-agent e os cabeçalhos do navegador do cURL colado.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -46,6 +52,13 @@ const TABELA_SALARIO = 'salario_lancamentos';
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
+// Intervalo mínimo entre duas chamadas à InfinitePay (na mesma instância da função) e tempo máximo de cada uma.
+const INTERVALO_ENTRE_CHAMADAS_MS = 300;
+const TEMPO_MAXIMO_CHAMADA_MS = 15_000;
+// A fatura do cartão muda pouco: a leitura boa vale por 1 hora antes de pedir de novo.
+const CARTAO_CACHE_MS = 60 * 60 * 1000;
+// Cabeçalhos do navegador copiados do cURL colado e repetidos em todas as chamadas.
+const CABECALHOS_DO_NAVEGADOR = ['user-agent', 'accept-language', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
 
 const cabecalhosCors = {
   'Access-Control-Allow-Origin': '*',
@@ -65,6 +78,35 @@ const OPCOES_COM_ARGUMENTO = new Set([
 type Requisicao = { url: string; metodo: string; headers: Record<string, string>; corpo: string | null };
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+// Uma chamada à InfinitePay por vez, com INTERVALO_ENTRE_CHAMADAS_MS entre elas: evita rajadas.
+let filaDeChamadas: Promise<unknown> = Promise.resolve();
+let ultimaChamadaMs = 0;
+function chamarApi(url: string, opcoes: RequestInit = {}): Promise<Response> {
+  const vez = filaDeChamadas.then(async () => {
+    const espera = ultimaChamadaMs + INTERVALO_ENTRE_CHAMADAS_MS - Date.now();
+    if (espera > 0) await new Promise((resolver) => setTimeout(resolver, espera));
+    ultimaChamadaMs = Date.now();
+    return fetch(url, { ...opcoes, signal: AbortSignal.timeout(TEMPO_MAXIMO_CHAMADA_MS) });
+  });
+  filaDeChamadas = vez.catch(() => null);
+  return vez;
+}
+
+// Cabeçalhos do navegador do Victor (user-agent etc.), tirados do cURL do read-token ou do balance.
+function cabecalhosDoNavegador(sessao: Record<string, any>) {
+  const origem = { ...(sessao.requisicao_read_token?.headers ?? {}), ...(sessao.requisicao_balance?.headers ?? {}) };
+  return Object.fromEntries(CABECALHOS_DO_NAVEGADOR.filter((nome) => origem[nome]).map((nome) => [nome, origem[nome]]));
+}
+
+// Estado de uma resposta recusada, ou null se ela veio boa.
+function estadoDaRecusa(resposta: Response): { estado: string; status: number } | null {
+  if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare', status: resposta.status };
+  if (resposta.status === 429) return { estado: 'limite', status: 429 };
+  if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', status: resposta.status };
+  if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+  return null;
+}
 
 // Devolve JSON com os cabeçalhos de CORS do app.
 function responder(corpo: Record<string, unknown>) {
@@ -319,24 +361,20 @@ function extrairAReceber(corpo: Record<string, any>): number | null {
 // Busca o total a receber no período, com o mesmo JWT do saldo. Nunca derruba o saldo.
 // Também devolve o acumulado até cada dia (since = amanhã, until = o dia), para
 // Contas a Pagar saber quanto já terá entrado até o vencimento de cada conta.
-async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, string>) {
+async function buscarAReceber(jwt: string, navegador: Record<string, string>) {
   const periodo = periodoAReceber();
   const headers: Record<string, string> = {
+    ...navegador,
     accept: '*/*',
     origin: `https://${INFINITEPAY_HOST}`,
     referer: `https://${INFINITEPAY_HOST}/`,
     authorization: `Bearer ${jwt}`,
   };
-  if (cabecalhosBalance['user-agent']) headers['user-agent'] = cabecalhosBalance['user-agent'];
   try {
     const url = `${RECEBIVEIS_URL}?since=${periodo.since}&until=${periodo.until}`;
-    const [resposta, acumulado] = await Promise.all([
-      fetch(url, { headers }),
-      buscarAReceberAcumulado(periodo.dias.slice(0, -1), periodo.since, headers),
-    ]);
-    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare', periodo };
-    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', status: resposta.status, periodo };
-    if (!resposta.ok) return { estado: 'erro', status: resposta.status, periodo };
+    const resposta = await chamarApi(url, { headers });
+    const recusa = estadoDaRecusa(resposta);
+    if (recusa) return { ...recusa, periodo };
     const corpo = await resposta.json();
     const valor = extrairAReceber(corpo);
     if (valor === null) {
@@ -344,6 +382,8 @@ async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, str
       console.log('payments_overview formato', JSON.stringify(formato));
       return { estado: 'formato_desconhecido', formato, periodo };
     }
+    // Só com o total bom vale pedir o acumulado por dia (as chamadas seguintes, uma por vez).
+    const acumulado = await buscarAReceberAcumulado(periodo.dias.slice(0, -1), periodo.since, headers);
     // O último dia do período é o próprio total; sem algum dia, o acumulado não vai.
     const acumuladoCompleto = acumulado ? { ...acumulado, [periodo.until]: valor } : null;
     return { estado: 'ok', valor, periodo, ...(acumuladoCompleto ? { acumulado: acumuladoCompleto } : {}) };
@@ -358,12 +398,15 @@ async function buscarAReceber(jwt: string, cabecalhosBalance: Record<string, str
 // Qualquer falha devolve null, e o app não conta com dinheiro a receber por dia.
 async function buscarAReceberAcumulado(dias: string[], since: string, headers: Record<string, string>) {
   try {
-    const valores = await Promise.all(dias.map(async (dia) => {
-      const resposta = await fetch(`${RECEBIVEIS_URL}?since=${since}&until=${dia}`, { headers });
-      return resposta.ok ? extrairAReceber(await resposta.json()) : null;
-    }));
-    if (valores.some((valor) => valor === null)) return null;
-    return Object.fromEntries(dias.map((dia, i) => [dia, valores[i]]));
+    const acumulado: Record<string, number> = {};
+    for (const dia of dias) {
+      const resposta = await chamarApi(`${RECEBIVEIS_URL}?since=${since}&until=${dia}`, { headers });
+      // Qualquer recusa (inclusive 429) para aqui: as outras chamadas não saem.
+      const valor = resposta.ok ? extrairAReceber(await resposta.json()) : null;
+      if (valor === null) return null;
+      acumulado[dia] = valor;
+    }
+    return acumulado;
   } catch (erro) {
     console.error('payments_overview acumulado', erro);
     return null;
@@ -383,14 +426,15 @@ function extrairCartao(corpo: Record<string, any>) {
 }
 
 // Busca a fatura do cartão com o mesmo JWT do saldo e guarda a leitura boa em cache.
-async function buscarCartao(jwt: string, cabecalhosBalance: Record<string, string>) {
+// Se a última leitura boa tem menos de CARTAO_CACHE_MS, usa ela sem chamar a InfinitePay.
+async function buscarCartao(jwt: string, cabecalhos: Record<string, string>, cache: Record<string, any> | null) {
+  if (cache?.lido_em && Date.now() - Date.parse(cache.lido_em) < CARTAO_CACHE_MS) return { estado: 'ok', ...cache };
   try {
-    const resposta = await fetch(`https://${INFINITEPAY_HOST}${CAMINHO_CARTAO}`, {
-      headers: { ...cabecalhosBalance, accept: '*/*', authorization: `Bearer ${jwt}` },
+    const resposta = await chamarApi(`https://${INFINITEPAY_HOST}${CAMINHO_CARTAO}`, {
+      headers: { ...cabecalhos, accept: '*/*', authorization: `Bearer ${jwt}` },
     });
-    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare' };
-    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', status: resposta.status };
-    if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+    const recusa = estadoDaRecusa(resposta);
+    if (recusa) return recusa;
     const corpo = await resposta.json();
     const cartao = extrairCartao(corpo);
     if (!cartao) {
@@ -457,12 +501,11 @@ async function buscarComSessao(url: string): Promise<{ corpo?: any; estado?: str
 
   const readToken: Requisicao | null = sessao.requisicao_read_token;
   const headers: Record<string, string> = {
+    ...cabecalhosDoNavegador(sessao),
     accept: '*/*',
     origin: `https://${INFINITEPAY_HOST}`,
     referer: `https://${INFINITEPAY_HOST}/`,
   };
-  const userAgent = sessao.requisicao_balance?.headers?.['user-agent'];
-  if (userAgent) headers['user-agent'] = userAgent;
 
   let jwt = sessao.jwt && sessao.jwt_expira_em && Date.parse(sessao.jwt_expira_em) > Date.now() + 60_000 ? sessao.jwt : null;
   for (let tentativa = 0; tentativa < 2; tentativa += 1) {
@@ -472,14 +515,14 @@ async function buscarComSessao(url: string): Promise<{ corpo?: any; estado?: str
       if (!renovacao.jwt) return renovacao as { estado: string; status?: number };
       jwt = renovacao.jwt;
     }
-    const resposta = await fetch(url, { headers: { ...headers, authorization: `Bearer ${jwt}` } });
-    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare' };
-    if (resposta.status === 401 && tentativa === 0) {
+    const resposta = await chamarApi(url, { headers: { ...headers, authorization: `Bearer ${jwt}` } });
+    // 401 com JWT ainda válido: ele pode ter sido trocado em outra chamada; pede um novo uma única vez.
+    if (resposta.status === 401 && tentativa === 0 && !bloqueioCloudflare(resposta)) {
       jwt = null;
       continue;
     }
-    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada' };
-    if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+    const recusa = estadoDaRecusa(resposta);
+    if (recusa) return recusa;
     return { corpo: await resposta.json() };
   }
   return { estado: 'sessao_expirada' };
@@ -551,10 +594,10 @@ async function sincronizarPixDaGerente() {
 
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
 async function renovarJwt(readToken: Requisicao) {
-  const resposta = await fetch(readToken.url, { method: readToken.metodo, headers: readToken.headers, body: readToken.corpo });
-  if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare', status: resposta.status };
-  if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada' };
-  if (!resposta.ok) return { estado: 'erro', status: resposta.status };
+  // Reproduz o cURL colado exatamente (cookie, user-agent e demais cabeçalhos). Nunca é repetido.
+  const resposta = await chamarApi(readToken.url, { method: readToken.metodo, headers: readToken.headers, body: readToken.corpo });
+  const recusa = estadoDaRecusa(resposta);
+  if (recusa) return recusa;
 
   const corpo = await resposta.json();
   // O read-token devolve { token }; jwtReadToken fica como alternativa.
@@ -573,8 +616,14 @@ async function buscarSaldo() {
   if (!sessao) return { estado: 'sem_sessao' };
 
   const readToken: Requisicao | null = sessao.requisicao_read_token;
-  const balance: Requisicao = sessao.requisicao_balance
-    ?? { url: `https://${INFINITEPAY_HOST}${CAMINHO_BALANCE}`, metodo: 'GET', headers: { accept: 'application/json' }, corpo: null };
+  // Sem o cURL do balance, monta a chamada com os cabeçalhos do navegador do read-token.
+  const navegador = cabecalhosDoNavegador(sessao);
+  const balance: Requisicao = sessao.requisicao_balance ?? {
+    url: `https://${INFINITEPAY_HOST}${CAMINHO_BALANCE}`,
+    metodo: 'GET',
+    headers: { ...navegador, accept: 'application/json', referer: `https://${INFINITEPAY_HOST}/` },
+    corpo: null,
+  };
   let jwtExpiraEm: string | null = sessao.jwt_expira_em;
   const validades = () => validadesDaSessao(readToken?.headers.cookie ?? '', jwtExpiraEm);
 
@@ -589,25 +638,23 @@ async function buscarSaldo() {
       ({ jwt, jwtExpiraEm } = renovacao);
     }
 
-    const resposta = await fetch(balance.url, {
+    const resposta = await chamarApi(balance.url, {
       method: balance.metodo,
       headers: { ...balance.headers, authorization: `Bearer ${jwt}` },
     });
-    if (bloqueioCloudflare(resposta)) return { estado: 'bloqueado_cloudflare', status: resposta.status, validades: validades() };
-    if (resposta.status === 401 && tentativa === 0) {
+    if (resposta.status === 401 && tentativa === 0 && !bloqueioCloudflare(resposta)) {
       jwt = null;
       continue;
     }
-    if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada', validades: validades() };
-    if (!resposta.ok) return { estado: 'erro', status: resposta.status, validades: validades() };
+    const recusa = estadoDaRecusa(resposta);
+    if (recusa) return { ...recusa, validades: validades() };
 
     const corpo = await resposta.json();
     const saldo = extrairSaldo(corpo);
     if (saldo === null) return { estado: 'formato_desconhecido', chaves: Object.keys(corpo ?? {}), validades: validades() };
-    const [aReceber, cartao] = await Promise.all([
-      buscarAReceber(jwt, balance.headers),
-      buscarCartao(jwt, balance.headers),
-    ]);
+    // Uma de cada vez; com 429 no A receber, o cartão não é pedido (fica o cache).
+    const aReceber = await buscarAReceber(jwt, navegador);
+    const cartao = aReceber.estado === 'limite' ? { estado: 'limite' } : await buscarCartao(jwt, balance.headers, sessao.cartao_cache);
     return { estado: 'ok', saldo, a_receber: aReceber, cartao, validades: validades() };
   }
   return { estado: 'sessao_expirada', validades: validades() };
