@@ -1163,12 +1163,17 @@ function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Troca de aba nos painéis com abas (Fiado).
+// Troca de aba nos painéis com abas (Fiado). Cada formulário tem seu seletor,
+// então os seletores dos dois formulários são marcados juntos.
 document.querySelectorAll('.aba-botao').forEach((botao) => {
   botao.addEventListener('click', () => {
     const abaEscolhida = botao.dataset.aba;
-    botao.closest('.painel').querySelectorAll('.aba-painel').forEach((painel) => {
+    const painelElemento = botao.closest('.painel');
+    painelElemento.querySelectorAll('.aba-painel').forEach((painel) => {
       painel.classList.toggle('aba-painel-ativo', painel.dataset.abaPainel === abaEscolhida);
+    });
+    painelElemento.querySelectorAll(`.aba-botao[data-aba="${abaEscolhida}"]`).forEach((rotulo) => {
+      document.getElementById(rotulo.htmlFor).checked = true;
     });
   });
 });
@@ -3739,6 +3744,15 @@ function executarTestes() {
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
+  });
+  teste('Interface — Fiado troca Venda/Pagamento pelo seletor pequeno dos formulários, sem abas grandes', () => {
+    igual(document.querySelector('#view-fiado > .alternador'), null);
+    document.getElementById('fiado-aba-na-venda-pagamento').nextElementSibling.click();
+    igual(document.getElementById('fiado-pagamento-formulario').classList.contains('aba-painel-ativo'), true);
+    igual(document.getElementById('fiado-aba-no-pagamento-pagamento').checked, true);
+    document.querySelector('label[for="fiado-aba-no-pagamento-venda"]').click();
+    igual(document.getElementById('fiado-venda-formulario').classList.contains('aba-painel-ativo'), true);
+    igual(document.getElementById('fiado-aba-na-venda-venda').checked, true);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');

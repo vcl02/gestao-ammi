@@ -108,8 +108,9 @@ Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
 quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado). No desktop as quatro colunas compartilham as
 linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
-com a altura do maior. Só o Fiado tem abas; nos outros três o formulário sobe
-e ocupa também a linha das abas.
+com a altura do maior. Nenhum painel tem abas grandes: o Fiado troca Venda e
+Pagamento por um seletor pequeno ao lado do Valor (como o Repetir/Dividir/Mensal
+de Contas a Pagar), e o formulário ocupa também a linha que era das abas.
 
 Em todos os formulários dos painéis a ordem dos campos começa por **Valor** e
 **Descrição**; Data (ou Parcelas e datas, em Contas a Pagar) vem depois.
@@ -1245,7 +1246,8 @@ positivo para o sinal vir somente do tipo.
 
 ### Pagamentos
 
-O formulário possui as abas **Venda** e **Pagamento**. Ao registrar um
+O formulário possui as abas **Venda** e **Pagamento**, escolhidas no seletor
+pequeno ao lado do Valor. Ao registrar um
 pagamento, é obrigatório escolher um dos nomes já existentes, devendo ou não:
 quem está zerado ou com crédito também aparece, para permitir pagamento
 adiantado.

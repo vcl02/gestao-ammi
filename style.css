@@ -620,10 +620,6 @@ button[type="submit"]:disabled {
   color: var(--texto-sobre-primaria);
 }
 
-.alternador-abas {
-  margin-bottom: var(--espaco-pagina);
-}
-
 /* Alternador de três opções (Repetir/Dividir/Mensal): indicador com um terço da largura */
 .alternador-triplo .alternador-indicador {
   width: calc((100% - 2 * var(--espaco-minimo)) / 3);
@@ -1415,21 +1411,11 @@ input[readonly] {
     text-align: left;
   }
 
-  .grade-desktop .painel .alternador {
-    grid-row: 3;
-    margin-bottom: 0;
-    align-self: center;
-  }
-
-  /* Só o filho direto do painel ocupa a linha 4 do subgrid. Os forms dentro
-     de .abas-paineis são .bloco também e herdariam o grid-row, caindo numa linha
-     implícita do próprio .abas-paineis em vez de preencherem o bloco. */
+  /* O formulário ocupa as linhas 3 e 4 (a 3 era das abas grandes, que saíram).
+     Só o filho direto do painel: os forms dentro de .abas-paineis são .bloco
+     também e cairiam numa linha implícita do próprio .abas-paineis. */
+  .grade-desktop .painel > .bloco,
   .grade-desktop .painel > .abas-paineis {
-    grid-row: 4;
-  }
-
-  /* Formulário de painel sem abas sobe e ocupa também a linha das abas */
-  .grade-desktop .painel > .bloco {
     grid-row: 3 / span 2;
   }
 
