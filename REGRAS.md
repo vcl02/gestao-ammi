@@ -970,15 +970,9 @@ para o card avançar até a próxima semana com pendência. Sem vencimento
 preenchido ou com saldo zero, não entram. Continuam fora do resumo "pago de …
 no mês".
 
-A linha (`renderizarItemDividaOcorrencia`) segue o visual das outras contas:
-
-- **Checkbox** (só Empréstimo): quita o saldo inteiro, após confirmação,
-  gravando um `abatimento` desse valor. Não pergunta a origem do dinheiro e não
-  lança nada no Caixa nem na Roberta. Com o saldo zerado, a linha some.
-- **Lápis** (só Empréstimo): abre o mesmo "Atualizar valor atual" do bloco
-  (valor total da dívida).
-- A linha do **Cartão** é só leitura: sem checkbox e sem lápis.
-- Data já passada mostra a tag "Atrasada".
+A linha (`renderizarItemDividaOcorrencia`) é **só leitura** para os dois:
+sem checkbox e sem lápis. O Cartão vem da InfinitePay e o Empréstimo muda só
+pelo extrato (veja abaixo). Data já passada mostra a tag "Atrasada".
 
 - **Cartão:** vence na data da fatura em aberto da InfinitePay
   (`invoice.due_date`). Passada essa data com valor em aberto, aparece como
@@ -1009,51 +1003,36 @@ um tipo que define o sinal:
 saldo do empréstimo = Σ(dívidas) − Σ(abatimentos)
 ```
 
-**O Empréstimo não pede o valor do movimento: pede o valor atual da
-dívida.** O único botão do bloco
-("Atualizar valor atual") sugere o saldo de hoje e pergunta qual é o valor
-atual do empréstimo. O app calcula a diferença entre o valor informado e o
-saldo anterior (`dadosAtualizacaoValorDivida`) e grava, sozinho, um único
-movimento equivalente:
+**O Empréstimo é só leitura no app** (desde 29/11/2026): o bloco não tem
+botões nem lixeira, e a linha nas Ocorrências não tem checkbox nem lápis. O
+saldo muda só pelos movimentos lidos do extrato (abaixo). Os movimentos
+anteriores, manuais, continuam no histórico. Correção à mão, se precisar, é
+feita direto no banco, com um movimento de `origem` nula (vira a nova âncora).
 
-- valor informado **maior** que o saldo → grava `divida` com a diferença;
-- valor informado **menor** que o saldo → grava `abatimento` com a diferença;
-- valor informado **igual** ao saldo → nenhum movimento é gravado.
+#### Movimentos lidos do extrato da InfinitePay
 
-Enquanto o valor digitado estiver **acima** do saldo devido, a janela mostra o
-campo **Data de finalização**, que passa a ser obrigatório. A comparação é
-feita na hora, enquanto se digita. Valor maior significa que a dívida anterior
-foi quitada e outra foi contraída, ou que o empréstimo saiu do zero. A data é
-gravada na dívida criada e aparece no histórico como "vence dd/mm/aaaa".
-Valores iguais ou menores não pedem data.
+Na mesma leitura do extrato que traz os Pix da gerente (ação
+`pagamentos_pix`, sem chamada extra à InfinitePay), a Edge Function grava um
+movimento para cada item com `type = Empréstimo Inteligente` (sem diferenciar
+acento ou maiúsculas) e sem `striked`, com valor `rawAmount / 100` e a data em
+São Paulo:
 
-Isso evita o usuário ter que calcular manualmente quanto pagou ou quanto
-contraiu a mais; ele só informa o total atual da dívida. Cada movimento
-gravado mostra data, tipo e valor no histórico, e pode ser excluído
-individualmente após confirmação — excluir não refaz o cálculo, só remove
-aquele lançamento do histórico. A conversão do modelo antigo preservou cada
-dívida e aporte como movimentos equivalentes.
+| `direction` | No extrato | Grava | No histórico |
+|---|---|---|---|
+| `out` | pagamento do empréstimo | `abatimento` | *Pagamento InfinitePay* |
+| `in` | empréstimo novo, "Crédito em conta" | `divida` | *Crédito InfinitePay* |
 
-#### Pagamentos lidos do extrato da InfinitePay
-
-Desde 29/11/2026, os pagamentos do empréstimo feitos pela InfinitePay são
-**abatidos sozinhos**. Na mesma leitura do extrato que traz os Pix da gerente
-(ação `pagamentos_pix`, sem chamada extra à InfinitePay), a Edge Function grava
-um `abatimento` para cada movimento com `direction = out`, `type =
-Empréstimo Inteligente` (sem diferenciar acento ou maiúsculas) e sem `striked`,
-com valor `rawAmount / 100` e a data do pagamento em São Paulo.
-
-- **Âncora:** só entram pagamentos feitos **depois** do movimento manual mais
-  recente (`origem` nula: "Atualizar valor atual" ou checkbox de quitar). O
-  valor informado à mão já inclui o que foi pago antes dele. A primeira âncora
-  foi R$ 403,16 em 29/11/2026 às 13:29.
-- **Sem duplicar:** cada abatimento automático guarda `origem =
-  extrato:<id do extrato>`, com índice único (migration 026). No histórico, ele
-  aparece como *Pagamento InfinitePay*. Excluído, ele volta na próxima leitura
-  enquanto for posterior à âncora; para corrigir, use "Atualizar valor atual".
-- **Juros e taxas não aparecem no extrato**, então o saldo pode se afastar do
-  valor real com o tempo. Ao conferir no painel da InfinitePay, basta usar
-  "Atualizar valor atual": isso corrige a diferença e vira a nova âncora.
+- **Âncora:** só entram movimentos feitos **depois** do movimento manual mais
+  recente (`origem` nula). O valor informado à mão já incluía o que veio
+  antes. A âncora atual é R$ 403,16, de 29/11/2026 às 13:29.
+- **Sem duplicar:** cada movimento automático guarda `origem =
+  extrato:<id do extrato>`, com índice único (migration 026).
+- **Juros e taxas não aparecem no extrato.** O crédito de um empréstimo novo
+  entra pelo valor creditado, não pelo total a pagar, e os pagamentos não
+  separam juros. Então o saldo pode se afastar do valor real.
+- **Empréstimo novo não traz data de finalização:** a dívida criada pelo
+  extrato fica com `data_vencimento` nula, e continua valendo a do movimento
+  mais recente que a tiver.
 - Valem os mesmos limites do extrato do Salário (só a 1ª página, 100
   movimentos) e as mesmas regras de quando a InfinitePay é consultada.
 
