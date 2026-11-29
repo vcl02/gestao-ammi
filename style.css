@@ -624,11 +624,26 @@ button[type="submit"]:disabled {
   margin-bottom: var(--espaco-pagina);
 }
 
-/* Alternador de uma aba só (Pagamento): o indicador ocupa a largura toda */
-.alternador-unico .alternador-indicador,
-.alternador-unico input:last-of-type:checked ~ .alternador-indicador {
-  width: calc(100% - 2 * var(--espaco-minimo));
-  transform: none;
+/* Alternador de três opções (Repetir/Dividir/Mensal): indicador com um terço da largura */
+.alternador-triplo .alternador-indicador {
+  width: calc((100% - 2 * var(--espaco-minimo)) / 3);
+}
+
+.alternador-triplo input:nth-of-type(2):checked ~ .alternador-indicador {
+  transform: translateX(100%);
+}
+
+.alternador-triplo input:last-of-type:checked ~ .alternador-indicador {
+  transform: translateX(200%);
+}
+
+.alternador-triplo input:nth-of-type(2):checked ~ label:nth-of-type(2) {
+  color: var(--texto-sobre-primaria);
+}
+
+/* Campo travado (Parcelas no Mensal): texto apagado para mostrar que não muda */
+input[readonly] {
+  color: var(--texto-suave);
 }
 
 .rotulo-com-alternador {
@@ -1409,9 +1424,13 @@ button[type="submit"]:disabled {
   /* Só o filho direto do painel ocupa a linha 4 do subgrid. Os forms dentro
      de .abas-paineis são .bloco também e herdariam o grid-row, caindo numa linha
      implícita do próprio .abas-paineis em vez de preencherem o bloco. */
-  .grade-desktop .painel > .bloco,
   .grade-desktop .painel > .abas-paineis {
     grid-row: 4;
+  }
+
+  /* Formulário de painel sem abas sobe e ocupa também a linha das abas */
+  .grade-desktop .painel > .bloco {
+    grid-row: 3 / span 2;
   }
 
   .grade-desktop .painel .bloco {
