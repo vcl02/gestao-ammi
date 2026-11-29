@@ -93,13 +93,13 @@
         <span class="menu-titulo">Gastos Pessoais</span>
         <span class="menu-subtitulo">Salário Da Gerente</span>
       </button>
-      <button class="menu-opcao" data-nav="contas-pagar">
-        <span class="menu-titulo">Contas</span>
-        <span class="menu-subtitulo">Mensal Ou Parcelado</span>
-      </button>
       <button class="menu-opcao" data-nav="fiado">
         <span class="menu-titulo">Fiado</span>
         <span class="menu-subtitulo">Vendas E Pagamentos</span>
+      </button>
+      <button class="menu-opcao" data-nav="contas-pagar">
+        <span class="menu-titulo">Contas</span>
+        <span class="menu-subtitulo">Mensal Ou Parcelado</span>
       </button>
     </nav>
 
@@ -243,103 +243,6 @@
       </details>
     </section>
 
-    <!-- ===================== CONTAS A PAGAR =====================
-         Contas futuras: mensais (regra que se repete) ou parceladas (datas escolhidas). -->
-    <section id="view-contas-pagar" class="pagina painel" aria-label="Contas" hidden>
-
-      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
-      <header class="barra-topo">
-        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
-          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
-        </button>
-        <h1>Contas</h1>
-      </header>
-      <h2 class="painel-titulo">Contas</h2>
-
-      <!-- Resumo: pago no mês no topo; pendências da semana em destaque e da seguinte -->
-      <section class="saldo-bloco">
-        <span class="saldo-subtitulo"><span id="contas-pagar-total-mes-pago" class="saldo-subtitulo-destaque">R$ 0,00</span>
-          <span class="saldo-subtitulo-destaque">Pagos De</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> No
-          Mês</span>
-        <div class="saldo-semanas">
-          <span class="saldo-semana-item">
-            <span class="contas-pagar-valor-linha">
-              <span id="contas-pagar-total-semana-atual" class="saldo-valor">R$ 0,00</span>
-              <span id="contas-pagar-coberto" class="contas-pagar-coberto" title="Contas cobertas pelo Caixa Casa, Saldo e A receber" aria-label="Contas cobertas" hidden>✅</span>
-            </span>
-            <span id="contas-pagar-rotulo-semana-atual" class="saldo-rotulo">Esta Semana</span>
-          </span>
-          <span class="saldo-semana-item">
-            <span id="contas-pagar-total-proxima-semana" class="saldo-valor-secundario">R$ 0,00</span>
-            <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima Semana</span>
-            <span id="contas-pagar-abatimento-sobra" class="contas-pagar-abatimento-sobra" hidden></span>
-          </span>
-        </div>
-        <!-- Rodapé: quanto do Saldo InfinitePay já foi descontado do valor principal -->
-        <span id="contas-pagar-abatimento-infinitepay" class="contas-pagar-abatimento-infinitepay" hidden></span>
-      </section>
-
-      <!-- Formulário de nova conta -->
-      <form id="contas-pagar-formulario" class="bloco">
-        <div class="rotulo-com-alternador">
-          <label for="contas-pagar-valor">Valor</label>
-          <!-- Modo: Repetir e Dividir criam conta parcelada; Mensal cria conta recorrente -->
-          <div id="contas-pagar-valor-modo" class="alternador alternador-mini alternador-triplo">
-            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-repetir" value="repetir">
-            <label for="contas-pagar-valor-modo-repetir">Repetir</label>
-            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-dividir" value="dividir">
-            <label for="contas-pagar-valor-modo-dividir">Dividir</label>
-            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-mensal" value="mensal" checked>
-            <label for="contas-pagar-valor-modo-mensal">Mensal</label>
-            <span class="alternador-indicador"></span>
-          </div>
-        </div>
-        <input type="text" id="contas-pagar-valor" inputmode="decimal" placeholder="0,00" required>
-
-        <label for="contas-pagar-descricao">Descrição</label>
-        <input type="text" id="contas-pagar-descricao" placeholder="Luz" required>
-
-        <!-- Quantidade de parcelas: no Mensal fica travada em ∞ (sem fim) -->
-        <label for="contas-pagar-quantidade-parcelas">Parcelas</label>
-        <input type="text" id="contas-pagar-quantidade-parcelas" inputmode="numeric" maxlength="2" placeholder="3" value="∞" readonly>
-
-        <!-- Mensal: data do primeiro vencimento -->
-        <div id="contas-pagar-campo-data-unica">
-          <label for="contas-pagar-data-inicio">Data</label>
-          <input type="date" id="contas-pagar-data-inicio" required>
-        </div>
-
-        <!-- Repetir/Dividir: uma data por parcela -->
-        <div id="contas-pagar-datas-parcelas" hidden></div>
-
-        <button type="submit">Salvar</button>
-        <p id="contas-pagar-formulario-erro" class="erro" hidden></p>
-      </form>
-
-      <!-- Listas: ocorrências (por semana), dívidas, semanas fechadas e contas cadastradas -->
-      <div class="lista-grupo">
-        <details class="lista">
-          <summary>Ocorrências</summary>
-          <ul id="contas-pagar-lista-ocorrencias" class="lancamentos contas-pagar-lista-secao"></ul>
-        </details>
-
-        <details class="lista">
-          <summary>Empréstimo, Cartão E Roberta</summary>
-          <ul id="contas-pagar-lista-dividas" class="lancamentos contas-pagar-lista-secao"></ul>
-        </details>
-
-        <details class="lista">
-          <summary>Semanas Fechadas</summary>
-          <ul id="contas-pagar-lista-semanas-fechadas" class="lancamentos contas-pagar-lista-secao"></ul>
-        </details>
-
-        <details class="lista">
-          <summary>Contas Cadastradas</summary>
-          <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
-        </details>
-      </div>
-    </section>
-
     <!-- ===================== FIADO =====================
          Vendas fiadas e pagamentos por pessoa, sem ligação com os outros módulos. -->
     <section id="view-fiado" class="pagina painel" aria-label="Fiado" hidden>
@@ -439,6 +342,103 @@
         <details class="lista">
           <summary>Pessoas</summary>
           <ul id="fiado-lista-pessoas" class="lancamentos"></ul>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================== CONTAS A PAGAR =====================
+         Contas futuras: mensais (regra que se repete) ou parceladas (datas escolhidas). -->
+    <section id="view-contas-pagar" class="pagina painel" aria-label="Contas" hidden>
+
+      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
+      <header class="barra-topo">
+        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
+        </button>
+        <h1>Contas</h1>
+      </header>
+      <h2 class="painel-titulo">Contas</h2>
+
+      <!-- Resumo: pago no mês no topo; pendências da semana em destaque e da seguinte -->
+      <section class="saldo-bloco">
+        <span class="saldo-subtitulo"><span id="contas-pagar-total-mes-pago" class="saldo-subtitulo-destaque">R$ 0,00</span>
+          <span class="saldo-subtitulo-destaque">Pagos De</span> <span id="contas-pagar-total-mes-geral">R$ 0,00</span> No
+          Mês</span>
+        <div class="saldo-semanas">
+          <span class="saldo-semana-item">
+            <span class="contas-pagar-valor-linha">
+              <span id="contas-pagar-total-semana-atual" class="saldo-valor">R$ 0,00</span>
+              <span id="contas-pagar-coberto" class="contas-pagar-coberto" title="Contas cobertas pelo Caixa Casa, Saldo e A receber" aria-label="Contas cobertas" hidden>✅</span>
+            </span>
+            <span id="contas-pagar-rotulo-semana-atual" class="saldo-rotulo">Esta Semana</span>
+          </span>
+          <span class="saldo-semana-item">
+            <span id="contas-pagar-total-proxima-semana" class="saldo-valor-secundario">R$ 0,00</span>
+            <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima Semana</span>
+            <span id="contas-pagar-abatimento-sobra" class="contas-pagar-abatimento-sobra" hidden></span>
+          </span>
+        </div>
+        <!-- Rodapé: quanto do Saldo InfinitePay já foi descontado do valor principal -->
+        <span id="contas-pagar-abatimento-infinitepay" class="contas-pagar-abatimento-infinitepay" hidden></span>
+      </section>
+
+      <!-- Formulário de nova conta -->
+      <form id="contas-pagar-formulario" class="bloco">
+        <div class="rotulo-com-alternador">
+          <label for="contas-pagar-valor">Valor</label>
+          <!-- Modo: Repetir e Dividir criam conta parcelada; Mensal cria conta recorrente -->
+          <div id="contas-pagar-valor-modo" class="alternador alternador-mini alternador-triplo">
+            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-repetir" value="repetir">
+            <label for="contas-pagar-valor-modo-repetir">Repetir</label>
+            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-dividir" value="dividir">
+            <label for="contas-pagar-valor-modo-dividir">Dividir</label>
+            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-mensal" value="mensal" checked>
+            <label for="contas-pagar-valor-modo-mensal">Mensal</label>
+            <span class="alternador-indicador"></span>
+          </div>
+        </div>
+        <input type="text" id="contas-pagar-valor" inputmode="decimal" placeholder="0,00" required>
+
+        <label for="contas-pagar-descricao">Descrição</label>
+        <input type="text" id="contas-pagar-descricao" placeholder="Luz" required>
+
+        <!-- Quantidade de parcelas: no Mensal fica travada em ∞ (sem fim) -->
+        <label for="contas-pagar-quantidade-parcelas">Parcelas</label>
+        <input type="text" id="contas-pagar-quantidade-parcelas" inputmode="numeric" maxlength="2" placeholder="3" value="∞" readonly>
+
+        <!-- Mensal: data do primeiro vencimento -->
+        <div id="contas-pagar-campo-data-unica">
+          <label for="contas-pagar-data-inicio">Data</label>
+          <input type="date" id="contas-pagar-data-inicio" required>
+        </div>
+
+        <!-- Repetir/Dividir: uma data por parcela -->
+        <div id="contas-pagar-datas-parcelas" hidden></div>
+
+        <button type="submit">Salvar</button>
+        <p id="contas-pagar-formulario-erro" class="erro" hidden></p>
+      </form>
+
+      <!-- Listas: ocorrências (por semana), dívidas, semanas fechadas e contas cadastradas -->
+      <div class="lista-grupo">
+        <details class="lista">
+          <summary>Ocorrências</summary>
+          <ul id="contas-pagar-lista-ocorrencias" class="lancamentos contas-pagar-lista-secao"></ul>
+        </details>
+
+        <details class="lista">
+          <summary>Empréstimo, Cartão E Roberta</summary>
+          <ul id="contas-pagar-lista-dividas" class="lancamentos contas-pagar-lista-secao"></ul>
+        </details>
+
+        <details class="lista">
+          <summary>Semanas Fechadas</summary>
+          <ul id="contas-pagar-lista-semanas-fechadas" class="lancamentos contas-pagar-lista-secao"></ul>
+        </details>
+
+        <details class="lista">
+          <summary>Contas Cadastradas</summary>
+          <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
         </details>
       </div>
     </section>
