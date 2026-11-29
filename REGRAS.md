@@ -1126,7 +1126,8 @@ quem deve, o que foi vendido e os abatimentos realizados ao longo do tempo.
 
 ### Sem ligação com nada
 
-Fiado não se comunica com nenhum outro módulo. Registrar um pagamento não
+Fiado não se comunica com nenhum outro módulo (só lê os Pix do extrato da
+InfinitePay, veja *Pagamentos pelo Pix do extrato*). Registrar um pagamento não
 movimenta Caixa Casa nem Salário (ele só chega às vendas do dia pela
 maquininha, veja *Pagamentos*); ele apenas reduz o saldo devido pela pessoa
 dentro do próprio Fiado.
@@ -1181,8 +1182,28 @@ InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
 - O app só lê `fiado_clientes` (policy apenas de `select`); quem grava é a
   Edge Function. O telefone fica guardado, mas o app não o mostra.
 - `pix_nome` guarda o nome com que a cliente aparece no Pix do extrato
-  (conferido à mão, migrations 030 e 031). A cópia diária não mexe nele. Por enquanto
-  só fica registrado: nenhum Pix abate o Fiado sozinho.
+  (conferido à mão, migrations 030 e 031). A cópia diária não mexe nele.
+
+#### Pagamentos pelo Pix do extrato
+
+A mesma leitura do extrato que alimenta o Salário (ação `pagamentos_pix`, sem
+chamada extra à InfinitePay) olha os Pix **recebidos** cujo pagador é o
+`pix_nome` de uma cliente, feitos a partir de 29/11/2026 15:30 (os anteriores
+foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
+(regra do Victor):
+
+- **Não deve** (saldo zero ou crédito): o Pix é ignorado.
+- **Quitou exato** ou **valor quebrado** (com centavos, ex.: 15,43): vira
+  pagamento sozinho, descrição `Pix`.
+- **Valor redondo** (10,00, 15,00...) que não quita: fica em
+  `fiado_pix_pendentes` e aparece no Fiado como *Pix de Fulana · é pagamento
+  do fiado?*, com **Abater** (grava o pagamento) e **Ignorar** (não volta a
+  aparecer).
+
+O pagamento que veio de Pix guarda `origem = 'pix:<id do extrato>'` (índice
+único: o mesmo Pix nunca entra duas vezes) e mostra um **✓ verde** de
+conciliado na linha. Pagamento de fiado por Pix **não deve mais ser lançado à
+mão**, senão fica duplicado. Só a 1ª página do extrato (100 movimentos) é lida.
 O tipo `venda` aumenta a dívida e `pagamento` a reduz; ambos mantêm valor
 positivo para o sinal vir somente do tipo.
 

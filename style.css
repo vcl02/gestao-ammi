@@ -326,6 +326,39 @@ button[type="submit"]:disabled {
   font-weight: 600;
 }
 
+/* Fiado: ✓ do pagamento conciliado com um Pix do extrato */
+.fiado-conciliado {
+  margin-left: 6px;
+  color: var(--sucesso);
+  font-weight: 700;
+}
+
+/* Fiado: Pix redondos esperando confirmação, com Abater e Ignorar */
+.fiado-pix-pendentes {
+  margin: 0 0 var(--espaco-bloco);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-medio);
+}
+
+.fiado-pix-pendentes button {
+  width: auto;
+  margin: 0;
+  padding: 7px var(--espaco-linha);
+  color: var(--texto-sobre-primaria);
+  background: var(--primaria);
+  border: 0;
+  border-radius: var(--raio-pilula);
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fiado-pix-pendentes .fiado-pix-ignorar-botao {
+  color: var(--texto-suave);
+  background: transparent;
+  border: 1px solid var(--borda);
+}
+
 /* Modal de pagamentos não registrados: vendas do dia e o campo do pagamento */
 .salario-aviso-dias-sem-venda-vendas {
   color: var(--texto-suave);
