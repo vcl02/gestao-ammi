@@ -297,6 +297,13 @@ button[type="submit"]:disabled {
   font-size: var(--fonte-rotulo);
 }
 
+/* Lembrete no pagamento do Fiado: lançar o dinheiro recebido na maquininha */
+.fiado-pagamento-aviso {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-rotulo);
+}
+
 /* Modal de pagamentos não registrados: vendas do dia e o campo do pagamento */
 .salario-aviso-dias-sem-venda-vendas {
   color: var(--texto-suave);
