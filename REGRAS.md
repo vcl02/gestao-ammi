@@ -307,8 +307,9 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
 pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. Tudo
 acontece no painel **Pagamento** (antes chamado Salário; o badge *Salário hoje*
-do topo saiu em 29/11/2026) e no aviso de pagamentos não registrados. Não há
-mais lançamento manual de venda nem saldo da conta na tela.
+do topo saiu em 29/11/2026) e no aviso de pagamentos não registrados. Desde
+29/11/2026, as vendas do dia e os Pix para a gerente entram **sozinhos**, lidos
+da InfinitePay (veja [Pagamentos e vendas automáticos](#pagamentos-e-vendas-automáticos)).
 
 ### Comissão
 
@@ -343,36 +344,53 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Painel Pagamento
 
-- **Valor grande** (no lugar do antigo *Saldo da conta*, sem rótulo embaixo):
-  o que está **devido agora**, igual ao valor pré-preenchido abaixo (ex.: R$ 0,20
-  depois de pagar R$ 13,00 de R$ 13,20). Negativo, em vermelho, quando há
-  pagamento adiantado. Sessão vencida ou erro aparecem no lugar do valor. O
-  salário do dia é 15% (com o teto) do **líquido vendido no dia** na InfinitePay.
+- **Valor grande** (sem rótulo embaixo): o que está **devido agora**, o saldo
+  da gerente em todo o histórico (`Σ comissões − Σ pagamentos`). Negativo, em
+  vermelho, quando há pagamento adiantado, que desconta das próximas comissões.
+  Um pagamento parcial deixa o resto no saldo (ex.: comissão de R$ 13,20, Pix de
+  R$ 13,00 → R$ 0,20).
+- **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
+  Pix e manuais) ou *Nenhum pagamento hoje*.
+- **Aviso amarelo:** só quando a leitura da InfinitePay falha (ex.:
+  *⚠ Pix da Isabella: sessão vencida*). Nesse caso o valor grande mostra o que
+  já está gravado.
 - **Aba única *Pagamento*** acima do formulário, só para manter o padrão
   visual das outras colunas (não troca nada).
-- **Formulário:** **Valor**, **Data** e **Descrição** (vem `Pagamento`, como
-  nos outros formulários, e pode ser mudada; vazia grava `Pagamento`). A data vem com hoje e pode ser
-  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay.
-- **Valor pré-preenchido = o que está devido:** saldo da gerente em todo o
-  histórico (comissões − pagamentos) mais a comissão das vendas do dia ainda
-  não registradas. Assim, um pagamento parcial deixa o resto pendente e ele
-  aparece no próximo pagamento (hoje ou nos dias seguintes). Ex.: comissão de
-  R$ 13,20, pagos R$ 13,00 → o campo vem com R$ 0,20; amanhã, com salário de
-  R$ 15,00, vem R$ 15,20. O valor pode ser mudado.
-- **Adiantamento:** pagar mais que o devido é permitido; o saldo fica negativo
-  e desconta dos próximos pagamentos (o campo vem vazio enquanto houver
-  adiantamento sobrando).
-- **Salvar** está sempre disponível (com as vendas do dia carregadas). Ele busca
-  de novo as vendas do dia; se há venda nova, grava numa só requisição a
-  **venda** ainda não registrada (comissão em `valor`, líquido em `venda_base`)
-  e o **pagamento** (com a descrição do campo), na data escolhida. Sem venda
-  nova, grava só o pagamento (valor maior que zero). O pagamento de verdade é
-  feito fora do app (no banco). O *Vendas hoje* do topo continua sempre em hoje.
-- **Aviso amarelo:** só *⚠ Vendeu mais R$ X depois do último pagamento.*,
-  quando as vendas do dia cresceram depois de um pagamento (gravar cria outra
-  venda só com a diferença; o dia pode ter várias vendas, sem mudança no
-  banco). O que falta ou o adiantado aparece só no valor grande.
-- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
+- **Formulário (manual):** para pagamento ou desconto que **não** foi Pix
+  (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
+  **Descrição** (vem `Pagamento`; vazia grava `Pagamento`). **Salvar** grava só
+  o pagamento, com valor maior que zero. Não grava venda.
+- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
+  Pix automáticos aparecem com a descrição `Pix`; a venda automática, com
+  `Vendas do dia` (ou `Loja fechada`).
+
+### Pagamentos e vendas automáticos
+
+Ao abrir a Home, o Pagamento ou ao tocar em atualizar, o app sincroniza o
+Salário com a InfinitePay (uma sincronização por vez):
+
+- **Pix para a gerente:** a Edge Function (ação `pagamentos_pix`) lê a 1ª página
+  do extrato (`cloudwalk-statement-api …/api/statements?limit=100`, os 100
+  movimentos mais recentes) e grava como **pagamento** cada Pix com
+  `direction = out`, `type = Pix` e título *Pix Isabella Rodrigues de Barros*
+  (sem diferenciar acento ou maiúsculas), na data do Pix em São Paulo, com valor
+  `rawAmount / 100`. Movimentos `striked` (suposição: cancelados) ficam de fora.
+  **Pix recebidos dela são ignorados** (decisão de 29/11/2026).
+- **Só Pix a partir de 29/11/2026 11:58** (`PIX_GERENTE_DESDE`): os anteriores
+  já tinham sido lançados à mão, nem sempre com o mesmo valor ou data do Pix,
+  então não são comparados um a um.
+- **Sem duplicar:** cada linha automática guarda a origem em `origem`
+  (`pix:<id do extrato>` ou `vendas:AAAA-MM-DD`), com índice único (migration
+  025). Lançamentos manuais ficam com `origem` nula.
+- **Venda do dia:** uma linha só por dia (`vendas:AAAA-MM-DD`), atualizada a
+  cada sincronização: `venda_base` = líquido do dia − vendas lançadas à mão
+  naquele dia, e a comissão com o teto do mês. São sincronizados do último dia
+  com venda automática (refeito, pode ter vendido mais) ou do dia seguinte à
+  última venda manual até hoje, no máximo os últimos 14 dias. Dia passado sem
+  venda vira `Loja fechada` (R$ 0,00); hoje sem venda ainda não grava nada.
+- **Limite do extrato:** só a 1ª página é lida (o parâmetro da página seguinte
+  não é conhecido). Se o app ficar sem abrir por mais tempo do que esses 100
+  movimentos cobrem (uns 12 dias em nov/2026), um Pix mais antigo fica de fora.
 
 ### Vendas da InfinitePay
 
@@ -386,8 +404,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
   estorno) ficam fora da soma.
 - O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
-  do Saldo InfinitePay e do A receber (consultado ao abrir a Home ou o
-  Pagamento e no botão de atualizar).
+  do Saldo InfinitePay e do A receber (lido na sincronização do Salário).
 
 ### Sem movimento no Empréstimo ao registrar uma venda
 
@@ -395,15 +412,10 @@ Registrar uma venda grava somente a comissão da gerente. O valor da venda
 não é usado para reduzir nenhum Empréstimo. Os movimentos do Empréstimo são
 registrados manualmente em seu bloco próprio.
 
-### Sem saldo nem lista na tela
-
-O saldo (`Σ comissões − Σ pagamentos`, o que ainda se deve à gerente) e a lista
-de lançamentos saíram junto com o painel. Pagando o salário inteiro todo dia,
-o saldo fica em zero; se um pagamento for menor, a diferença fica só no banco,
-sem aparecer no app. Um registro errado só pode ser apagado direto no banco.
-
 ### Aviso de pagamentos não registrados
 
+Roda depois da sincronização automática, então só sobra dia que ela não
+conseguiu preencher (sessão vencida ou mais de 14 dias atrás).
 Desde a data da primeira venda registrada, o sistema verifica todos os dias
 até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois ele
 ainda pode ser registrado. Se algum dos demais dias não possuir venda, mostra

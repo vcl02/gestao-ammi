@@ -12,11 +12,13 @@
 // cartão de crédito (credit/summary). A última fatura lida com sucesso fica em
 // cache na tabela, para o app continuar mostrando o cartão se a sessão cair.
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
-// (sales-index), que o Salário usa para pré-preencher a venda.
+// (sales-index), que o Salário usa para registrar a comissão do dia. A ação
+// 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento.
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -33,6 +35,14 @@ const RECEBIVEIS_DIAS = 4;
 const VENDAS_URL = 'https://infinitepay-sales-indexer.services.production.infinitepay.io/sales-index/v1/sales/counted';
 // Status somados no líquido. paid + approved = R$ 407,23, o "Valor líquido" do painel em 28/11/2026.
 const VENDAS_STATUS_SOMADOS = new Set(['paid', 'approved']);
+// Extrato da conta (o mesmo do painel); a 1ª página traz os 100 movimentos mais recentes.
+// SUPOSIÇÃO: aceita o mesmo JWT do read-token, como o sales-index.
+const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinitepay.io/api/statements?limit=100';
+// Pix enviados a este nome viram pagamento do Salário. Só a partir de PIX_GERENTE_DESDE: o que veio
+// antes já foi lançado à mão (o último lançamento manual é de 29/11/2026 às 11:57).
+const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
+const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
+const TABELA_SALARIO = 'salario_lancamentos';
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -438,9 +448,9 @@ function extrairVendas(corpo: Record<string, any>) {
   return { liquido: liquido / 100, bruto: bruto / 100, quantidade, status_ignorados: ignorados };
 }
 
-// Busca as vendas de um dia com o JWT em cache; renova uma vez se ele estiver vencido ou for recusado.
-async function buscarVendasDoDia(data: unknown) {
-  if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { estado: 'erro' };
+// GET autenticado numa API da InfinitePay com o JWT em cache; renova uma vez se ele estiver
+// vencido ou for recusado. Devolve { corpo } ou { estado } com o motivo da falha.
+async function buscarComSessao(url: string): Promise<{ corpo?: any; estado?: string; status?: number }> {
   const { data: sessao, error } = await admin.from(TABELA).select('*').eq('id', 1).maybeSingle();
   if (error) return { estado: 'erro' };
   if (!sessao) return { estado: 'sem_sessao' };
@@ -453,15 +463,13 @@ async function buscarVendasDoDia(data: unknown) {
   };
   const userAgent = sessao.requisicao_balance?.headers?.['user-agent'];
   if (userAgent) headers['user-agent'] = userAgent;
-  const { from, to } = periodoDoDia(data);
-  const url = `${VENDAS_URL}?${new URLSearchParams({ from_date: from, to_date: to, send_email: 'false', includes: 'history' })}`;
 
   let jwt = sessao.jwt && sessao.jwt_expira_em && Date.parse(sessao.jwt_expira_em) > Date.now() + 60_000 ? sessao.jwt : null;
   for (let tentativa = 0; tentativa < 2; tentativa += 1) {
     if (!jwt) {
       if (!readToken) return { estado: 'sessao_expirada' };
       const renovacao = await renovarJwt(readToken);
-      if (!renovacao.jwt) return renovacao;
+      if (!renovacao.jwt) return renovacao as { estado: string; status?: number };
       jwt = renovacao.jwt;
     }
     const resposta = await fetch(url, { headers: { ...headers, authorization: `Bearer ${jwt}` } });
@@ -472,16 +480,73 @@ async function buscarVendasDoDia(data: unknown) {
     }
     if (resposta.status === 401 || resposta.status === 403) return { estado: 'sessao_expirada' };
     if (!resposta.ok) return { estado: 'erro', status: resposta.status };
-    const corpo = await resposta.json();
-    const vendas = extrairVendas(corpo);
-    if (!vendas) {
-      const formato = estrutura(corpo);
-      console.log('sales-index formato', JSON.stringify(formato));
-      return { estado: 'formato_desconhecido', formato };
-    }
-    return { estado: 'ok', data, ...vendas };
+    return { corpo: await resposta.json() };
   }
   return { estado: 'sessao_expirada' };
+}
+
+// Busca as vendas de um dia (sales-index) com a sessão guardada.
+async function buscarVendasDoDia(data: unknown) {
+  if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { estado: 'erro' };
+  const { from, to } = periodoDoDia(data);
+  const url = `${VENDAS_URL}?${new URLSearchParams({ from_date: from, to_date: to, send_email: 'false', includes: 'history' })}`;
+  const { corpo, ...falha } = await buscarComSessao(url);
+  if (!corpo) return falha;
+  const vendas = extrairVendas(corpo);
+  if (!vendas) {
+    const formato = estrutura(corpo);
+    console.log('sales-index formato', JSON.stringify(formato));
+    return { estado: 'formato_desconhecido', formato };
+  }
+  return { estado: 'ok', data, ...vendas };
+}
+
+// Nome sem acento, em minúsculas e com espaços simples, para comparar o título do extrato.
+function normalizarNome(texto: unknown) {
+  return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Pix enviados à gerente no extrato, feitos a partir de PIX_GERENTE_DESDE: { id, valor, data }.
+// O extrato devolve data[] com rawAmount em centavos e dateTime com fuso (-03:00), conferido
+// na resposta real de 2026-11-29. Pix recebidos dela são ignorados (decisão do Victor).
+// SUPOSIÇÃO: striked = movimento cancelado/estornado; esses ficam de fora.
+function extrairPixDaGerente(corpo: Record<string, any>) {
+  if (!Array.isArray(corpo?.data)) return null;
+  const titulo = normalizarNome(`Pix ${PIX_GERENTE_NOME}`);
+  const desde = Date.parse(PIX_GERENTE_DESDE);
+  return corpo.data
+    .filter((item: any) => item?.direction === 'out' && item?.type === 'Pix' && !item?.striked
+      && normalizarNome(item?.title) === titulo && Date.parse(item?.dateTime) >= desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .map((item: any) => ({
+      id: String(item.id),
+      valor: Math.round(Number(item.rawAmount)) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+    }));
+}
+
+// Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
+// O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
+async function sincronizarPixDaGerente() {
+  const { corpo, ...falha } = await buscarComSessao(EXTRATO_URL);
+  if (!corpo) return falha;
+  const pix = extrairPixDaGerente(corpo);
+  if (!pix) {
+    const formato = estrutura(corpo);
+    console.log('statements formato', JSON.stringify(formato));
+    return { estado: 'formato_desconhecido', formato };
+  }
+  if (pix.length) {
+    const linhas = pix.map((item: { id: string; valor: number; data: string }) => (
+      { tipo: 'pagamento', valor: item.valor, data: item.data, descricao: 'Pix', origem: `pix:${item.id}` }
+    ));
+    const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
+    if (error) {
+      console.error('salario pix', error.message);
+      return { estado: 'erro' };
+    }
+  }
+  return { estado: 'ok', encontrados: pix.length };
 }
 
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
@@ -584,6 +649,7 @@ Deno.serve(async (requisicao) => {
   try {
     const corpo = await requisicao.json().catch(() => ({}));
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
+    if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo();
     // cURL inválido não consultou nada: não há o que completar com o cache.
     return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));

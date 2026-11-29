@@ -298,6 +298,13 @@ button[type="submit"]:disabled {
 }
 
 /* Aviso amarelo do Pagamento: vendeu mais depois do pagamento de hoje */
+/* Abaixo do valor grande do Pagamento: quanto já foi pago hoje */
+.salario-hoje-situacao {
+  margin: 4px 0 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-rotulo);
+}
+
 .salario-hoje-aviso {
   margin: 0;
   color: var(--alerta);
