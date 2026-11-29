@@ -162,18 +162,44 @@ function calcularSaldoSalario(lancamentos) {
   }, 0));
 }
 
-// Quanto pagar agora: o saldo que já estava devido (pagamento parcial de antes, ou adiantamento
-// se negativo) mais a comissão das vendas do dia que ainda não foram registradas.
-function valorDevidoSalario(saldoAtual, restanteDoDia) {
-  return round2(saldoAtual + restanteDoDia);
+// Venda automática de um dia: uma linha só por data (origem 'vendas:AAAA-MM-DD'), com o líquido
+// da InfinitePay menos o que já foi lançado à mão nesse dia. Null quando não há nada a gravar.
+// Dia passado sem venda nenhuma vira "Loja fechada"; hoje sem venda ainda espera.
+function vendaAutomaticaDoDia(liquido, vendasDoDia, comissaoDoMes, data, hoje) {
+  const origem = `vendas:${data}`;
+  const automatica = vendasDoDia.find((venda) => venda.origem === origem);
+  const manuais = vendasDoDia.filter((venda) => venda.origem !== origem);
+  const baseManual = round2(manuais.reduce((acc, venda) => acc + Number(venda.venda_base || 0), 0));
+  const base = Math.max(0, round2(liquido - baseManual));
+  if (!automatica && base === 0 && (manuais.length || data === hoje)) return null;
+  const comissaoForaDesteDia = round2(comissaoDoMes - Number(automatica?.valor || 0));
+  const descricao = base === 0 && !manuais.length ? 'Loja fechada' : 'Vendas do dia';
+  const linha = { ...dadosVendaSalario(base, data, descricao, comissaoForaDesteDia), origem };
+  const igual = automatica && Number(automatica.venda_base) === linha.venda_base
+    && Number(automatica.valor) === linha.valor && automatica.descricao === linha.descricao;
+  return igual ? null : linha;
 }
 
-// Aviso amarelo do painel Pagamento: só quando vendeu mais depois de um pagamento do dia.
-// O que falta (ou o adiantado) aparece no valor grande, sem aviso.
-function avisoPagamentoSalario({ baseRestante, jaRegistrado }) {
-  return jaRegistrado && baseRestante > 0
-    ? `⚠ Vendeu mais ${formatMoney(baseRestante)} depois do último pagamento.`
-    : '';
+// Datas cuja venda o app grava sozinho, até hoje: refaz o último dia com venda automática (pode ter
+// vendido mais depois) ou começa no dia seguinte à última venda manual. No máximo os últimos 14 dias.
+function diasParaSincronizarVendas(vendas, hoje) {
+  const ultima = (lista) => lista.map((venda) => venda.data).sort().at(-1);
+  const ultimaAutomatica = ultima(vendas.filter((venda) => venda.origem?.startsWith('vendas:')));
+  const ultimaManual = ultima(vendas.filter((venda) => !venda.origem));
+  let limite = hoje;
+  for (let i = 0; i < 13; i += 1) limite = dataAnteriorISO(limite);
+  let data = ultimaAutomatica || (ultimaManual ? dataSeguinteISO(ultimaManual) : hoje);
+  if (data < limite) data = limite;
+  const dias = [];
+  for (; data <= hoje; data = dataSeguinteISO(data)) dias.push(data);
+  return dias;
+}
+
+// Total pago à gerente numa data (Pix e lançamentos manuais), para o "Pago hoje" do painel.
+function totalPagoNoDia(lancamentos, data) {
+  return round2(lancamentos
+    .filter((lancamento) => lancamento.tipo === 'pagamento' && lancamento.data === data)
+    .reduce((acc, lancamento) => acc + Number(lancamento.valor), 0));
 }
 
 // Texto de uma consulta de vendas da InfinitePay que não deu certo (sessão vencida, erro...).
@@ -607,6 +633,13 @@ function dataAnteriorISO(isoDate) {
   return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
 }
 
+// Dia seguinte (YYYY-MM-DD), para percorrer um intervalo de datas.
+function dataSeguinteISO(isoDate) {
+  const [ano, mes, dia] = isoDate.split('-').map(Number);
+  const data = new Date(ano, mes - 1, dia + 1);
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+}
+
 function formatDataBR(isoDate) {
   const [year, month, day] = isoDate.split('-');
   return `${day}/${month}/${year}`;
@@ -708,7 +741,7 @@ function showView(name) {
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (name === 'home' || name === 'contas-pagar') carregarSaldoInfinitepay();
   if (name === 'home') carregarVendasHojeInfinitepay();
-  if (name === 'salario') carregarVendasDoPainelPagamento();
+  if (name === 'salario') sincronizarSalarioComInfinitepay();
 }
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
@@ -957,6 +990,7 @@ aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
+const salarioHojeSituacaoElemento = document.getElementById('salario-hoje-situacao');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
 const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
@@ -971,12 +1005,16 @@ const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
 let salarioComissaoPorMes = new Map();
 // Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
 let salarioVendasHoje = null;
-// Vendas da InfinitePay na data escolhida no painel Pagamento ({ data, resposta }); null enquanto busca.
-let salarioVendasDoPainel = null;
-// Vendas do Salário já gravadas (uma por pagamento registrado), para achar as da data do painel.
+// Vendas do Salário já gravadas (manuais e automáticas), para o aviso de dias sem venda.
 let salarioVendasHistoricas = [];
 // Saldo devido à gerente em todo o histórico (comissões − pagamentos); negativo é pagamento adiantado.
 let salarioSaldoAtual = 0;
+// Quanto foi pago à gerente hoje (Pix e manual).
+let salarioPagoHoje = 0;
+// Problema na última leitura da InfinitePay (texto do aviso amarelo), ou '' se deu certo.
+let salarioAvisoSincronizacao = '';
+// Sincronização em andamento, para não rodar duas ao mesmo tempo.
+let salarioSincronizacaoAtual = null;
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -992,23 +1030,6 @@ document.querySelectorAll('.aba-botao').forEach((botao) => {
   });
 });
 
-// Situação do pagamento de um dia: salário sobre o líquido do dia (15% com teto), o que já foi
-// registrado naquele dia e o que falta. Vendas feitas depois de um pagamento viram um "restante".
-function situacaoSalarioHoje(liquidoHoje, vendasRegistradasHoje, comissaoDoMes, hoje) {
-  const baseRegistrada = round2(vendasRegistradasHoje.reduce((acc, venda) => acc + Number(venda.venda_base || 0), 0));
-  const comissaoRegistrada = round2(vendasRegistradasHoje.reduce((acc, venda) => acc + Number(venda.valor || 0), 0));
-  const salario = calcularComissao(liquidoHoje, round2(comissaoDoMes - comissaoRegistrada), hoje);
-  const baseRestante = round2(liquidoHoje - baseRegistrada);
-  const restante = baseRestante > 0 ? Math.max(0, round2(salario - comissaoRegistrada)) : 0;
-  return { salario, baseRestante, restante, jaRegistrado: vendasRegistradasHoje.length > 0 };
-}
-
-// Situação do dia escolhido no painel, com as vendas do Salário já gravadas nesse dia.
-function situacaoDoPainelPagamento(data, liquido) {
-  const registradas = salarioVendasHistoricas.filter((venda) => venda.data === data);
-  return situacaoSalarioHoje(liquido, registradas, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
-}
-
 // Mostra no topo o líquido vendido hoje (Vendas hoje).
 function exibirVendasHojeNoTopo() {
   const ok = salarioVendasHoje?.estado === 'ok';
@@ -1019,66 +1040,68 @@ function exibirVendasHojeNoTopo() {
   });
 }
 
-// Painel Pagamento: salário do dia escolhido, aviso de venda nova depois do pagamento e
-// o valor que falta pagar, já no campo (editável).
+// Painel Pagamento: o valor grande é o que está devido agora (negativo = pago adiantado), com
+// quanto já foi pago hoje e o aviso amarelo se a leitura da InfinitePay falhou.
 function exibirSalarioHoje() {
-  const data = salarioPagamentoDataCampo.value || hojeISO();
-  salarioHojeAvisoElemento.hidden = true;
-
-  const resposta = salarioVendasDoPainel?.data === data ? salarioVendasDoPainel.resposta : null;
-  if (resposta?.estado !== 'ok') {
-    salarioHojeValorElemento.textContent = resposta ? textoErroVendasInfinitepay(resposta) : '…';
-    salarioPagamentoSalvarElemento.disabled = true;
-    salarioPagamentoSalvarElemento.textContent = resposta ? 'Sem vendas do dia' : 'Buscando vendas…';
-    return;
-  }
-
-  const situacao = situacaoDoPainelPagamento(data, resposta.liquido);
-  const devido = valorDevidoSalario(salarioSaldoAtual, situacao.restante);
-  // O valor grande é o que está devido agora (negativo = pago adiantado).
-  salarioHojeValorElemento.textContent = formatMoney(devido);
-  salarioHojeValorElemento.classList.toggle('negativo', devido < 0);
-  const aviso = avisoPagamentoSalario({ baseRestante: situacao.baseRestante, jaRegistrado: situacao.jaRegistrado });
-  salarioHojeAvisoElemento.textContent = aviso;
-  salarioHojeAvisoElemento.hidden = !aviso;
-  // Sempre dá para salvar: paga o que falta, ou adianta (o saldo fica negativo).
-  salarioPagamentoValorCampo.value = devido > 0 ? formatarValorCampo(devido) : '';
-  salarioPagamentoSalvarElemento.disabled = false;
-  salarioPagamentoSalvarElemento.textContent = 'Salvar';
+  salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
+  salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
+  salarioHojeSituacaoElemento.textContent = salarioPagoHoje > 0
+    ? `Pago hoje: ${formatMoney(salarioPagoHoje)}`
+    : 'Nenhum pagamento hoje';
+  salarioHojeAvisoElemento.textContent = salarioAvisoSincronizacao;
+  salarioHojeAvisoElemento.hidden = !salarioAvisoSincronizacao;
 }
 
-// Busca na InfinitePay o líquido vendido hoje, para o Vendas hoje do topo (e o painel, se estiver em hoje).
+// Lê a InfinitePay e grava sozinho o que falta no Salário: os Pix enviados à gerente (pela Edge
+// Function) e a venda de cada dia desde a última registrada. Depois recarrega o painel.
+function sincronizarSalarioComInfinitepay() {
+  salarioSincronizacaoAtual ||= (async () => {
+    const hoje = hojeISO();
+    const [pix, lidos] = await Promise.all([chamarInfinitepay({ acao: 'pagamentos_pix' }), carregarLancamentosSalario()]);
+    const avisos = [];
+    if (pix?.estado !== 'ok') avisos.push(`Pix da Isabella: ${textoErroVendasInfinitepay(pix)}`);
+    if (lidos.error) return;
+
+    const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
+    const comissaoPorMes = somarComissoesPorMes(vendas);
+    for (const data of diasParaSincronizarVendas(vendas, hoje)) {
+      const resposta = await chamarInfinitepay({ acao: 'vendas', data });
+      if (data === hoje) {
+        salarioVendasHoje = resposta;
+        exibirVendasHojeNoTopo();
+      }
+      if (resposta?.estado !== 'ok') {
+        avisos.push(`Vendas de ${formatDataBR(data)}: ${textoErroVendasInfinitepay(resposta)}`);
+        break;
+      }
+      const mes = data.slice(0, 7);
+      const linha = vendaAutomaticaDoDia(resposta.liquido, vendas.filter((venda) => venda.data === data), comissaoPorMes.get(mes) || 0, data, hoje);
+      if (!linha) continue;
+      const { error } = await supabase.from(SALARIO_TABELA).upsert(linha, { onConflict: 'origem' });
+      if (error) {
+        avisos.push('Erro ao gravar as vendas do dia.');
+        break;
+      }
+      // Atualiza a comissão do mês para o teto dos próximos dias.
+      const anterior = vendas.find((venda) => venda.origem === linha.origem);
+      comissaoPorMes.set(mes, round2((comissaoPorMes.get(mes) || 0) - Number(anterior?.valor || 0) + linha.valor));
+    }
+    salarioAvisoSincronizacao = avisos.length ? `⚠ ${avisos.join(' · ')}` : '';
+    await carregarSalario();
+    // Só depois de gravar as vendas automáticas, para não perguntar de dias que já foram preenchidos.
+    mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
+  })().finally(() => { salarioSincronizacaoAtual = null; });
+  return salarioSincronizacaoAtual;
+}
+
+// Busca na InfinitePay o líquido vendido hoje (Vendas hoje do topo), já sincronizando o Salário.
 async function carregarVendasHojeInfinitepay() {
-  const hoje = hojeISO();
-  salarioVendasHoje = await chamarInfinitepay({ acao: 'vendas', data: hoje });
-  exibirVendasHojeNoTopo();
-  if ((salarioPagamentoDataCampo.value || hoje) === hoje) {
-    salarioVendasDoPainel = { data: hoje, resposta: salarioVendasHoje };
-    exibirSalarioHoje();
-  }
+  await sincronizarSalarioComInfinitepay();
   return salarioVendasHoje;
 }
 
-// Busca na InfinitePay as vendas da data escolhida no painel Pagamento.
-async function carregarVendasDoPainelPagamento() {
-  const data = salarioPagamentoDataCampo.value || hojeISO();
-  if (data === hojeISO()) return carregarVendasHojeInfinitepay();
-  salarioVendasDoPainel = null;
-  exibirSalarioHoje();
-  const resposta = await chamarInfinitepay({ acao: 'vendas', data });
-  if (salarioPagamentoDataCampo.value !== data) return resposta;
-  salarioVendasDoPainel = { data, resposta };
-  exibirSalarioHoje();
-  return resposta;
-}
-
-salarioPagamentoDataCampo.addEventListener('change', () => {
-  salarioPagamentoErroElemento.hidden = true;
-  carregarVendasDoPainelPagamento();
-});
-
-// Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição.
-// Devolve a mensagem de erro, ou null se deu certo.
+// Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição (aviso de
+// dias sem venda). Devolve a mensagem de erro, ou null se deu certo.
 async function registrarPagamentoDoDia(vendaBase, data, valorPago, descricao) {
   const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
   if (erroComissao) return 'Erro ao conferir a comissão do mês. Tente novamente.';
@@ -1086,41 +1109,27 @@ async function registrarPagamentoDoDia(vendaBase, data, valorPago, descricao) {
   return error ? 'Erro ao salvar. Tente novamente.' : null;
 }
 
-// Painel Pagamento: busca as vendas atualizadas da data escolhida e grava a venda que ainda não foi
-// registrada (o restante, num segundo pagamento) junto com o pagamento do campo.
+// Lançamento manual no painel Pagamento: um pagamento ou desconto que não foi Pix (almoço, metrô...).
+// Os Pix à gerente e as vendas entram sozinhos.
 bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
   e.preventDefault();
   salarioPagamentoErroElemento.hidden = true;
 
-  const valorDigitado = parseMoney(salarioPagamentoValorCampo.value);
-  if (!valorVendaEsquecidaValido(valorDigitado)) {
-    salarioPagamentoErroElemento.textContent = 'Informe o valor pago, ou 0 se não pagou.';
+  const valor = parseMoney(salarioPagamentoValorCampo.value);
+  if (!(valor > 0)) {
+    salarioPagamentoErroElemento.textContent = 'Informe o valor pago.';
     salarioPagamentoErroElemento.hidden = false;
     return;
   }
-
   const data = salarioPagamentoDataCampo.value || hojeISO();
-  const valorAntes = salarioPagamentoValorCampo.value;
-  const vendas = await carregarVendasDoPainelPagamento();
-  salarioPagamentoValorCampo.value = valorAntes;
-  if (vendas?.estado !== 'ok') return;
-  const { baseRestante } = situacaoDoPainelPagamento(data, vendas.liquido);
   const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
-  let erro = null;
-  if (baseRestante > 0) {
-    erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado, descricao);
-  } else if (valorDigitado > 0) {
-    // Sem venda nova: grava só o pagamento (o que ficou faltando, ou adiantamento).
-    const { error } = await supabase.from(SALARIO_TABELA).insert({ tipo: 'pagamento', valor: round2(valorDigitado), data, descricao });
-    if (error) erro = 'Erro ao salvar. Tente novamente.';
-  } else {
-    erro = 'Informe o valor pago.';
-  }
-  if (erro) {
-    salarioPagamentoErroElemento.textContent = erro;
+  const { error } = await supabase.from(SALARIO_TABELA).insert({ tipo: 'pagamento', valor: round2(valor), data, descricao });
+  if (error) {
+    salarioPagamentoErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
     salarioPagamentoErroElemento.hidden = false;
     return;
   }
+  salarioPagamentoValorCampo.value = '';
   salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
   await carregarSalario();
 });
@@ -1279,8 +1288,8 @@ function exibirListaSalario(lancamentos) {
   }).join('');
 }
 
-// Lê o histórico do Salário para o painel Pagamento (lista e o que já foi pago hoje), o teto
-// do mês e o aviso de dias sem pagamento.
+// Lê o histórico do Salário para o painel Pagamento (lista, saldo devido e o que já foi pago hoje)
+// e o teto do mês.
 async function carregarSalario() {
   salarioPagamentoDataCampo.value = salarioPagamentoDataCampo.value || hojeISO();
   const { data: lancamentos, error } = await carregarLancamentosSalario();
@@ -1291,10 +1300,10 @@ async function carregarSalario() {
 
   salarioComissaoPorMes = somarComissoesPorMes(lancamentos);
   salarioSaldoAtual = calcularSaldoSalario(lancamentos);
+  salarioPagoHoje = totalPagoNoDia(lancamentos, hojeISO());
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
-  mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
   exibirSalarioHoje();
 }
 
@@ -3087,26 +3096,45 @@ function executarTestes() {
     });
     igual(totalAtrasadasNoResumoSemanal(pendencias, '2026-11-28'), 200);
   });
-  teste('Salário — pagamento de hoje cobra 15% e, depois de vender mais, só o restante', () => {
-    const antes = situacaoSalarioHoje(407.23, [], 0, '2026-12-01');
-    igualJson(antes, { salario: 61.08, baseRestante: 407.23, restante: 61.08, jaRegistrado: false });
-    const vendaGravada = [{ venda_base: 407.23, valor: 61.08 }];
-    const depois = situacaoSalarioHoje(507.23, vendaGravada, 61.08, '2026-12-01');
-    igualJson(depois, { salario: 76.08, baseRestante: 100, restante: 15, jaRegistrado: true });
-    igualJson(situacaoSalarioHoje(407.23, vendaGravada, 61.08, '2026-12-01'), { salario: 61.08, baseRestante: 0, restante: 0, jaRegistrado: true });
-    igual(situacaoSalarioHoje(507.23, vendaGravada, 800, '2026-12-01').restante, 0);
+  teste('Salário — venda automática do dia grava uma linha só e atualiza quando vende mais', () => {
+    const primeira = vendaAutomaticaDoDia(407.23, [], 0, '2026-12-01', '2026-12-01');
+    igualJson(primeira, {
+      tipo: 'venda', valor: 61.08, venda_base: 407.23, descricao: 'Vendas do dia', data: '2026-12-01', origem: 'vendas:2026-12-01',
+    });
+    // Vendeu mais 100: a mesma linha passa a ter 15% de 507,23.
+    const depois = vendaAutomaticaDoDia(507.23, [primeira], 61.08, '2026-12-01', '2026-12-01');
+    igual(depois.valor, 76.08);
+    igual(depois.origem, 'vendas:2026-12-01');
+    igual(vendaAutomaticaDoDia(407.23, [primeira], 61.08, '2026-12-01', '2026-12-01'), null);
+    // Venda já lançada à mão no dia: só a diferença entra.
+    const manual = { venda_base: 407.23, valor: 61.08, origem: null };
+    igual(vendaAutomaticaDoDia(407.23, [manual], 61.08, '2026-12-01', '2026-12-02'), null);
+    igual(vendaAutomaticaDoDia(507.23, [manual], 61.08, '2026-12-01', '2026-12-02').venda_base, 100);
+    // Sem venda: hoje espera; dia passado vira loja fechada.
+    igual(vendaAutomaticaDoDia(0, [], 0, '2026-12-02', '2026-12-02'), null);
+    igual(vendaAutomaticaDoDia(0, [], 0, '2026-12-01', '2026-12-02').descricao, 'Loja fechada');
+  });
+  teste('Salário — sincroniza do último dia automático, ou do dia seguinte à última venda manual', () => {
+    igualJson(diasParaSincronizarVendas([{ data: '2026-11-28', origem: null }], '2026-11-29'), ['2026-11-29']);
+    igualJson(diasParaSincronizarVendas([
+      { data: '2026-11-28', origem: null },
+      { data: '2026-11-27', origem: 'vendas:2026-11-27' },
+    ], '2026-11-29'), ['2026-11-27', '2026-11-28', '2026-11-29']);
+    const longe = diasParaSincronizarVendas([{ data: '2026-10-01', origem: null }], '2026-11-29');
+    igual(longe.length, 14);
+    igual(longe[0], '2026-11-16');
   });
   teste('Salário — pagamento parcial fica pendente e pagamento a mais vira adiantamento', () => {
     // 13,20 de comissão, 13,00 pagos: sobram 0,20 para o próximo pagamento.
-    const saldo = calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]);
-    igual(saldo, 0.2);
-    igual(valorDevidoSalario(saldo, 0), 0.2);
-    igual(avisoPagamentoSalario({ baseRestante: 0, jaRegistrado: true }), '');
-    igual(avisoPagamentoSalario({ baseRestante: 100, jaRegistrado: true }), `⚠ Vendeu mais ${formatMoney(100)} depois do último pagamento.`);
-    // No dia seguinte, os 0,20 somam com o salário novo.
-    igual(valorDevidoSalario(saldo, 15), 15.2);
+    igual(calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]), 0.2);
     // Pagou 20 a mais: fica negativo e desconta do próximo salário.
-    igual(valorDevidoSalario(-20, 15), -5);
+    igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }]), -20);
+    igual(totalPagoNoDia([
+      { tipo: 'pagamento', valor: 12.38, data: '2026-11-29' },
+      { tipo: 'pagamento', valor: 5, data: '2026-11-29' },
+      { tipo: 'venda', valor: 30, data: '2026-11-29' },
+      { tipo: 'pagamento', valor: 9, data: '2026-11-28' },
+    ], '2026-11-29'), 17.38);
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));

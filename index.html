@@ -198,7 +198,7 @@
     </section>
 
     <!-- ===================== SALÁRIO (painel "Pagamento") =====================
-         Pagamento da gerente: 15% das vendas de hoje na InfinitePay, registrado em um toque. -->
+         Pagamento da gerente: 15% das vendas do dia na InfinitePay. Vendas e Pix para a gerente entram sozinhos. -->
     <section id="view-salario" class="pagina painel" aria-label="Pagamento" hidden>
 
       <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
@@ -210,13 +210,14 @@
       </header>
       <h2 class="painel-titulo">Pagamento</h2>
 
-      <!-- Salário de hoje: 15% (com teto) do líquido vendido hoje -->
+      <!-- Quanto está devido à gerente agora e quanto já foi pago hoje -->
       <section class="saldo-bloco">
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="salario-hoje-valor" class="saldo-valor">…</span>
           </span>
         </div>
+        <p id="salario-hoje-situacao" class="salario-hoje-situacao"></p>
       </section>
 
       <!-- Aba única, só para manter o padrão visual das outras colunas -->
@@ -226,7 +227,7 @@
         <span class="alternador-indicador"></span>
       </div>
 
-      <!-- Formulário: pagamento do dia (padrão hoje), pré-preenchido com o que está devido -->
+      <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
       <form id="salario-pagamento-formulario" class="bloco">
         <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
 
@@ -239,7 +240,7 @@
         <label for="salario-pagamento-descricao">Descrição</label>
         <input type="text" id="salario-pagamento-descricao" placeholder="Pagamento" value="Pagamento">
 
-        <button type="submit" id="salario-pagamento-salvar" disabled>Buscando vendas…</button>
+        <button type="submit" id="salario-pagamento-salvar">Salvar</button>
         <p id="salario-pagamento-erro" class="erro" hidden></p>
       </form>
 
