@@ -178,16 +178,6 @@ label {
 }
 
 /* ===================== BOTÕES ===================== */
-.botao-link {
-  background: none;
-  border: none;
-  color: var(--primaria);
-  font-size: var(--fonte-texto);
-  cursor: pointer;
-  text-decoration: none;
-  padding: var(--espaco-minimo) 0;
-}
-
 .botao-icone {
   display: flex;
   align-items: center;
@@ -285,19 +275,6 @@ button[type="submit"]:disabled {
   font-weight: normal;
 }
 
-.rotulo-com-acao {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.rotulo-com-acao .botao-link {
-  padding: 0;
-  font-size: var(--fonte-rotulo);
-}
-
-/* Aviso amarelo do Pagamento: vendeu mais depois do pagamento de hoje */
 /* Abaixo do valor grande do Pagamento: quanto já foi pago hoje */
 .salario-hoje-situacao {
   margin: 4px 0 0;

@@ -1126,7 +1126,6 @@ const salarioPagamentoFormularioElemento = document.getElementById('salario-paga
 const salarioPagamentoValorCampo = document.getElementById('salario-pagamento-valor');
 const salarioPagamentoDataCampo = document.getElementById('salario-pagamento-data');
 const salarioPagamentoDescricaoCampo = document.getElementById('salario-pagamento-descricao');
-const salarioPagamentoSalvarElemento = document.getElementById('salario-pagamento-salvar');
 const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-erro');
 aplicarMascaraMoney(salarioPagamentoValorCampo);
 
