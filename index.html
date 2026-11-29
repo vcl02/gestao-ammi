@@ -360,20 +360,21 @@
         </div>
       </section>
 
-      <!-- Escolha da aba: venda ou pagamento -->
-      <div class="alternador alternador-abas">
-        <input type="radio" name="fiado-aba" id="fiado-aba-venda" checked>
-        <label for="fiado-aba-venda" class="aba-botao" data-aba="venda">Venda</label>
-        <input type="radio" name="fiado-aba" id="fiado-aba-pagamento">
-        <label for="fiado-aba-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
-        <span class="alternador-indicador"></span>
-      </div>
-
-      <!-- Formulários, um por aba; só o da aba escolhida fica visível -->
+      <!-- Formulários, um por aba; só o da aba escolhida fica visível. Cada um tem
+           o seletor Venda/Pagamento ao lado do Valor, e os dois ficam sincronizados. -->
       <div class="abas-paineis">
         <!-- Aba Venda: aumenta a dívida; o nome novo passa a existir na primeira venda -->
         <form id="fiado-venda-formulario" class="bloco aba-painel aba-painel-ativo" data-aba-painel="venda">
-          <label for="fiado-venda-valor">Valor</label>
+          <div class="rotulo-com-alternador">
+            <label for="fiado-venda-valor">Valor</label>
+            <div class="alternador alternador-mini">
+              <input type="radio" name="fiado-aba-na-venda" id="fiado-aba-na-venda-venda" checked>
+              <label for="fiado-aba-na-venda-venda" class="aba-botao" data-aba="venda">Venda</label>
+              <input type="radio" name="fiado-aba-na-venda" id="fiado-aba-na-venda-pagamento">
+              <label for="fiado-aba-na-venda-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
+              <span class="alternador-indicador"></span>
+            </div>
+          </div>
           <input type="text" id="fiado-venda-valor" inputmode="decimal" placeholder="0,00" required>
 
           <label for="fiado-venda-descricao">Descrição</label>
@@ -392,7 +393,16 @@
 
         <!-- Aba Pagamento: abate a dívida de uma pessoa já existente -->
         <form id="fiado-pagamento-formulario" class="bloco aba-painel" data-aba-painel="pagamento">
-          <label for="fiado-pagamento-valor">Valor</label>
+          <div class="rotulo-com-alternador">
+            <label for="fiado-pagamento-valor">Valor</label>
+            <div class="alternador alternador-mini">
+              <input type="radio" name="fiado-aba-no-pagamento" id="fiado-aba-no-pagamento-venda">
+              <label for="fiado-aba-no-pagamento-venda" class="aba-botao" data-aba="venda">Venda</label>
+              <input type="radio" name="fiado-aba-no-pagamento" id="fiado-aba-no-pagamento-pagamento" checked>
+              <label for="fiado-aba-no-pagamento-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
+              <span class="alternador-indicador"></span>
+            </div>
+          </div>
           <input type="text" id="fiado-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
 
           <label for="fiado-pagamento-descricao">Descrição</label>
