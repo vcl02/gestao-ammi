@@ -238,10 +238,10 @@ cache no servidor, e a do `balance` usa esse token como Bearer. O saldo
 exibido é o campo `free` do `balance`, que corresponde ao *Seu saldo* do painel;
 a API devolve em centavos e a função converte para reais.
 
-- **Atualizar a sessão:** o saldo só é clicável quando é preciso trocar os
-  tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
-  ou a sessão vence em até 3 dias. Com a sessão em dia, ele é só leitura.
-  **Provisório (29/11/2026):** fica sempre clicável
+- **Atualizar a sessão:** os blocos do topo (Saldo, A receber e Vendas hoje)
+  só são clicáveis quando é preciso trocar os tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
+  ou a sessão vence em até 3 dias. Com a sessão em dia, eles são só leitura.
+  **Provisório (29/11/2026):** ficam sempre clicáveis
   (`INFINITEPAY_SALDO_SEMPRE_CLICAVEL`) para testar colar só o read-token.
   Tocar abre a janela *Sessão InfinitePay*, que mostra só o problema (sem o
   saldo) e as validades. Cola-se no campo de texto o cURL da requisição

@@ -2689,6 +2689,8 @@ const INFINITEPAY_ALERTA_SESSAO_MS = 3 * 24 * 60 * 60 * 1000;
 const INFINITEPAY_ALERTA_JWT_MS = 5 * 60 * 1000;
 const infinitepaySaldoBotoes = document.querySelectorAll('.infinitepay-saldo-botao');
 const infinitepayReceberBlocos = document.querySelectorAll('.infinitepay-receber');
+// Saldo, A receber e Vendas hoje: todos abrem a janela da sessão quando ela precisa ser trocada.
+const infinitepaySessaoBotoes = document.querySelectorAll('.infinitepay-sessao-botao');
 const infinitepayJanelaElemento = document.getElementById('infinitepay-janela');
 const infinitepayJanelaSituacaoElemento = document.getElementById('infinitepay-janela-situacao');
 const infinitepayJanelaValidadesElemento = document.getElementById('infinitepay-janela-validades');
@@ -2819,13 +2821,13 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} da sobra`;
 }
 
-// O botão do saldo só abre a janela da sessão quando é preciso trocar os tokens: a consulta deu
+// Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
 function infinitepaySessaoPrecisaTroca(estado, situacaoSessao) {
   return estado !== 'ok' || situacaoSessao === 'perto' || situacaoSessao === 'vencida';
 }
 
-// PROVISÓRIO (29/11/2026): o saldo fica sempre clicável para o Victor testar colar só o read-token.
+// PROVISÓRIO (29/11/2026): os três blocos ficam sempre clicáveis para o Victor testar colar só o read-token.
 // Voltar para false depois do teste: aí ele só abre a sessão quando precisa trocar os tokens.
 const INFINITEPAY_SALDO_SEMPRE_CLICAVEL = true;
 
@@ -2873,9 +2875,11 @@ function exibirSaldoInfinitepay(resposta) {
   infinitepaySaldoBotoes.forEach((botao) => {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
-    const clicavel = INFINITEPAY_SALDO_SEMPRE_CLICAVEL || precisaTroca;
+  });
+  const clicavel = INFINITEPAY_SALDO_SEMPRE_CLICAVEL || precisaTroca;
+  infinitepaySessaoBotoes.forEach((botao) => {
     botao.disabled = !clicavel;
-    botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
+    botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : botao.dataset.titulo;
   });
   exibirAReceberInfinitepay(aReceberDaResposta(resposta));
   atualizarAbatimentoInfinitepayContasPagar();
@@ -2899,7 +2903,7 @@ async function carregarSaldoInfinitepay() {
   exibirSaldoInfinitepay(await chamarInfinitepay({ acao: 'saldo' }));
 }
 
-infinitepaySaldoBotoes.forEach((botao) => {
+infinitepaySessaoBotoes.forEach((botao) => {
   botao.addEventListener('click', () => {
     infinitepayFormularioErroElemento.hidden = true;
     infinitepayJanelaElemento.showModal();
@@ -3667,6 +3671,10 @@ function executarTestes() {
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
+  });
+  teste('InfinitePay — Saldo, A receber e Vendas hoje abrem a janela da sessão', () => {
+    igual(document.querySelectorAll('.infinitepay-blocos button.infinitepay-sessao-botao').length, 6);
+    igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-sessao-botao[data-titulo]').length, 6);
   });
   teste('InfinitePay — saldo desconta do primeiro card de Contas a Pagar, sem passar de zero', () => {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });

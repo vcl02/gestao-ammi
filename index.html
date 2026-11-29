@@ -64,24 +64,24 @@
       </button>
     </header>
 
-    <!-- Saldo da InfinitePay e, perto de vencer, a validade da sessão.
-         O toque abre a janela para colar a sessão -->
+    <!-- Saldo, A receber e Vendas hoje da InfinitePay. Com a sessão quebrada (ou perto de vencer),
+         o toque em qualquer um abre a janela para colar a sessão -->
     <div class="infinitepay-blocos">
-      <button type="button" class="infinitepay-saldo-botao" title="Toque para atualizar a sessão InfinitePay">
+      <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
         <span class="infinitepay-saldo-rotulo">Saldo InfinitePay</span>
         <span class="infinitepay-saldo-valor">…</span>
         <span class="infinitepay-validade" hidden></span>
       </button>
 <!-- A receber: total que cai de amanhã até amanhã + 3 dias -->
-      <div class="infinitepay-receber" title="A receber na InfinitePay">
+      <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
         <span class="infinitepay-saldo-rotulo">A receber</span>
         <span class="infinitepay-receber-valor">…</span>
-      </div>
+      </button>
       <!-- Vendas hoje: valor líquido vendido hoje na InfinitePay -->
-      <div class="infinitepay-vendas-hoje" title="Vendas de hoje na InfinitePay (líquido)">
+      <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
-      </div>
+      </button>
     </div>
 
     <nav class="menu">
@@ -122,19 +122,19 @@
     <p class="empresa-cnpj desktop-empresa">CNPJ 47.154.673/0001-60</p>
 
     <div class="infinitepay-blocos infinitepay-blocos-desktop">
-      <button type="button" class="infinitepay-saldo-botao" title="Toque para atualizar a sessão InfinitePay">
+      <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
         <span class="infinitepay-saldo-rotulo">Saldo InfinitePay</span>
         <span class="infinitepay-saldo-valor">…</span>
         <span class="infinitepay-validade" hidden></span>
       </button>
-      <div class="infinitepay-receber" title="A receber na InfinitePay">
+      <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
         <span class="infinitepay-saldo-rotulo">A receber</span>
         <span class="infinitepay-receber-valor">…</span>
-      </div>
-      <div class="infinitepay-vendas-hoje" title="Vendas de hoje na InfinitePay (líquido)">
+      </button>
+      <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
         <span class="infinitepay-saldo-rotulo">Vendas hoje</span>
         <span class="infinitepay-receber-valor">…</span>
-      </div>
+      </button>
     </div>
 
     <!-- ===================== CAIXA CASA =====================

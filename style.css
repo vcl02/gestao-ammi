@@ -1114,8 +1114,8 @@ button[type="submit"]:disabled {
   cursor: pointer;
 }
 
-/* Com a sessão em dia, o saldo é só leitura: sem mãozinha e sem o cinza de desabilitado */
-.infinitepay-saldo-botao:disabled {
+/* Com a sessão em dia, os blocos são só leitura: sem mãozinha e sem o cinza de desabilitado */
+.infinitepay-sessao-botao:disabled {
   cursor: default;
   color: var(--texto);
   opacity: 1;
@@ -1127,11 +1127,6 @@ button[type="submit"]:disabled {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--primaria-clara);
-}
-
-.infinitepay-receber,
-.infinitepay-vendas-hoje {
-  cursor: default;
 }
 
 .infinitepay-saldo-valor,
