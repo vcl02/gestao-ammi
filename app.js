@@ -1757,7 +1757,7 @@ function modoContaPagar() {
   return document.querySelector('input[name="contas-pagar-valor-modo"]:checked').value;
 }
 
-// Ajusta o formulário ao modo: Mensal trava Parcelas em 1 e usa uma data só;
+// Ajusta o formulário ao modo: Mensal trava Parcelas em ∞ (só exibição) e usa uma data só;
 // Repetir e Dividir liberam a quantidade e geram uma data por parcela.
 function atualizarCamposTipoContaPagar() {
   const mensal = modoContaPagar() === 'mensal';
@@ -1767,7 +1767,7 @@ function atualizarCamposTipoContaPagar() {
   contasPagarDatasParcelasElemento.hidden = mensal;
   contasPagarQuantidadeParcelasCampo.readOnly = mensal;
   if (mensal) {
-    contasPagarQuantidadeParcelasCampo.value = '1';
+    contasPagarQuantidadeParcelasCampo.value = '∞';
     contasPagarDatasParcelasElemento.innerHTML = '';
   } else if (vinhaDoMensal) {
     contasPagarQuantidadeParcelasCampo.value = '';
@@ -3540,11 +3540,11 @@ function executarTestes() {
   teste('Parcelas — divisão não cria nem perde centavos', () => {
     igual(round2(calcularValoresParcelas(10, 6, 'dividir').reduce((soma, valor) => soma + valor, 0)), 10);
   });
-  teste('Parcelas — Mensal trava a quantidade em 1 e Repetir libera de novo', () => {
+  teste('Parcelas — Mensal trava a quantidade em ∞ e Repetir libera de novo', () => {
     document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
     atualizarCamposTipoContaPagar();
     igual(contasPagarQuantidadeParcelasCampo.readOnly, true);
-    igual(contasPagarQuantidadeParcelasCampo.value, '1');
+    igual(contasPagarQuantidadeParcelasCampo.value, '∞');
     igual(contasPagarCampoDataUnicaElemento.hidden, false);
     document.getElementById('contas-pagar-valor-modo-repetir').checked = true;
     atualizarCamposTipoContaPagar();

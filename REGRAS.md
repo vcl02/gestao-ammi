@@ -605,7 +605,7 @@ forçá-las num modelo de recorrência exigiria exceções demais.
 No formulário não há abas: o tipo sai do seletor **Repetir / Dividir /
 Mensal** ao lado do Valor (padrão: Mensal). Repetir e Dividir criam conta
 Parcelada; Mensal cria conta Mensal (recorrente), com o campo Parcelas travado
-em 1 e um único campo Data.
+em **∞** (só exibição: a conta Mensal não tem fim) e um único campo Data.
 
 Informa-se a quantidade de parcelas, e o formulário gera esse número de
 campos de data para preencher. **Limite: 24 parcelas.** Reduzir a
