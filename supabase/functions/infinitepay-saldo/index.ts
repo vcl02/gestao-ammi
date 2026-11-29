@@ -538,7 +538,7 @@ async function sincronizarPixDaGerente() {
   }
   if (pix.length) {
     const linhas = pix.map((item: { id: string; valor: number; data: string }) => (
-      { tipo: 'pagamento', valor: item.valor, data: item.data, descricao: 'Pix', origem: `pix:${item.id}` }
+      { tipo: 'pagamento', valor: item.valor, data: item.data, descricao: 'Pagamento', origem: `pix:${item.id}` }
     ));
     const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
     if (error) {
