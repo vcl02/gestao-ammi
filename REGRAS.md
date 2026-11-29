@@ -106,7 +106,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Salário hoje*) e o menu; no desktop, com os
-três painéis (Caixa Casa, Contas a Pagar e Fiado).
+quatro painéis (Caixa Casa, Salário, Contas a Pagar e Fiado).
 
 ### Aplicação instalável
 
@@ -302,9 +302,21 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 ## Módulo: Salário
 
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
-pagamento feito a ela. **Não há painel do Salário** (retirado em 28/11/2026):
-tudo acontece no badge *Salário hoje* do topo e no aviso de pagamentos não
-registrados. Os lançamentos continuam gravados em `salario_lancamentos`.
+pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. O
+registro do dia costuma ser feito pelo badge *Salário hoje* do topo e pelo aviso
+de pagamentos não registrados; o **painel do Salário** (removido em 28/11/2026 e
+devolvido em 29/11/2026) serve para lançar à mão.
+
+### Painel do Salário
+
+- **Saldo da conta:** comissões (vendas) menos pagamentos, sobre todo o
+  histórico. Positivo é o que ainda é devido à gerente.
+- **Aba Vendas Hoje:** valor, data e descrição digitados. Grava a venda com a
+  comissão calculada (15% com o teto do mês); o botão mostra *Salvar — R$ X*.
+  Não puxa da InfinitePay (isso fica com o badge).
+- **Aba Pagamento:** valor, data e descrição (padrão `Pagamento`). *Pagar tudo*
+  preenche o valor com o saldo e some com saldo zerado ou negativo.
+- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
 
 ### Comissão
 
@@ -361,7 +373,7 @@ ao lado de *Vendas hoje* (Home no mobile, topo no desktop):
   tem venda gravada. Sem vendas, com erro ou já registrado, o badge não responde
   ao toque: um registro por dia. Vendas feitas depois do registro não entram;
   por isso, o ideal é registrar no fim do dia.
-- Não há mais pagamento avulso (ex.: quitar saldo antigo) pela interface.
+- Pagamento avulso (ex.: quitar saldo antigo) é feito na aba Pagamento do painel.
 
 ### Vendas da InfinitePay
 

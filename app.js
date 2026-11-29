@@ -155,6 +155,13 @@ function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago) 
   return lancamentos;
 }
 
+// Saldo devido à gerente: comissões (vendas) menos pagamentos.
+function calcularSaldoSalario(lancamentos) {
+  return round2(lancamentos.reduce((acc, item) => {
+    return acc + (item.tipo === 'venda' ? Number(item.valor) : -Number(item.valor));
+  }, 0));
+}
+
 // Texto de uma consulta de vendas da InfinitePay que não deu certo (sessão vencida, erro...).
 function textoErroVendasInfinitepay(resposta) {
   return INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro;
@@ -660,6 +667,7 @@ const views = {
   login: document.getElementById('view-login'),
   home: document.getElementById('view-home'),
   'caixa-casa': document.getElementById('view-caixa-casa'),
+  salario: document.getElementById('view-salario'),
   'contas-pagar': document.getElementById('view-contas-pagar'),
   fiado: document.getElementById('view-fiado'),
   testes: document.getElementById('view-testes'),
@@ -681,7 +689,7 @@ function showView(name) {
   if (!logado) limparSelecaoContasPagar();
 
   if (name === 'caixa-casa' || name === 'home') carregarCaixaCasa();
-  if (name === 'home') carregarSalario();
+  if (name === 'salario' || name === 'home') carregarSalario();
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (name === 'home' || name === 'contas-pagar') carregarSaldoInfinitepay();
@@ -930,7 +938,26 @@ let totalDiasSemVenda = 0;
 let vendaEsquecidaAtual = null;
 aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
+const salarioSaldoElemento = document.getElementById('salario-saldo');
+const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
+
+const salarioVendaFormularioElemento = document.getElementById('salario-venda-formulario');
+const salarioVendaValorCampo = document.getElementById('salario-venda-valor');
+const salarioVendaDataCampo = document.getElementById('salario-venda-data');
+const salarioVendaDescricaoCampo = document.getElementById('salario-venda-descricao');
+const salarioVendaErroElemento = document.getElementById('salario-venda-erro');
+const salarioVendaSalvarElemento = document.getElementById('salario-venda-salvar');
+aplicarMascaraMoney(salarioVendaValorCampo);
+
+const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
+const salarioPagamentoValorCampo = document.getElementById('salario-pagamento-valor');
+const salarioPagamentoDataCampo = document.getElementById('salario-pagamento-data');
+const salarioPagamentoDescricaoCampo = document.getElementById('salario-pagamento-descricao');
+const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-erro');
+aplicarMascaraMoney(salarioPagamentoValorCampo);
+
 const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
+let salarioSaldoAtual = 0;
 let salarioComissaoPorMes = new Map();
 // Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
 let salarioVendasHoje = null;
@@ -940,7 +967,13 @@ function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Troca de aba nos painéis que ainda têm abas (Fiado).
+const salarioPagarTudoElemento = document.getElementById('salario-pagar-tudo');
+salarioPagarTudoElemento.addEventListener('click', () => {
+  salarioPagamentoErroElemento.hidden = true;
+  salarioPagamentoValorCampo.value = formatarValorCampo(salarioSaldoAtual);
+});
+
+// Troca de aba nos painéis com abas (Salário e Fiado).
 document.querySelectorAll('.aba-botao').forEach((botao) => {
   botao.addEventListener('click', () => {
     const abaEscolhida = botao.dataset.aba;
@@ -956,6 +989,21 @@ function salarioBaseDeHoje(vendas) {
   const porMetodo = vendas?.liquido_por_metodo || {};
   return round2((porMetodo.pix || 0) + (porMetodo.money || 0));
 }
+
+// O botão Salvar da venda manual mostra a comissão que será gravada.
+function atualizarRotuloBotaoSalvarVendaSalario() {
+  const valor = parseMoney(salarioVendaValorCampo.value);
+  if (!valor || valor <= 0) {
+    salarioVendaSalvarElemento.textContent = 'Salvar';
+    return;
+  }
+  const data = salarioVendaDataCampo.value;
+  const comissao = calcularComissao(valor, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
+  salarioVendaSalvarElemento.textContent = `Salvar — ${formatMoney(comissao)}`;
+}
+
+salarioVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaSalario);
+salarioVendaDataCampo.addEventListener('change', atualizarRotuloBotaoSalvarVendaSalario);
 
 // Mostra no topo as vendas de hoje e o badge "Salário hoje" (15% com teto), que só fica
 // clicável quando há vendas e o dia ainda não foi registrado.
@@ -1131,7 +1179,7 @@ async function carregarLancamentosSalario() {
   while (true) {
     const { data, error } = await supabase
       .from(SALARIO_TABELA)
-      .select('tipo, valor, data')
+      .select('*')
       .order('id', { ascending: true })
       .range(inicio, inicio + tamanhoPagina - 1);
 
@@ -1143,18 +1191,148 @@ async function carregarLancamentosSalario() {
   }
 }
 
-// Lê o histórico do Salário para o teto do mês, o badge Salário hoje e o aviso de dias sem pagamento.
+// Últimos lançamentos do Salário, do mais recente para o mais antigo, para a lista do painel.
+function ultimosLancamentosSalario(lancamentos, quantidade = 50) {
+  return [...lancamentos]
+    .sort((a, b) => b.data.localeCompare(a.data) || String(b.created_at).localeCompare(String(a.created_at)))
+    .slice(0, quantidade);
+}
+
+// Monta a lista "Últimos lançamentos" do painel do Salário.
+function exibirListaSalario(lancamentos) {
+  if (lancamentos.length === 0) {
+    salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento ainda.</li>`;
+    return;
+  }
+  salarioListaLancamentosElemento.innerHTML = lancamentos.map((l) => {
+    const positivo = l.tipo === 'venda';
+    const sinal = positivo ? '+' : '-';
+    const desc = positivo
+      ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
+      : (l.descricao || 'Pagamento');
+    return `
+      <li class="lancamento-item">
+        <div class="lancamento-info">
+          <span class="lancamento-desc">${desc}</span>
+          <span class="lancamento-data">${formatDataBR(l.data)}</span>
+        </div>
+        <span class="lancamento-valor ${positivo ? 'positivo' : 'negativo'}">${sinal} ${formatMoney(l.valor)}</span>
+        <button type="button" class="botao-icone salario-excluir-lancamento" data-id="${l.id}" aria-label="Excluir lançamento" title="Excluir lançamento">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </li>
+    `;
+  }).join('');
+}
+
+// Lê o histórico do Salário para o painel (saldo e lista), o teto do mês, o badge Salário hoje e o aviso de dias sem pagamento.
 async function carregarSalario() {
+  salarioVendaDataCampo.value = salarioVendaDataCampo.value || hojeISO();
+  salarioPagamentoDataCampo.value = salarioPagamentoDataCampo.value || hojeISO();
+
   const { data: lancamentos, error } = await carregarLancamentosSalario();
-  if (error) return;
+  if (error) {
+    salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
+    return;
+  }
 
   salarioComissaoPorMes = somarComissoesPorMes(lancamentos);
+  const saldo = calcularSaldoSalario(lancamentos);
+  salarioSaldoAtual = saldo;
+  salarioPagarTudoElemento.hidden = saldo <= 0;
+  salarioSaldoElemento.textContent = formatMoney(saldo);
+  salarioSaldoElemento.classList.toggle('negativo', saldo < 0);
+  exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   const vendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
   salarioHojeRegistrado = vendasHistoricas.some((venda) => venda.data === hojeISO());
   mostrarAvisoDiasSemVenda(vendasHistoricas);
   exibirSalarioHoje();
 }
+
+salarioListaLancamentosElemento.addEventListener('click', async (e) => {
+  const botao = e.target.closest('.salario-excluir-lancamento');
+  if (!botao) return;
+  // Lançamentos do Salário não têm vínculo com contas: excluir apaga só a linha.
+  const lancamento = { id: botao.dataset.id };
+  if (!confirm('Excluir este lançamento do Salário?')) return;
+
+  botao.disabled = true;
+  const { error } = await excluirLancamentoFinanceiro(SALARIO_TABELA, lancamento);
+  if (error) {
+    alert('Não foi possível excluir o lançamento.');
+    botao.disabled = false;
+    return;
+  }
+  await Promise.all([carregarSalario(), carregarContasPagar(), carregarCaixaCasa()]);
+});
+
+bloquearDuranteSubmit(salarioVendaFormularioElemento, async (e) => {
+  e.preventDefault();
+  salarioVendaErroElemento.hidden = true;
+
+  const vendaBase = parseMoney(salarioVendaValorCampo.value);
+  const data = salarioVendaDataCampo.value;
+  const descricao = salarioVendaDescricaoCampo.value.trim();
+
+  if (!vendaBase || vendaBase <= 0) {
+    salarioVendaErroElemento.textContent = 'Informe um valor de venda válido.';
+    salarioVendaErroElemento.hidden = false;
+    return;
+  }
+
+  const { comissao: comissaoJaNoMes, error: erroComissao } = await buscarComissaoDoMes(data);
+  if (erroComissao) {
+    salarioVendaErroElemento.textContent = 'Erro ao conferir a comissão do mês. Tente novamente.';
+    salarioVendaErroElemento.hidden = false;
+    return;
+  }
+  const { error } = await supabase.from(SALARIO_TABELA).insert(
+    dadosVendaSalario(vendaBase, data, descricao || null, comissaoJaNoMes)
+  );
+
+  if (error) {
+    salarioVendaErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
+    salarioVendaErroElemento.hidden = false;
+    return;
+  }
+
+  salarioVendaFormularioElemento.reset();
+  salarioVendaDataCampo.value = hojeISO();
+  atualizarRotuloBotaoSalvarVendaSalario();
+  await carregarSalario();
+});
+
+bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
+  e.preventDefault();
+  salarioPagamentoErroElemento.hidden = true;
+
+  const valor = parseMoney(salarioPagamentoValorCampo.value);
+  const data = salarioPagamentoDataCampo.value;
+  const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
+
+  if (!valor || valor <= 0) {
+    salarioPagamentoErroElemento.textContent = 'Informe um valor válido.';
+    salarioPagamentoErroElemento.hidden = false;
+    return;
+  }
+
+  const { error } = await supabase.from(SALARIO_TABELA).insert({ tipo: 'pagamento', valor, data, descricao });
+
+  if (error) {
+    salarioPagamentoErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
+    salarioPagamentoErroElemento.hidden = false;
+    return;
+  }
+
+  salarioPagamentoFormularioElemento.reset();
+  salarioPagamentoDataCampo.value = hojeISO();
+  salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
+  await carregarSalario();
+});
 
 // ===================== CONTAS A PAGAR =====================
 
@@ -2900,6 +3078,16 @@ function executarTestes() {
     });
     igual(totalAtrasadasNoResumoSemanal(pendencias, '2026-11-28'), 200);
   });
+  teste('Salário — vendas somam e pagamentos subtraem', () => {
+    igual(calcularSaldoSalario([{ tipo: 'venda', valor: 80 }, { tipo: 'pagamento', valor: 30 }]), 50);
+  });
+  teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
+    const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
+    const ultimos = ultimosLancamentosSalario(historico);
+    igual(ultimos.length, 50);
+    igual(ultimos[0].data, '2026-10-28');
+    igual(calcularSaldoSalario(Array.from({ length: 51 }, () => ({ tipo: 'venda', valor: 10 }))), 510);
+  });
   teste('Contas a Pagar — soma ocorrências selecionadas sem alterar pagamento', () => {
     igual(somarValoresSelecionados([{ valor: 100.15 }, { valor: 20.2 }]), 120.35);
   });
@@ -3069,7 +3257,7 @@ function executarTestes() {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
-    const ids = ['caixa-casa-saldo-apos-aluguel', 'contas-pagar-total-semana-atual', 'fiado-total'];
+    const ids = ['caixa-casa-saldo-apos-aluguel', 'salario-saldo', 'contas-pagar-total-semana-atual', 'fiado-total'];
     ids.forEach((id) => {
       const valor = document.getElementById(id);
       igual(valor.parentElement.classList.contains('saldo-semana-item'), true);
@@ -3088,10 +3276,12 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — Salário hoje fica no topo como badge e não há mais painel do Salário', () => {
+  teste('Interface — Salário hoje fica no topo como badge e o painel do Salário tem as abas Vendas Hoje e Pagamento', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .salario-hoje-badge').length, 2);
-    igual(document.getElementById('view-salario'), null);
-    igual(document.querySelector('[data-nav="salario"]'), null);
+    igual(Boolean(document.querySelector('[data-nav="salario"]')), true);
+    igual(Boolean(document.getElementById('salario-venda-formulario') && document.getElementById('salario-pagamento-formulario')), true);
+    igual(document.getElementById('salario-pagar-tudo').type, 'button');
+    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
     igualJson(dadosVendaEsquecida(0, '2026-11-02'), {
@@ -3222,10 +3412,10 @@ function executarTestes() {
     igual(Boolean(document.getElementById('salario-aviso-dias-sem-venda-data')
       && document.getElementById('salario-aviso-dias-sem-venda-valor')), true);
   });
-  teste('Interface — Caixa possui ação para excluir lançamentos', () => {
+  teste('Interface — Caixa e Salário possuem ação para excluir lançamentos', () => {
     const fixture = document.createElement('div');
-    fixture.innerHTML = '<button class="caixa-casa-excluir-lancamento"></button>';
-    igual(fixture.querySelectorAll('.caixa-casa-excluir-lancamento').length, 1);
+    fixture.innerHTML = '<button class="caixa-casa-excluir-lancamento"></button><button class="salario-excluir-lancamento"></button>';
+    igual(fixture.querySelectorAll('.caixa-casa-excluir-lancamento, .salario-excluir-lancamento').length, 2);
   });
   teste('Interface — seleção de Contas a Pagar possui barra e ação de limpar', () => {
     igual(Boolean(document.getElementById('contas-pagar-selecao-barra') && document.getElementById('contas-pagar-selecao-limpar')), true);
