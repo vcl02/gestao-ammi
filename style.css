@@ -1374,7 +1374,7 @@ input[readonly] {
     padding: 32px var(--espaco-pagina) 48px;
   }
 
-  /* Faixa do topo: CNPJ e os três blocos da InfinitePay juntos, à esquerda */
+  /* Faixa do topo: os três blocos da InfinitePay à esquerda e o CNPJ à direita */
   .desktop-cabecalho {
     display: flex;
     align-items: center;
@@ -1383,9 +1383,13 @@ input[readonly] {
     min-height: 76px;
   }
 
+  /* margin-left: auto empurra para a direita; a margem da direita deixa livres
+     os botões Atualizar e Sair (36px cada + folgas) */
   .desktop-empresa {
     display: block;
-    margin: 0;
+    margin: 0 96px 0 auto;
+    /* No topo da faixa, na mesma altura dos botões Atualizar e Sair */
+    align-self: flex-start;
     line-height: 36px;
     font-size: var(--fonte-titulo);
     color: var(--texto);
