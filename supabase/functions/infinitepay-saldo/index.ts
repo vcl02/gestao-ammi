@@ -15,13 +15,14 @@
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
 // lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
+// A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
@@ -58,6 +59,11 @@ const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 // Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
 // o valor do líquido do dia antes de calcular o salário.
 const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
+// Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
+// (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
+const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
+const TABELA_FIADO = 'fiado_lancamentos';
+const TABELA_FIADO_PENDENTES = 'fiado_pix_pendentes';
 const TABELA_SALARIO = 'salario_lancamentos';
 // Pagamentos do empréstimo da InfinitePay aparecem no extrato com este tipo, saindo da conta.
 const EMPRESTIMO_TIPO_EXTRATO = 'Emprestimo Inteligente';
@@ -614,6 +620,7 @@ async function sincronizarPixDaGerente() {
     return { estado: 'formato_desconhecido', formato };
   }
   const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
+  const fiado = await lancarPixDoFiado(corpo.data);
   if (pix.length) {
     const linhas = pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
       tipo: item.tipo,
@@ -628,7 +635,94 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fora_das_vendas: pixForaDasVendasPorDia(corpo.data) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data) };
+}
+
+// O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
+// quem não deve fica de fora; quitou exato ou valor quebrado (com centavos, ex.: 15,43) abate
+// sozinho; valor redondo (10,00, 15,00...) que não quita espera o Victor confirmar ou ignorar.
+function destinoPixDoFiado(centavos: number, saldo: number) {
+  const saldoCentavos = Math.round(saldo * 100);
+  if (saldoCentavos <= 0) return null;
+  if (centavos === saldoCentavos || centavos % 100 !== 0) return 'abater';
+  return 'confirmar';
+}
+
+// Lê os Pix recebidos de clientes do Fiado (por pix_nome) feitos a partir de FIADO_PIX_DESDE, em
+// ordem de data: grava o pagamento (origem 'pix:<id>') ou o pendente para o Victor confirmar.
+// Pix já vistos (em fiado_pix_pendentes, em qualquer situação) nunca são tratados de novo.
+// Devolve quantos Pix novos foram tratados; uma falha aqui não derruba os Pix do Salário.
+async function lancarPixDoFiado(itens: any[]) {
+  const { data: clientes, error } = await admin.from(TABELA_CLIENTES).select('nome, pix_nome').not('pix_nome', 'is', null);
+  if (error) {
+    console.error('fiado clientes', error.message);
+    return 'erro';
+  }
+  const nomePorTitulo = new Map((clientes ?? []).map((cliente: any) => [normalizarNome(`Pix ${cliente.pix_nome}`), cliente.nome]));
+  const desde = Date.parse(FIADO_PIX_DESDE);
+  const pix = itens
+    .filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
+      && nomePorTitulo.has(normalizarNome(item?.title)) && Date.parse(item?.dateTime) >= desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime));
+  if (!pix.length) return 0;
+
+  const [lancados, pendentes] = await Promise.all([
+    admin.from(TABELA_FIADO).select('pessoa_nome, tipo, valor, origem'),
+    admin.from(TABELA_FIADO_PENDENTES).select('id'),
+  ]);
+  if (lancados.error || pendentes.error) {
+    console.error('fiado leitura', lancados.error?.message ?? pendentes.error?.message);
+    return 'erro';
+  }
+  const linhasLancadas: any[] = lancados.data ?? [];
+  const vistos = new Set([
+    ...linhasLancadas.filter((linha: any) => linha.origem).map((linha: any) => linha.origem),
+    ...(pendentes.data ?? []).map((linha: any) => `pix:${linha.id}`),
+  ]);
+  // Saldo e grafia de cada pessoa, pela chave em minúsculas (a mesma do app).
+  const saldos = new Map<string, number>();
+  const grafias = new Map<string, string>();
+  for (const linha of linhasLancadas) {
+    const chave = linha.pessoa_nome.trim().toLowerCase();
+    saldos.set(chave, (saldos.get(chave) ?? 0) + (linha.tipo === 'venda' ? 1 : -1) * Number(linha.valor));
+    if (!grafias.has(chave)) grafias.set(chave, linha.pessoa_nome);
+  }
+
+  let tratados = 0;
+  for (const item of pix) {
+    const origem = `pix:${item.id}`;
+    if (vistos.has(origem)) continue;
+    const nome: string = nomePorTitulo.get(normalizarNome(item.title));
+    const chave = nome.trim().toLowerCase();
+    const centavos = Math.round(Number(item.rawAmount));
+    const destino = destinoPixDoFiado(centavos, saldos.get(chave) ?? 0);
+    if (!destino) continue;
+    const linha = {
+      pessoa_nome: grafias.get(chave) ?? nome,
+      valor: centavos / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+    };
+    // Todo Pix tratado fica em fiado_pix_pendentes (o automático já como 'confirmado'): assim, se o
+    // Victor apagar o pagamento, o Pix não volta na próxima leitura.
+    let { error: erroGravar } = await admin.from(TABELA_FIADO_PENDENTES).upsert(
+      { ...linha, id: String(item.id), situacao: destino === 'abater' ? 'confirmado' : 'pendente' },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
+    if (!erroGravar && destino === 'abater') {
+      ({ error: erroGravar } = await admin.from(TABELA_FIADO).upsert(
+        { ...linha, tipo: 'pagamento', descricao: 'Pix', origem },
+        { onConflict: 'origem', ignoreDuplicates: true },
+      ));
+    }
+    if (erroGravar) {
+      console.error('fiado pix', erroGravar.message);
+      return 'erro';
+    }
+    if (destino === 'abater') saldos.set(chave, (saldos.get(chave) ?? 0) - centavos / 100);
+    tratados += 1;
+  }
+  return tratados;
 }
 
 // Lança no Empréstimo cada movimento "Empréstimo Inteligente" do extrato feito depois do último

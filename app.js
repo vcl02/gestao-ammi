@@ -25,6 +25,8 @@ const ROBERTA_TABLE = 'roberta_lancamentos';
 const FIADO_TABELA = 'fiado_lancamentos';
 // Clientes copiados da InfinitePay pela Edge Function; o app só lê, para sugerir nomes no Fiado.
 const FIADO_CLIENTES_TABELA = 'fiado_clientes';
+// Pix redondos de clientes que devem, gravados pela Edge Function para o Victor confirmar ou ignorar.
+const FIADO_PIX_PENDENTES_TABELA = 'fiado_pix_pendentes';
 const PERCENTUAL_COMISSAO = 0.15;
 // Teto mensal de comissão: custos da Isabella (~R$ 593) mais uma folga para ela.
 const TETO_COMISSAO_MES = 800;
@@ -421,6 +423,13 @@ function nomesDistintosFiado(lancamentos) {
 function sugestoesPessoaFiado(lancamentos, clientes) {
   const nomesClientes = clientes.filter((cliente) => cliente.ativo).map((cliente) => ({ pessoa_nome: cliente.nome }));
   return nomesDistintosFiado([...lancamentos, ...nomesClientes]);
+}
+
+// Ícone de conciliado na linha do pagamento que veio de um Pix do extrato (origem preenchida).
+function marcaConciliadoFiado(lancamento) {
+  return lancamento.origem
+    ? '<span class="fiado-conciliado" title="Conciliado com o Pix do extrato" aria-label="Conciliado com o Pix do extrato">✓</span>'
+    : '';
 }
 
 function calcularSaldoAposAluguel(saldoCaixa, valorAluguel) {
@@ -1197,6 +1206,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     if (lidos.error) return { ok: false, estado: 'erro' };
     // A mesma leitura do extrato pode ter abatido pagamentos do Empréstimo.
     if (pix?.emprestimo > 0) carregarContasPagar();
+    // E pode ter lançado (ou deixado para confirmar) Pix das clientes do Fiado.
+    if (pix?.fiado > 0) carregarFiado();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -2537,6 +2548,7 @@ const fiadoVendaFormularioElemento = document.getElementById('fiado-venda-formul
 const fiadoVendaErroElemento = document.getElementById('fiado-venda-erro');
 const fiadoVendaPessoaCampo = document.getElementById('fiado-venda-pessoa');
 const fiadoPessoasDatalistElemento = document.getElementById('fiado-pessoas-datalist');
+const fiadoPixPendentesListaElemento = document.getElementById('fiado-pix-pendentes-lista');
 const fiadoVendaValorCampo = document.getElementById('fiado-venda-valor');
 const fiadoVendaDataCampo = document.getElementById('fiado-venda-data');
 const fiadoVendaDescricaoCampo = document.getElementById('fiado-venda-descricao');
@@ -2553,10 +2565,12 @@ async function carregarFiado() {
   fiadoVendaDataCampo.value = fiadoVendaDataCampo.value || hojeISO();
   fiadoPagamentoDataCampo.value = fiadoPagamentoDataCampo.value || hojeISO();
 
-  const [{ data: lancamentos, error }, { data: clientes }] = await Promise.all([
+  const [{ data: lancamentos, error }, { data: clientes }, { data: pixPendentes }] = await Promise.all([
     supabase.from(FIADO_TABELA).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from(FIADO_CLIENTES_TABELA).select('nome, ativo'),
+    supabase.from(FIADO_PIX_PENDENTES_TABELA).select('*').eq('situacao', 'pendente').order('data'),
   ]);
+  exibirPixPendentesFiado(pixPendentes || []);
 
   if (error) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar fiado.</li>`;
@@ -2604,7 +2618,7 @@ async function carregarFiado() {
         return `
         <li class="lancamento-item">
           <div class="lancamento-info">
-            <span class="lancamento-desc">${descricao}</span>
+            <span class="lancamento-desc">${descricao}${marcaConciliadoFiado(lancamento)}</span>
             <span class="lancamento-data">${formatDataBR(lancamento.data)}</span>
           </div>
           <span class="lancamento-valor ${pagamento ? 'positivo' : 'negativo'}">${pagamento ? '− ' : ''}${formatMoney(lancamento.valor)}</span>
@@ -2633,6 +2647,43 @@ async function carregarFiado() {
 
   fiadoTotalElemento.textContent = formatMoney(round2(totalGeral));
 }
+
+// Lista os Pix redondos que esperam confirmação, com os botões Abater e Ignorar.
+function exibirPixPendentesFiado(pendentes) {
+  fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
+  fiadoPixPendentesListaElemento.innerHTML = pendentes.map((pix) => `
+    <li class="lancamento-item">
+      <div class="lancamento-info">
+        <span class="lancamento-desc">Pix de ${pix.pessoa_nome}</span>
+        <span class="lancamento-data">${formatDataBR(pix.data)} · é pagamento do fiado?</span>
+      </div>
+      <span class="lancamento-valor positivo">${formatMoney(pix.valor)}</span>
+      <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
+      <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}">Ignorar</button>
+    </li>
+  `).join('');
+}
+
+// Abater grava o pagamento (com a origem do Pix, que dá o ✓) e marca o Pix como confirmado;
+// Ignorar só marca, para ele não voltar a aparecer.
+fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
+  const botao = e.target.closest('.fiado-pix-abater-botao, .fiado-pix-ignorar-botao');
+  if (!botao) return;
+  botao.disabled = true;
+  const abater = botao.classList.contains('fiado-pix-abater-botao');
+  const { data: pix, error: erroBusca } = await supabase.from(FIADO_PIX_PENDENTES_TABELA).select('*').eq('id', botao.dataset.id).single();
+  let error = erroBusca;
+  if (!error && abater) {
+    ({ error } = await supabase.from(FIADO_TABELA).insert({
+      pessoa_nome: pix.pessoa_nome, tipo: 'pagamento', valor: pix.valor, data: pix.data, descricao: 'Pix', origem: `pix:${pix.id}`,
+    }));
+  }
+  if (!error) {
+    ({ error } = await supabase.from(FIADO_PIX_PENDENTES_TABELA).update({ situacao: abater ? 'confirmado' : 'ignorado' }).eq('id', pix.id));
+  }
+  if (error) alert('Erro ao salvar. Tente novamente.');
+  await carregarFiado();
+});
 
 fiadoListaPessoasElemento.addEventListener('click', async (e) => {
   const removerBotao = e.target.closest('.fiado-remover-lancamento-botao');
@@ -3361,6 +3412,10 @@ function executarTestes() {
     igualJson(sugestoesPessoaFiado([{ pessoa_nome: 'bruna frameschi' }], [
       { nome: 'Bruna Frameschi', ativo: true }, { nome: 'Rose', ativo: true }, { nome: 'Inativa', ativo: false },
     ]), ['bruna frameschi', 'Rose']);
+  });
+  teste('Fiado — só o pagamento que veio de um Pix leva o ícone de conciliado', () => {
+    igual(marcaConciliadoFiado({ origem: 'pix:123' }).includes('fiado-conciliado'), true);
+    igual(marcaConciliadoFiado({ origem: null }), '');
   });
   teste('Fiado — normaliza a chave do nome sem alterar a grafia exibida', () => {
     igual(chavePessoaFiado('  Darnel  '), 'darnel');
