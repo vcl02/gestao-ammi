@@ -155,6 +155,30 @@ function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago, 
   return lancamentos;
 }
 
+// Saldo devido à gerente: comissões (vendas) menos pagamentos. Negativo = pago adiantado.
+function calcularSaldoSalario(lancamentos) {
+  return round2(lancamentos.reduce((acc, item) => {
+    return acc + (item.tipo === 'venda' ? Number(item.valor) : -Number(item.valor));
+  }, 0));
+}
+
+// Quanto pagar agora: o saldo que já estava devido (pagamento parcial de antes, ou adiantamento
+// se negativo) mais a comissão das vendas do dia que ainda não foram registradas.
+function valorDevidoSalario(saldoAtual, restanteDoDia) {
+  return round2(saldoAtual + restanteDoDia);
+}
+
+// Aviso amarelo do painel Pagamento: venda nova depois do pagamento, valor que ficou faltando
+// ou pagamento adiantado. Vazio quando está tudo em dia.
+function avisoPagamentoSalario({ devido, baseRestante, jaRegistrado }) {
+  if (jaRegistrado && baseRestante > 0) {
+    return `⚠ Vendeu mais ${formatMoney(baseRestante)} depois do último pagamento. Falta pagar ${formatMoney(Math.max(devido, 0))}.`;
+  }
+  if (devido > 0 && baseRestante <= 0) return `⚠ Falta pagar ${formatMoney(devido)}.`;
+  if (devido < 0) return `⚠ Pago adiantado: ${formatMoney(-devido)}, que desconta dos próximos dias.`;
+  return '';
+}
+
 // Texto de uma consulta de vendas da InfinitePay que não deu certo (sessão vencida, erro...).
 function textoErroVendasInfinitepay(resposta) {
   return INFINITEPAY_MENSAGENS[resposta?.estado] || INFINITEPAY_MENSAGENS.erro;
@@ -954,6 +978,8 @@ let salarioVendasHoje = null;
 let salarioVendasDoPainel = null;
 // Vendas do Salário já gravadas (uma por pagamento registrado), para achar as da data do painel.
 let salarioVendasHistoricas = [];
+// Saldo devido à gerente em todo o histórico (comissões − pagamentos); negativo é pagamento adiantado.
+let salarioSaldoAtual = 0;
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1012,17 +1038,15 @@ function exibirSalarioHoje() {
 
   const situacao = situacaoDoPainelPagamento(data, resposta.liquido);
   salarioHojeValorElemento.textContent = formatMoney(situacao.salario);
-  const podeRegistrar = situacao.baseRestante > 0;
-  if (situacao.jaRegistrado && podeRegistrar) {
-    salarioHojeAvisoElemento.textContent = `⚠ Vendeu mais ${formatMoney(situacao.baseRestante)} depois do último pagamento. Registre de novo para pagar o restante.`;
-    salarioHojeAvisoElemento.hidden = false;
-  }
-  salarioPagamentoValorCampo.value = podeRegistrar ? formatarValorCampo(situacao.restante) : '';
-  salarioPagamentoSalvarElemento.disabled = !podeRegistrar;
-  if (podeRegistrar) salarioPagamentoSalvarElemento.textContent = 'Salvar';
-  else salarioPagamentoSalvarElemento.textContent = situacao.jaRegistrado ? 'Pagamento do dia registrado ✓' : 'Sem vendas no dia';
+  const devido = valorDevidoSalario(salarioSaldoAtual, situacao.restante);
+  const aviso = avisoPagamentoSalario({ devido, baseRestante: situacao.baseRestante, jaRegistrado: situacao.jaRegistrado });
+  salarioHojeAvisoElemento.textContent = aviso;
+  salarioHojeAvisoElemento.hidden = !aviso;
+  // Sempre dá para salvar: paga o que falta, ou adianta (o saldo fica negativo).
+  salarioPagamentoValorCampo.value = devido > 0 ? formatarValorCampo(devido) : '';
+  salarioPagamentoSalvarElemento.disabled = false;
+  salarioPagamentoSalvarElemento.textContent = 'Salvar';
 }
-
 
 // Busca na InfinitePay o líquido vendido hoje, para o Vendas hoje do topo (e o painel, se estiver em hoje).
 async function carregarVendasHojeInfinitepay() {
@@ -1082,12 +1106,17 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
   salarioPagamentoValorCampo.value = valorAntes;
   if (vendas?.estado !== 'ok') return;
   const { baseRestante } = situacaoDoPainelPagamento(data, vendas.liquido);
-  if (baseRestante <= 0) {
-    await carregarSalario();
-    return;
+  const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
+  let erro = null;
+  if (baseRestante > 0) {
+    erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado, descricao);
+  } else if (valorDigitado > 0) {
+    // Sem venda nova: grava só o pagamento (o que ficou faltando, ou adiantamento).
+    const { error } = await supabase.from(SALARIO_TABELA).insert({ tipo: 'pagamento', valor: round2(valorDigitado), data, descricao });
+    if (error) erro = 'Erro ao salvar. Tente novamente.';
+  } else {
+    erro = 'Informe o valor pago.';
   }
-
-  const erro = await registrarPagamentoDoDia(baseRestante, data, valorDigitado, salarioPagamentoDescricaoCampo.value.trim());
   if (erro) {
     salarioPagamentoErroElemento.textContent = erro;
     salarioPagamentoErroElemento.hidden = false;
@@ -1262,6 +1291,7 @@ async function carregarSalario() {
   }
 
   salarioComissaoPorMes = somarComissoesPorMes(lancamentos);
+  salarioSaldoAtual = calcularSaldoSalario(lancamentos);
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
@@ -3034,6 +3064,19 @@ function executarTestes() {
     igualJson(depois, { salario: 76.08, baseRestante: 100, restante: 15, jaRegistrado: true });
     igualJson(situacaoSalarioHoje(407.23, vendaGravada, 61.08, '2026-12-01'), { salario: 61.08, baseRestante: 0, restante: 0, jaRegistrado: true });
     igual(situacaoSalarioHoje(507.23, vendaGravada, 800, '2026-12-01').restante, 0);
+  });
+  teste('Salário — pagamento parcial fica pendente e pagamento a mais vira adiantamento', () => {
+    // 13,20 de comissão, 13,00 pagos: sobram 0,20 para o próximo pagamento.
+    const saldo = calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]);
+    igual(saldo, 0.2);
+    igual(valorDevidoSalario(saldo, 0), 0.2);
+    igual(avisoPagamentoSalario({ devido: 0.2, baseRestante: 0, jaRegistrado: true }), `⚠ Falta pagar ${formatMoney(0.2)}.`);
+    // No dia seguinte, os 0,20 somam com o salário novo.
+    igual(valorDevidoSalario(saldo, 15), 15.2);
+    // Pagou 20 a mais: fica negativo e desconta do próximo salário.
+    igual(valorDevidoSalario(-20, 15), -5);
+    igual(avisoPagamentoSalario({ devido: -20, baseRestante: 0, jaRegistrado: true }).includes('adiantado'), true);
+    igual(avisoPagamentoSalario({ devido: 0, baseRestante: 0, jaRegistrado: true }), '');
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
