@@ -644,7 +644,6 @@ input[readonly] {
 }
 
 .rotulo-com-alternador {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -666,13 +665,16 @@ input[readonly] {
 
 /* Grade de colunas iguais: todas as opções têm a largura da maior palavra,
    e o indicador (1/2 ou 1/3 da largura) cobre a opção inteira */
-/* Na mesma linha do rótulo Valor, à direita, centrado nela. Fica absoluto para
-   não deixar a linha mais alta: o Valor fica na mesma altura dos outros painéis */
+/* O seletor pequeno fica colado no canto superior direito do card, a 8px da
+   borda. Absoluto, não mexe na altura da linha do Valor */
+.bloco:has(> .rotulo-com-alternador) {
+  position: relative;
+}
+
 .alternador-mini {
   position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
+  top: var(--espaco-item);
+  right: var(--espaco-item);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -681,7 +683,7 @@ input[readonly] {
 }
 
 .alternador-mini label {
-  padding: 2px var(--espaco-item);
+  padding: var(--espaco-minimo) var(--espaco-item);
   font-size: var(--fonte-minuscula);
   white-space: nowrap;
 }
