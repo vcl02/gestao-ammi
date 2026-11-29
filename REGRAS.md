@@ -146,14 +146,15 @@ A Home (mobile) e o topo do desktop mostram o **Saldo InfinitePay** (saldo da co
 num bloco em destaque. O botão de atualizar fica ao lado esquerdo do Sair, no
 mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
 
-- **Quando a InfinitePay é consultada:** só **uma vez ao abrir o app** (a
-  primeira tela depois do login ou de recarregar a página) e no **botão de
-  atualizar**, para não ser bloqueado por excesso de chamadas. Trocar de tela
-  usa o que já foi lido. Cada consulta busca o saldo (com A receber e Cartão) e
+- **Quando a InfinitePay é consultada:** ao abrir o app, ao trocar de tela e ao
+  voltar para a aba (ou reabrir o app instalado), mas **no máximo uma vez a cada
+  5 minutos** (`INFINITEPAY_INTERVALO_MINIMO_MS`), para não ser bloqueado por
+  excesso de chamadas. Dentro desse intervalo, a tela usa o que já foi lido. O
+  **botão de atualizar** sempre consulta e reinicia a contagem. Sair do app
+  zera a contagem. Cada consulta busca o saldo (com A receber e Cartão) e
   sincroniza o Salário (Pix da gerente e vendas). Fora disso, só chamam a
   InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
-  pagamentos não registrados (que busca as vendas do dia mostrado). Não há
-  consulta por tempo, cron nem ao voltar para a aba.
+  pagamentos não registrados. Não há consulta por tempo nem cron.
 
 - **Desconto em Contas a Pagar:** do mesmo jeito que o Caixa Casa abate o
   primeiro aluguel aberto, o Saldo é descontado do **primeiro número** do card
@@ -380,7 +381,7 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Pagamentos e vendas automáticos
 
-Ao abrir o app ou ao tocar em atualizar (veja *Quando a InfinitePay é
+Em cada consulta à InfinitePay (veja *Quando a InfinitePay é
 consultada* em [Saldo da InfinitePay](#saldo-da-infinitepay)), o app sincroniza o
 Salário com a InfinitePay (uma sincronização por vez):
 

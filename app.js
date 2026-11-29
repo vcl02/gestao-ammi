@@ -726,12 +726,21 @@ function abrirTelaInicialAposLogin() {
   showView('home');
 }
 
-// A InfinitePay só é consultada uma vez ao abrir o app (primeira tela depois do login) e no botão
-// de atualizar, para não ser bloqueado por excesso de chamadas. Trocar de tela usa o que já foi lido.
-let infinitepayJaConsultada = false;
-function consultarInfinitepayAoAbrir() {
-  if (infinitepayJaConsultada) return;
-  infinitepayJaConsultada = true;
+// A InfinitePay é consultada ao abrir o app, ao trocar de tela e ao voltar para a aba, mas no máximo
+// uma vez a cada 5 minutos, para não ser bloqueado por excesso de chamadas. O botão de atualizar
+// sempre consulta.
+const INFINITEPAY_INTERVALO_MINIMO_MS = 5 * 60 * 1000;
+let infinitepayUltimaConsultaMs = null;
+
+// Diz se já passou o intervalo mínimo desde a última consulta (ou se nunca consultou).
+function infinitepayPodeConsultar(ultimaConsultaMs, agoraMs) {
+  return ultimaConsultaMs === null || agoraMs - ultimaConsultaMs >= INFINITEPAY_INTERVALO_MINIMO_MS;
+}
+
+// Consulta saldo e sincroniza o Salário, se a última consulta já tiver mais de 5 minutos.
+function consultarInfinitepaySePrecisar() {
+  if (!infinitepayPodeConsultar(infinitepayUltimaConsultaMs, Date.now())) return;
+  infinitepayUltimaConsultaMs = Date.now();
   carregarSaldoInfinitepay();
   sincronizarSalarioComInfinitepay();
 }
@@ -745,14 +754,20 @@ function showView(name) {
   gradeDesktopElemento.hidden = !logado;
   if (!logado) limparSelecaoContasPagar();
   // Depois de sair, o próximo login consulta de novo.
-  if (name === 'login') infinitepayJaConsultada = false;
+  if (name === 'login') infinitepayUltimaConsultaMs = null;
 
   if (name === 'caixa-casa' || name === 'home') carregarCaixaCasa();
   if (name === 'salario' || name === 'home') carregarSalario();
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
-  if (logado) consultarInfinitepayAoAbrir();
+  if (logado) consultarInfinitepaySePrecisar();
 }
+
+// Ao voltar para a aba (ou reabrir o app instalado), consulta de novo se já passou o intervalo.
+document.addEventListener('visibilitychange', () => {
+  // A grade só aparece com alguém logado (fora do login e dos testes).
+  if (document.visibilityState === 'visible' && !gradeDesktopElemento.hidden) consultarInfinitepaySePrecisar();
+});
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
   el.addEventListener('click', () => showView(el.dataset.nav));
@@ -2827,6 +2842,7 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
     infinitepaySaldoBotoes.forEach((saldo) => { saldo.querySelector('.infinitepay-saldo-valor').textContent = '…'; });
     infinitepayReceberBlocos.forEach((bloco) => { bloco.querySelector('.infinitepay-receber-valor').textContent = '…'; });
     try {
+      infinitepayUltimaConsultaMs = Date.now();
       await Promise.all([carregarSaldoInfinitepay(), carregarVendasHojeInfinitepay()]);
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
@@ -3590,6 +3606,12 @@ function executarTestes() {
     // Dinheiro que entra depois não cobre a conta que vence antes.
     igual(contasPagarCobertas([{ data: '2026-11-29', valor: 600 }], 568.95, acumulado), false);
     igual(contasPagarCobertas([], null, null), true);
+  });
+  teste('InfinitePay — nova consulta só depois de 5 minutos da última', () => {
+    const agora = Date.parse('2026-11-29T12:00:00Z');
+    igual(infinitepayPodeConsultar(null, agora), true);
+    igual(infinitepayPodeConsultar(agora - 4 * 60 * 1000, agora), false);
+    igual(infinitepayPodeConsultar(agora - 5 * 60 * 1000, agora), true);
   });
   teste('Contas a Pagar — pagamento da gerente devido hoje sai do saldo antes das contas', () => {
     const pendencias = [{ data: '2026-11-29', valor: 350 }, { data: '2026-11-30', valor: 314.53 }];
