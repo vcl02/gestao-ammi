@@ -341,13 +341,12 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Painel Pagamento
 
-- **Salário hoje** (no lugar do antigo *Saldo da conta*): 15% (com o teto) do
-  **líquido vendido hoje** na InfinitePay. Sessão vencida ou erro aparecem no
+- **Salário do dia** (no lugar do antigo *Saldo da conta*, só o valor, sem
+  rótulo embaixo): 15% (com o teto) do **líquido vendido no dia** na InfinitePay. Sessão vencida ou erro aparecem no
   lugar do valor.
 - **Formulário:** **Valor**, **Data** e **Descrição** (vem `Pagamento`, como
   nos outros formulários, e pode ser mudada; vazia grava `Pagamento`). A data vem com hoje e pode ser
-  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay e o
-  rótulo vira *Salário de dd/mm/aaaa*. O valor vem pré-preenchido com o que
+  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay. O valor vem pré-preenchido com o que
   falta pagar no dia e pode ser mudado (pagar menos, ou `0` para só registrar a
   venda). O botão *Salvar* busca de novo as vendas do dia e
   grava, numa só requisição, a **venda** ainda não registrada (comissão em
