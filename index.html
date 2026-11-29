@@ -94,7 +94,7 @@
         <span class="menu-subtitulo">Salário de hoje da gerente</span>
       </button>
       <button class="menu-opcao" data-nav="contas-pagar">
-        <span class="menu-titulo">Contas a Pagar</span>
+        <span class="menu-titulo">Contas</span>
         <span class="menu-subtitulo">Mensal ou parcelado</span>
       </button>
       <button class="menu-opcao" data-nav="fiado">
@@ -103,7 +103,7 @@
       </button>
     </nav>
 
-    <p class="empresa-cnpj">CNPJ 47.154.673/0001-60</p>
+    <p class="empresa-cnpj">47.154.673/0001-60</p>
   </main>
 
   <!-- ===================== DESKTOP: as duas lado a lado =====================
@@ -119,22 +119,25 @@
       <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sair"></use></svg>
     </button>
 
-    <p class="empresa-cnpj desktop-empresa">CNPJ 47.154.673/0001-60</p>
+    <!-- Cabeçalho do desktop: CNPJ e, logo ao lado, os blocos da InfinitePay -->
+    <div class="desktop-cabecalho">
+      <p class="empresa-cnpj desktop-empresa">47.154.673/0001-60</p>
 
-    <div class="infinitepay-blocos infinitepay-blocos-desktop">
-      <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
-        <span class="infinitepay-saldo-rotulo">Saldo</span>
-        <span class="infinitepay-saldo-valor">…</span>
-        <span class="infinitepay-validade" hidden></span>
-      </button>
-      <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
-        <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
-        <span class="infinitepay-receber-valor">…</span>
-      </button>
-      <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
-        <span class="infinitepay-saldo-rotulo">Vendas</span>
-        <span class="infinitepay-receber-valor">…</span>
-      </button>
+      <div class="infinitepay-blocos infinitepay-blocos-desktop">
+        <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
+          <span class="infinitepay-saldo-rotulo">Saldo</span>
+          <span class="infinitepay-saldo-valor">…</span>
+          <span class="infinitepay-validade" hidden></span>
+        </button>
+        <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
+          <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
+          <span class="infinitepay-receber-valor">…</span>
+        </button>
+        <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
+          <span class="infinitepay-saldo-rotulo">Vendas</span>
+          <span class="infinitepay-receber-valor">…</span>
+        </button>
+      </div>
     </div>
 
     <!-- ===================== CAIXA CASA =====================
@@ -159,7 +162,7 @@
           </span>
           <span class="saldo-semana-item">
             <span id="caixa-casa-saldo-total" class="saldo-valor-secundario">R$ 0,00</span>
-            <span class="saldo-rotulo">Total no caixa</span>
+            <span class="saldo-rotulo">Total</span>
           </span>
         </div>
         <!-- Rodapé: quanto do aluguel aberto já foi descontado do valor principal -->
@@ -187,7 +190,7 @@
 
       <!-- Histórico dos últimos lançamentos -->
       <details class="lista">
-        <summary>Últimos lançamentos</summary>
+        <summary>Últimos Lançamentos</summary>
         <ul id="caixa-casa-lista-lancamentos" class="lancamentos"></ul>
       </details>
     </section>
@@ -235,23 +238,23 @@
 
       <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
       <details class="lista">
-        <summary>Últimos lançamentos</summary>
+        <summary>Últimos Lançamentos</summary>
         <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
       </details>
     </section>
 
     <!-- ===================== CONTAS A PAGAR =====================
          Contas futuras: mensais (regra que se repete) ou parceladas (datas escolhidas). -->
-    <section id="view-contas-pagar" class="pagina painel" aria-label="Contas a Pagar" hidden>
+    <section id="view-contas-pagar" class="pagina painel" aria-label="Contas" hidden>
 
       <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
       <header class="barra-topo">
         <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
         </button>
-        <h1>Contas a Pagar</h1>
+        <h1>Contas</h1>
       </header>
-      <h2 class="painel-titulo">Contas a Pagar</h2>
+      <h2 class="painel-titulo">Contas</h2>
 
       <!-- Resumo: pago no mês no topo; pendências da semana em destaque e da seguinte -->
       <section class="saldo-bloco">
@@ -264,11 +267,11 @@
               <span id="contas-pagar-total-semana-atual" class="saldo-valor">R$ 0,00</span>
               <span id="contas-pagar-coberto" class="contas-pagar-coberto" title="Contas cobertas pelo Caixa Casa, Saldo e A receber" aria-label="Contas cobertas" hidden>✅</span>
             </span>
-            <span id="contas-pagar-rotulo-semana-atual" class="saldo-rotulo">Esta semana</span>
+            <span id="contas-pagar-rotulo-semana-atual" class="saldo-rotulo">Esta Semana</span>
           </span>
           <span class="saldo-semana-item">
             <span id="contas-pagar-total-proxima-semana" class="saldo-valor-secundario">R$ 0,00</span>
-            <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima semana</span>
+            <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima Semana</span>
             <span id="contas-pagar-abatimento-sobra" class="contas-pagar-abatimento-sobra" hidden></span>
           </span>
         </div>
@@ -326,12 +329,12 @@
         </details>
 
         <details class="lista">
-          <summary>Semanas fechadas</summary>
+          <summary>Semanas Fechadas</summary>
           <ul id="contas-pagar-lista-semanas-fechadas" class="lancamentos contas-pagar-lista-secao"></ul>
         </details>
 
         <details class="lista">
-          <summary>Contas cadastradas</summary>
+          <summary>Contas Cadastradas</summary>
           <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
         </details>
       </div>
@@ -355,7 +358,6 @@
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="fiado-total" class="saldo-valor">R$ 0,00</span>
-            <span class="saldo-rotulo">Total fiado</span>
           </span>
         </div>
       </section>

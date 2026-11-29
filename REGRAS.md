@@ -47,10 +47,11 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 
 ### Identificação da empresa
 
-O CNPJ da empresa, `47.154.673/0001-60`, aparece em texto discreto: no desktop,
-numa linha no topo acima dos três painéis, alinhada ao botão Sair, em
-tamanho do título dos painéis; no
-mobile, abaixo do menu da tela inicial. É só exibição, sem uso em cálculos.
+O CNPJ da empresa aparece só como número (`47.154.673/0001-60`, sem o prefixo
+"CNPJ"), em negrito e itálico: no desktop, na faixa do topo acima dos painéis,
+em tamanho do título, com os três blocos da InfinitePay (Saldo, Amanhã e
+Vendas) logo ao lado, à esquerda; no mobile, abaixo do menu da tela inicial.
+É só exibição, sem uso em cálculos.
 
 ### Integrações entre os módulos
 
@@ -106,7 +107,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado). No desktop as quatro colunas compartilham as
+quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado; na tela, Contas a Pagar aparece só como **Contas**). No desktop as quatro colunas compartilham as
 linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
 com a altura do maior. Nenhum painel tem abas grandes: o Fiado troca Venda e
 Pagamento por um seletor pequeno ao lado do Valor (como o Repetir/Dividir/Mensal
@@ -241,7 +242,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   aparecer, mas nunca aparece a mais.
 - **Sobra no segundo número:** com o check ativo, o que sobra do Saldo + todo o
   A receber depois de pagar o primeiro número é descontado do segundo número,
-  que ganha abaixo do rótulo a etiqueta *−R$ X da sobra*:
+  que ganha abaixo do rótulo a etiqueta *−R$ X Da Sobra*:
 
   ```
   sobra    = max(max(saldo_infinitepay, 0) + a_receber_total − primeiro_card, 0)
@@ -357,7 +358,7 @@ O card mostra dois valores:
   mesmo estilo da de Contas a Pagar mostra quanto foi descontado
   (*−R$ X do Aluguel*, que é `min(max(saldo, 0), aluguel)`); some quando não
   há aluguel aberto ou o caixa não tem saldo positivo.
-- **Total no caixa** — valor secundário, mostra o saldo original sem o
+- **Total** — valor secundário, mostra o saldo original sem o
   abatimento do aluguel.
 
 O aluguel usado nessa projeção segue a mesma definição de primeiro aluguel
@@ -412,9 +413,9 @@ Não há como alterar pela interface — mudar exige editar o código.
   vermelho, quando há pagamento adiantado, que desconta das próximas comissões.
   Um pagamento parcial deixa o resto no saldo (ex.: comissão de R$ 13,20, Pix de
   R$ 13,00 → R$ 0,20).
-- **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
+- **Linha abaixo:** *Pago Hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum pagamento hoje*.
-  Embaixo, só quando a gerente devolveu algo hoje: *Devolvido hoje: R$ X*
+  Embaixo, só quando a gerente devolveu algo hoje: *Devolvido Hoje: R$ X*
   (soma das devoluções com data de hoje).
 - **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
   mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão
@@ -425,7 +426,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
   **Descrição** (vem `Mercado`; vazia grava `Mercado`). **Salvar** grava só
   o pagamento, com valor maior que zero. Não grava venda.
-- **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
+- **Últimos Lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
   Pix automáticos aparecem com a descrição `Pagamento`; a venda automática, com
   `Vendas do dia` (ou `Loja fechada`).
 
@@ -888,12 +889,12 @@ mostrada até hoje:
 
 | Distância | Rótulo |
 |---|---|
-| 0 semanas | "Esta semana" |
-| 1 semana | "Próxima semana" |
+| 0 semanas | "Esta Semana" |
+| 1 semana | "Próxima Semana" |
 | 2+ semanas | "Em N semanas" |
 
 Isso existe porque, quando o card avança (ver abaixo), continuar chamando
-uma semana distante de "Esta semana" seria enganoso. O rótulo sempre diz a
+uma semana distante de "Esta Semana" seria enganoso. O rótulo sempre diz a
 verdade sobre quão longe está o que ele mostra.
 
 O primeiro número já sai com o Saldo InfinitePay descontado (ver [Saldo da
@@ -1269,7 +1270,7 @@ dinheiro? Lance também na maquininha.*
 
 ### Total geral
 
-O card do topo (`Total fiado`) é o saldo **líquido** de todas as pessoas: soma
+O card do topo (só o valor, sem rótulo) é o saldo **líquido** de todas as pessoas: soma
 das vendas menos soma dos pagamentos, sem filtro de data. O crédito de uma
 pessoa reduz o total, que pode ficar negativo se os créditos superarem as
 dívidas.

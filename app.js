@@ -1194,10 +1194,10 @@ function exibirSalarioHoje() {
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
   salarioHojeSituacaoElemento.textContent = salarioPagoHoje > 0
-    ? `Pago hoje: ${formatMoney(salarioPagoHoje)}`
+    ? `Pago Hoje: ${formatMoney(salarioPagoHoje)}`
     : 'Nenhum pagamento hoje';
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
-  salarioHojeDevolvidoElemento.textContent = `Devolvido hoje: ${formatMoney(salarioDevolvidoHoje)}`;
+  salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
   salarioHojeAvisoElemento.textContent = salarioAvisoSincronizacao;
   salarioHojeAvisoElemento.hidden = !salarioAvisoSincronizacao;
@@ -2064,8 +2064,8 @@ async function carregarContasPagar() {
     contasPagarPendenciasPrimeiroCard = [];
     contasPagarTotalSegundoCard = 0;
     atualizarAbatimentoInfinitepayContasPagar();
-    contasPagarRotuloSemanaAtualElemento.textContent = 'Esta semana';
-    contasPagarRotuloProximaSemanaElemento.textContent = 'Próxima semana';
+    contasPagarRotuloSemanaAtualElemento.textContent = 'Esta Semana';
+    contasPagarRotuloProximaSemanaElemento.textContent = 'Próxima Semana';
     return;
   }
 
@@ -2183,8 +2183,8 @@ async function carregarContasPagar() {
   }
 
   function rotuloDistanciaSemana(saltos) {
-    if (saltos === 0) return 'Esta semana';
-    if (saltos === 1) return 'Próxima semana';
+    if (saltos === 0) return 'Esta Semana';
+    if (saltos === 1) return 'Próxima Semana';
     return `Em ${saltos} semanas`;
   }
 
@@ -3046,7 +3046,7 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   abatimentoElemento.textContent = `−${formatMoney(abatimento)} do Saldo`;
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
   sobraElemento.hidden = abatimentoSobra <= 0;
-  sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} da sobra`;
+  sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
 }
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
@@ -3711,7 +3711,9 @@ function executarTestes() {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
-    const ids = ['caixa-casa-saldo-apos-aluguel', 'contas-pagar-total-semana-atual', 'fiado-total'];
+    // Fiado só tem o valor, sem rótulo embaixo
+    igual(document.getElementById('fiado-total').nextElementSibling, null);
+    const ids = ['caixa-casa-saldo-apos-aluguel', 'contas-pagar-total-semana-atual'];
     ids.forEach((id) => {
       const valor = document.getElementById(id);
       igual(valor.parentElement.classList.contains('saldo-semana-item'), true);
@@ -3788,8 +3790,9 @@ function executarTestes() {
     ]);
   });
   teste('Interface — CNPJ aparece no início do mobile e no topo do desktop', () => {
-    igual(document.querySelector('#view-home .empresa-cnpj').textContent, 'CNPJ 47.154.673/0001-60');
-    igual(document.querySelector('#grade-desktop > .desktop-empresa').textContent, 'CNPJ 47.154.673/0001-60');
+    igual(document.querySelector('#view-home .empresa-cnpj').textContent, '47.154.673/0001-60');
+    igual(document.querySelector('#grade-desktop .desktop-cabecalho > .desktop-empresa').textContent, '47.154.673/0001-60');
+    igual(document.querySelector('.desktop-cabecalho > .desktop-empresa + .infinitepay-blocos-desktop') !== null, true);
   });
   teste('Valores — janela de valor aceita zero só quando permitido', () => {
     igual(valorInformadoValido(0, true), true);
