@@ -108,8 +108,9 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
 quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado; na tela, Contas a Pagar aparece só como **Contas**). No desktop as quatro colunas compartilham as
-linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
-com a altura do maior. Nenhum painel tem abas grandes: o Fiado troca Venda e
+linhas (título, saldo, formulário, lista): os saldos e as listas começam na
+mesma altura, mas cada formulário tem a altura do próprio conteúdo (o Salvar vem
+logo depois do último campo). Nenhum painel tem abas grandes: o Fiado troca Venda e
 Pagamento por um seletor pequeno ao lado do Valor (como o Repetir/Dividir/Mensal
 de Contas a Pagar), e o formulário ocupa também a linha que era das abas.
 
@@ -1273,7 +1274,9 @@ dinheiro? Lance também na maquininha.*
 O card do topo (só o valor, sem rótulo) é o saldo **líquido** de todas as pessoas: soma
 das vendas menos soma dos pagamentos, sem filtro de data. O crédito de uma
 pessoa reduz o total, que pode ficar negativo se os créditos superarem as
-dívidas.
+dívidas. Abaixo do valor, uma linha diz quantas pessoas têm saldo devedor
+(*1 pessoa devendo*, *N pessoas devendo* ou *Ninguém devendo*); quem está
+zerado ou com crédito não conta.
 
 ### Exclusão
 

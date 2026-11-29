@@ -401,6 +401,13 @@ function calcularSaldoFiado(lancamentos) {
   }, 0));
 }
 
+// Frase do card do Fiado com quantas pessoas devem (saldo positivo).
+function textoPessoasDevendoFiado(saldos) {
+  const quantidade = saldos.filter((saldo) => saldo > 0).length;
+  if (quantidade === 0) return 'Ninguém devendo';
+  return quantidade === 1 ? '1 pessoa devendo' : `${quantidade} pessoas devendo`;
+}
+
 // Saldo negativo é crédito do cliente com a loja.
 function rotuloSaldoFiado(saldo) {
   return formatMoney(Math.abs(saldo));
@@ -2648,6 +2655,7 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
 // ===================== FIADO =====================
 
 const fiadoTotalElemento = document.getElementById('fiado-total');
+const fiadoPessoasDevendoElemento = document.getElementById('fiado-pessoas-devendo');
 const fiadoListaPessoasElemento = document.getElementById('fiado-lista-pessoas');
 const fiadoVendaFormularioElemento = document.getElementById('fiado-venda-formulario');
 const fiadoVendaErroElemento = document.getElementById('fiado-venda-erro');
@@ -2689,6 +2697,7 @@ async function carregarFiado() {
   if (pessoas.length === 0) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
     fiadoTotalElemento.textContent = formatMoney(0);
+    fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([]);
     fiadoPagamentoPessoaSeletorElemento.innerHTML = `<option value="">Nenhuma pessoa cadastrada</option>`;
     return;
   }
@@ -2751,6 +2760,7 @@ async function carregarFiado() {
   }).join('');
 
   fiadoTotalElemento.textContent = formatMoney(round2(totalGeral));
+  fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
 }
 
 // Lista os Pix redondos que esperam confirmação, com os botões Abater e Ignorar.
@@ -3728,6 +3738,11 @@ function executarTestes() {
   });
   teste('Interface — Caixa não possui mais duplicação explícita no Salário', () => {
     igual(Boolean(document.getElementById('caixa-casa-duplicar-salario')), false);
+  });
+  teste('Fiado — card conta só quem tem saldo devedor', () => {
+    igual(textoPessoasDevendoFiado([]), 'Ninguém devendo');
+    igual(textoPessoasDevendoFiado([10, 0, -5]), '1 pessoa devendo');
+    igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 pessoas devendo');
   });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
