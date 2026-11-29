@@ -166,19 +166,14 @@
         <span id="caixa-casa-abatimento-aluguel" class="caixa-casa-abatimento-aluguel" hidden></span>
       </section>
 
-      <!-- Tipo do lançamento: entrada ou saída -->
-      <div class="alternador">
-        <input type="radio" name="caixa-casa-tipo" id="caixa-casa-tipo-entrada" value="entrada" checked>
-        <label for="caixa-casa-tipo-entrada">Entrada</label>
-        <input type="radio" name="caixa-casa-tipo" id="caixa-casa-tipo-saida" value="saida">
-        <label for="caixa-casa-tipo-saida">Saída</label>
-        <span class="alternador-indicador"></span>
-      </div>
-
       <!-- Formulário de novo lançamento -->
       <form id="caixa-casa-formulario" class="bloco">
         <label for="caixa-casa-valor">Valor</label>
-        <input type="text" id="caixa-casa-valor" inputmode="decimal" placeholder="0,00" required>
+        <!-- Botão + / − define o tipo do lançamento (entrada ou saída) -->
+        <div class="caixa-casa-valor-linha">
+          <button type="button" id="caixa-casa-tipo-botao" class="caixa-casa-tipo-botao" data-tipo="entrada" aria-label="Entrada (toque para mudar para saída)" title="Entrada">+</button>
+          <input type="text" id="caixa-casa-valor" inputmode="decimal" placeholder="0,00" required>
+        </div>
 
         <label for="caixa-casa-data">Data</label>
         <input type="date" id="caixa-casa-data" required>

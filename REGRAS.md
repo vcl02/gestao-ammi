@@ -301,6 +301,10 @@ Controla o dinheiro retirado do caixa da loja e guardado fisicamente em casa.
 
 Cada lançamento é `entrada` ou `saida`, com valor, data e descrição.
 
+O formulário é um só. O tipo é escolhido no botão à esquerda do campo Valor:
+cada toque alterna entre **+ verde (entrada)** e **− vermelho (saída)**. Abre
+em entrada e mantém o último tipo escolhido depois de salvar.
+
 | Campo | Regra |
 |---|---|
 | `valor` | Obrigatório, maior que zero |
