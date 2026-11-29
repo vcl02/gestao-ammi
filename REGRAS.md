@@ -1188,7 +1188,7 @@ InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
 
 A mesma leitura do extrato que alimenta o Salário (ação `pagamentos_pix`, sem
 chamada extra à InfinitePay) olha os Pix **recebidos** cujo pagador é o
-`pix_nome` de uma cliente, feitos a partir de 29/11/2026 15:30 (os anteriores
+`pix_nome` de uma cliente, feitos a partir de 29/11/2026 11:00 (os anteriores
 foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 (regra do Victor):
 

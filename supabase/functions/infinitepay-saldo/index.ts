@@ -61,7 +61,7 @@ const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
 // Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
 // (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
-const FIADO_PIX_DESDE = '2026-11-29T15:30:00-03:00';
+const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
 const TABELA_FIADO = 'fiado_lancamentos';
 const TABELA_FIADO_PENDENTES = 'fiado_pix_pendentes';
 const TABELA_SALARIO = 'salario_lancamentos';
