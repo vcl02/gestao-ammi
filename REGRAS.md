@@ -358,7 +358,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   visual das outras colunas (não troca nada).
 - **Formulário (manual):** para pagamento ou desconto que **não** foi Pix
   (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
-  **Descrição** (vem `Pagamento`; vazia grava `Pagamento`). **Salvar** grava só
+  **Descrição** (vem `Mercado`; vazia grava `Mercado`). **Salvar** grava só
   o pagamento, com valor maior que zero. Não grava venda.
 - **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
   Pix automáticos aparecem com a descrição `Pix`; a venda automática, com

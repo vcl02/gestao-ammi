@@ -1002,6 +1002,8 @@ const salarioPagamentoErroElemento = document.getElementById('salario-pagamento-
 aplicarMascaraMoney(salarioPagamentoValorCampo);
 
 const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
+// Descrição que vem no formulário manual do painel Pagamento (descontos que não são Pix).
+const DESCRICAO_PADRAO_DESCONTO_SALARIO = 'Mercado';
 let salarioComissaoPorMes = new Map();
 // Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
 let salarioVendasHoje = null;
@@ -1122,7 +1124,7 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
     return;
   }
   const data = salarioPagamentoDataCampo.value || hojeISO();
-  const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
+  const descricao = salarioPagamentoDescricaoCampo.value.trim() || DESCRICAO_PADRAO_DESCONTO_SALARIO;
   const { error } = await supabase.from(SALARIO_TABELA).insert({ tipo: 'pagamento', valor: round2(valor), data, descricao });
   if (error) {
     salarioPagamentoErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
@@ -1130,7 +1132,7 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
     return;
   }
   salarioPagamentoValorCampo.value = '';
-  salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_PAGAMENTO_SALARIO;
+  salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_DESCONTO_SALARIO;
   await carregarSalario();
 });
 
@@ -3355,7 +3357,7 @@ function executarTestes() {
     igual(document.querySelectorAll('#view-salario .alternador-unico label').length, 1);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
-    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');
+    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');
     igual(document.getElementById('salario-venda-formulario'), null);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {
