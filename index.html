@@ -219,7 +219,14 @@
         </div>
       </section>
 
-      <!-- Formulário: pagamento do dia (padrão hoje), pré-preenchido com o que falta pagar -->
+      <!-- Aba única, só para manter o padrão visual das outras colunas -->
+      <div class="alternador alternador-abas alternador-unico">
+        <input type="radio" name="salario-aba" id="salario-aba-pagamento" checked>
+        <label for="salario-aba-pagamento">Pagamento</label>
+        <span class="alternador-indicador"></span>
+      </div>
+
+      <!-- Formulário: pagamento do dia (padrão hoje), pré-preenchido com o que está devido -->
       <form id="salario-pagamento-formulario" class="bloco">
         <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
 

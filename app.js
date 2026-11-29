@@ -168,15 +168,12 @@ function valorDevidoSalario(saldoAtual, restanteDoDia) {
   return round2(saldoAtual + restanteDoDia);
 }
 
-// Aviso amarelo do painel Pagamento: venda nova depois do pagamento, valor que ficou faltando
-// ou pagamento adiantado. Vazio quando está tudo em dia.
-function avisoPagamentoSalario({ devido, baseRestante, jaRegistrado }) {
-  if (jaRegistrado && baseRestante > 0) {
-    return `⚠ Vendeu mais ${formatMoney(baseRestante)} depois do último pagamento. Falta pagar ${formatMoney(Math.max(devido, 0))}.`;
-  }
-  if (devido > 0 && baseRestante <= 0) return `⚠ Falta pagar ${formatMoney(devido)}.`;
-  if (devido < 0) return `⚠ Pago adiantado: ${formatMoney(-devido)}, que desconta dos próximos dias.`;
-  return '';
+// Aviso amarelo do painel Pagamento: só quando vendeu mais depois de um pagamento do dia.
+// O que falta (ou o adiantado) aparece no valor grande, sem aviso.
+function avisoPagamentoSalario({ baseRestante, jaRegistrado }) {
+  return jaRegistrado && baseRestante > 0
+    ? `⚠ Vendeu mais ${formatMoney(baseRestante)} depois do último pagamento.`
+    : '';
 }
 
 // Texto de uma consulta de vendas da InfinitePay que não deu certo (sessão vencida, erro...).
@@ -1037,9 +1034,11 @@ function exibirSalarioHoje() {
   }
 
   const situacao = situacaoDoPainelPagamento(data, resposta.liquido);
-  salarioHojeValorElemento.textContent = formatMoney(situacao.salario);
   const devido = valorDevidoSalario(salarioSaldoAtual, situacao.restante);
-  const aviso = avisoPagamentoSalario({ devido, baseRestante: situacao.baseRestante, jaRegistrado: situacao.jaRegistrado });
+  // O valor grande é o que está devido agora (negativo = pago adiantado).
+  salarioHojeValorElemento.textContent = formatMoney(devido);
+  salarioHojeValorElemento.classList.toggle('negativo', devido < 0);
+  const aviso = avisoPagamentoSalario({ baseRestante: situacao.baseRestante, jaRegistrado: situacao.jaRegistrado });
   salarioHojeAvisoElemento.textContent = aviso;
   salarioHojeAvisoElemento.hidden = !aviso;
   // Sempre dá para salvar: paga o que falta, ou adianta (o saldo fica negativo).
@@ -3070,13 +3069,12 @@ function executarTestes() {
     const saldo = calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]);
     igual(saldo, 0.2);
     igual(valorDevidoSalario(saldo, 0), 0.2);
-    igual(avisoPagamentoSalario({ devido: 0.2, baseRestante: 0, jaRegistrado: true }), `⚠ Falta pagar ${formatMoney(0.2)}.`);
+    igual(avisoPagamentoSalario({ baseRestante: 0, jaRegistrado: true }), '');
+    igual(avisoPagamentoSalario({ baseRestante: 100, jaRegistrado: true }), `⚠ Vendeu mais ${formatMoney(100)} depois do último pagamento.`);
     // No dia seguinte, os 0,20 somam com o salário novo.
     igual(valorDevidoSalario(saldo, 15), 15.2);
     // Pagou 20 a mais: fica negativo e desconta do próximo salário.
     igual(valorDevidoSalario(-20, 15), -5);
-    igual(avisoPagamentoSalario({ devido: -20, baseRestante: 0, jaRegistrado: true }).includes('adiantado'), true);
-    igual(avisoPagamentoSalario({ devido: 0, baseRestante: 0, jaRegistrado: true }), '');
   });
   teste('Salário — lista mostra os 50 lançamentos mais recentes primeiro', () => {
     const historico = Array.from({ length: 51 }, (_, i) => ({ id: i, data: `2026-10-${String(i % 28 + 1).padStart(2, '0')}`, created_at: String(i) }));
@@ -3277,6 +3275,7 @@ function executarTestes() {
     igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Pagamento');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
+    igual(document.querySelectorAll('#view-salario .alternador-unico label').length, 1);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Pagamento');

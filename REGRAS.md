@@ -106,7 +106,9 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis (Caixa Casa, Pagamento, Contas a Pagar e Fiado).
+quatro painéis (Caixa Casa, Pagamento, Contas a Pagar e Fiado). No desktop as quatro colunas compartilham as
+linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
+com a altura do maior.
 
 ### Aplicação instalável
 
@@ -341,9 +343,13 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Painel Pagamento
 
-- **Salário do dia** (no lugar do antigo *Saldo da conta*, só o valor, sem
-  rótulo embaixo): 15% (com o teto) do **líquido vendido no dia** na InfinitePay. Sessão vencida ou erro aparecem no
-  lugar do valor.
+- **Valor grande** (no lugar do antigo *Saldo da conta*, sem rótulo embaixo):
+  o que está **devido agora**, igual ao valor pré-preenchido abaixo (ex.: R$ 0,20
+  depois de pagar R$ 13,00 de R$ 13,20). Negativo, em vermelho, quando há
+  pagamento adiantado. Sessão vencida ou erro aparecem no lugar do valor. O
+  salário do dia é 15% (com o teto) do **líquido vendido no dia** na InfinitePay.
+- **Aba única *Pagamento*** acima do formulário, só para manter o padrão
+  visual das outras colunas (não troca nada).
 - **Formulário:** **Valor**, **Data** e **Descrição** (vem `Pagamento`, como
   nos outros formulários, e pode ser mudada; vazia grava `Pagamento`). A data vem com hoje e pode ser
   trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay.
@@ -362,11 +368,10 @@ Não há como alterar pela interface — mudar exige editar o código.
   e o **pagamento** (com a descrição do campo), na data escolhida. Sem venda
   nova, grava só o pagamento (valor maior que zero). O pagamento de verdade é
   feito fora do app (no banco). O *Vendas hoje* do topo continua sempre em hoje.
-- **Aviso amarelo:** *⚠ Vendeu mais R$ X depois do último pagamento. Falta
-  pagar R$ Y.* quando as vendas do dia cresceram depois de um pagamento (gravar
-  cria outra venda só com a diferença; o dia pode ter várias vendas, sem
-  mudança no banco); *⚠ Falta pagar R$ Y.* quando sobrou saldo de um pagamento
-  parcial; *⚠ Pago adiantado: R$ Y…* quando o saldo está negativo.
+- **Aviso amarelo:** só *⚠ Vendeu mais R$ X depois do último pagamento.*,
+  quando as vendas do dia cresceram depois de um pagamento (gravar cria outra
+  venda só com a diferença; o dia pode ter várias vendas, sem mudança no
+  banco). O que falta ou o adiantado aparece só no valor grande.
 - **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
 
 ### Vendas da InfinitePay

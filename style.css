@@ -538,6 +538,17 @@ button[type="submit"]:disabled {
   margin-bottom: var(--espaco-pagina);
 }
 
+/* Alternador de uma aba só (Pagamento): o indicador ocupa a largura toda */
+.alternador-unico .alternador-indicador,
+.alternador-unico input:last-of-type:checked ~ .alternador-indicador {
+  width: calc(100% - 2 * var(--espaco-minimo));
+  transform: none;
+}
+
+.alternador-unico label {
+  cursor: default;
+}
+
 .rotulo-com-alternador {
   position: relative;
   display: flex;
@@ -1209,6 +1220,10 @@ button[type="submit"]:disabled {
     position: relative;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
+    /* Linha 1: CNPJ. Linhas 2 a 6: título, saldo, abas, formulário e lista de cada
+       painel, compartilhadas pelas 4 colunas (subgrid) para tudo ficar alinhado e
+       todos os formulários terem a altura do maior. */
+    grid-template-rows: auto auto minmax(160px, auto) 44px minmax(430px, auto) auto;
     gap: var(--espaco-secao);
     max-width: 1600px;
     margin: 0 auto;
@@ -1263,9 +1278,9 @@ button[type="submit"]:disabled {
   /* !important: no desktop todos os painéis aparecem, mesmo com o atributo hidden */
   .grade-desktop .painel {
     display: grid !important;
-    grid-template-rows: auto minmax(160px, auto) 44px minmax(430px, auto) auto;
+    grid-row: 2 / span 5;
+    grid-template-rows: subgrid;
     row-gap: var(--espaco-pagina);
-    align-self: start;
     max-width: none;
     margin: 0;
     padding: 0;
