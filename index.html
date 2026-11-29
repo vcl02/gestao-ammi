@@ -90,7 +90,7 @@
         <span class="menu-subtitulo">Dinheiro guardado em casa</span>
       </button>
       <button class="menu-opcao" data-nav="salario">
-        <span class="menu-titulo">Pagamento</span>
+        <span class="menu-titulo">Gastos Pessoais</span>
         <span class="menu-subtitulo">Salário de hoje da gerente</span>
       </button>
       <button class="menu-opcao" data-nav="contas-pagar">
@@ -192,18 +192,18 @@
       </details>
     </section>
 
-    <!-- ===================== SALÁRIO (painel "Pagamento") =====================
+    <!-- ===================== SALÁRIO (painel "Gastos Pessoais") =====================
          Pagamento da gerente: 15% das vendas do dia na InfinitePay. Vendas e Pix para a gerente entram sozinhos. -->
-    <section id="view-salario" class="pagina painel" aria-label="Pagamento" hidden>
+    <section id="view-salario" class="pagina painel" aria-label="Gastos Pessoais" hidden>
 
       <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
       <header class="barra-topo">
         <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
         </button>
-        <h1>Pagamento</h1>
+        <h1>Gastos Pessoais</h1>
       </header>
-      <h2 class="painel-titulo">Pagamento</h2>
+      <h2 class="painel-titulo">Gastos Pessoais</h2>
 
       <!-- Quanto está devido à gerente agora e quanto já foi pago hoje -->
       <section class="saldo-bloco">
@@ -215,13 +215,6 @@
         <p id="salario-hoje-situacao" class="salario-hoje-situacao"></p>
         <p id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></p>
       </section>
-
-      <!-- Aba única, só para manter o padrão visual das outras colunas -->
-      <div class="alternador alternador-abas alternador-unico">
-        <input type="radio" name="salario-aba" id="salario-aba-pagamento" checked>
-        <label for="salario-aba-pagamento">Gastos Pessoais</label>
-        <span class="alternador-indicador"></span>
-      </div>
 
       <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
       <form id="salario-pagamento-formulario" class="bloco">
@@ -283,28 +276,26 @@
         <span id="contas-pagar-abatimento-infinitepay" class="contas-pagar-abatimento-infinitepay" hidden></span>
       </section>
 
-      <!-- Tipo da conta: mensal (recorrente) ou parcelada -->
-      <div class="alternador">
-        <input type="radio" name="contas-pagar-tipo" id="contas-pagar-tipo-recorrente" value="recorrente" checked>
-        <label for="contas-pagar-tipo-recorrente">Mensal</label>
-        <input type="radio" name="contas-pagar-tipo" id="contas-pagar-tipo-parcelado" value="parcelado">
-        <label for="contas-pagar-tipo-parcelado">Parcelado</label>
-        <span class="alternador-indicador"></span>
-      </div>
-
       <!-- Formulário de nova conta -->
       <form id="contas-pagar-formulario" class="bloco">
         <div class="rotulo-com-alternador">
           <label for="contas-pagar-valor">Valor</label>
-          <div id="contas-pagar-valor-modo" class="alternador alternador-mini" hidden>
-            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-repetir" value="repetir" checked>
+          <!-- Modo: Repetir e Dividir criam conta parcelada; Mensal cria conta recorrente -->
+          <div id="contas-pagar-valor-modo" class="alternador alternador-mini alternador-triplo">
+            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-repetir" value="repetir">
             <label for="contas-pagar-valor-modo-repetir">Repetir</label>
             <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-dividir" value="dividir">
             <label for="contas-pagar-valor-modo-dividir">Dividir</label>
+            <input type="radio" name="contas-pagar-valor-modo" id="contas-pagar-valor-modo-mensal" value="mensal" checked>
+            <label for="contas-pagar-valor-modo-mensal">Mensal</label>
             <span class="alternador-indicador"></span>
           </div>
         </div>
         <input type="text" id="contas-pagar-valor" inputmode="decimal" placeholder="0,00" required>
+
+        <!-- Quantidade de parcelas: no Mensal fica travada em 1 -->
+        <label for="contas-pagar-quantidade-parcelas">Parcelas</label>
+        <input type="text" id="contas-pagar-quantidade-parcelas" inputmode="numeric" maxlength="2" placeholder="3" value="1" readonly>
 
         <!-- Mensal: data do primeiro vencimento -->
         <div id="contas-pagar-campo-data-unica">
@@ -312,13 +303,8 @@
           <input type="date" id="contas-pagar-data-inicio" required>
         </div>
 
-        <!-- Parcelado: quantidade e uma data por parcela -->
-        <div id="contas-pagar-campo-parcelas" hidden>
-          <label for="contas-pagar-quantidade-parcelas">Parcelas</label>
-          <input type="text" id="contas-pagar-quantidade-parcelas" inputmode="numeric" maxlength="2" placeholder="3">
-
-          <div id="contas-pagar-datas-parcelas"></div>
-        </div>
+        <!-- Repetir/Dividir: uma data por parcela -->
+        <div id="contas-pagar-datas-parcelas" hidden></div>
 
         <label for="contas-pagar-descricao">Descrição</label>
         <input type="text" id="contas-pagar-descricao" placeholder="Luz" required>

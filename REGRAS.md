@@ -106,9 +106,10 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis (Caixa Casa, Pagamento, Contas a Pagar e Fiado). No desktop as quatro colunas compartilham as
+quatro painéis (Caixa Casa, Gastos Pessoais, Contas a Pagar e Fiado). No desktop as quatro colunas compartilham as
 linhas (título, saldo, abas, formulário, lista): os formulários ficam todos
-com a altura do maior.
+com a altura do maior. Só o Fiado tem abas; nos outros três o formulário sobe
+e ocupa também a linha das abas.
 
 ### Aplicação instalável
 
@@ -246,7 +247,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   `primeiro_card` já tem o aluguel sem o Caixa Casa; a sobra do Caixa Casa não
   entra. Sem o check, o segundo número fica cheio e a etiqueta some.
 - **Pagamento da gerente na projeção:** o que está devido à gerente agora (o
-  valor grande do painel [Pagamento](#painel-pagamento), só se positivo) sai do
+  valor grande do painel [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) sai do
   Saldo **antes** das contas, como uma conta de hoje. Entra no check de
   cobertas (primeira da fila, data de hoje), na etiqueta *−R$ X do Saldo*
   (`saldo − devido`) e na sobra (`primeiro_card + devido`). Ele não aparece
@@ -364,7 +365,7 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
 pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. Tudo
-acontece no painel **Pagamento** (antes chamado Salário; o badge *Salário hoje*
+acontece no painel **Gastos Pessoais** (antes chamado Salário e depois Pagamento; o badge *Salário hoje*
 do topo saiu em 29/11/2026) e no aviso de pagamentos não registrados. Desde
 29/11/2026, as vendas do dia e os Pix para a gerente entram **sozinhos**, lidos
 da InfinitePay (veja [Pagamentos e vendas automáticos](#pagamentos-e-vendas-automáticos)).
@@ -400,7 +401,7 @@ novembro começou com comissão de 25% e, contando essas comissões, o teto já
 estava praticamente batido no dia 20.
 Não há como alterar pela interface — mudar exige editar o código.
 
-### Painel Pagamento
+### Painel Gastos Pessoais
 
 - **Valor grande** (sem rótulo embaixo): o que está **devido agora**, o saldo
   da gerente em todo o histórico (`Σ comissões − Σ pagamentos`). Negativo, em
@@ -416,8 +417,6 @@ Não há como alterar pela interface — mudar exige editar o código.
   Expirada*), sem repetir quando o Pix e as vendas falham pelo
   mesmo motivo. Nesse caso o valor grande mostra o que
   já está gravado.
-- **Aba única *Gastos Pessoais*** acima do formulário, só para manter o padrão
-  visual das outras colunas (não troca nada).
 - **Formulário (manual):** para pagamento ou desconto que **não** foi Pix
   (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
   **Descrição** (vem `Mercado`; vazia grava `Mercado`). **Salvar** grava só
@@ -499,7 +498,7 @@ o modal *Pagamentos não registrados*, começando pelo dia mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
 mostra *Vendas R$ X · salário R$ Y*, com o campo **Pagamento** pré-preenchido
-com o salário (editável, como no painel Pagamento). O botão *Registrar pagamento —
+com o salário (editável, como no painel Gastos Pessoais). O botão *Registrar pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
 cronológica. Com pagamento `0`, o botão diz *Registrar sem pagamento* e grava
 só a venda.
@@ -599,6 +598,11 @@ Isso existe porque nem toda conta parcelada segue um ritmo previsível —
 forçá-las num modelo de recorrência exigiria exceções demais.
 
 #### Fluxo
+
+No formulário não há abas: o tipo sai do seletor **Repetir / Dividir /
+Mensal** ao lado do Valor (padrão: Mensal). Repetir e Dividir criam conta
+Parcelada; Mensal cria conta Mensal (recorrente), com o campo Parcelas travado
+em 1 e um único campo Data.
 
 Informa-se a quantidade de parcelas, e o formulário gera esse número de
 campos de data para preencher. **Limite: 24 parcelas.** Reduzir a

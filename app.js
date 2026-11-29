@@ -1748,27 +1748,40 @@ const contasPagarDescricaoCampo = document.getElementById('contas-pagar-descrica
 const contasPagarValorCampo = document.getElementById('contas-pagar-valor');
 const contasPagarDataInicioCampo = document.getElementById('contas-pagar-data-inicio');
 const contasPagarCampoDataUnicaElemento = document.getElementById('contas-pagar-campo-data-unica');
-const contasPagarCampoParcelasElemento = document.getElementById('contas-pagar-campo-parcelas');
 const contasPagarQuantidadeParcelasCampo = document.getElementById('contas-pagar-quantidade-parcelas');
 const contasPagarDatasParcelasElemento = document.getElementById('contas-pagar-datas-parcelas');
-const contasPagarValorModoElemento = document.getElementById('contas-pagar-valor-modo');
 aplicarMascaraMoney(contasPagarValorCampo);
 
-function atualizarCamposTipoContaPagar() {
-  const parcelado = document.querySelector('input[name="contas-pagar-tipo"]:checked').value === 'parcelado';
-  contasPagarCampoDataUnicaElemento.hidden = parcelado;
-  contasPagarCampoParcelasElemento.hidden = !parcelado;
-  contasPagarDataInicioCampo.required = !parcelado;
-  contasPagarValorModoElemento.hidden = !parcelado;
+// Modo escolhido no seletor ao lado do Valor: 'repetir', 'dividir' ou 'mensal'.
+function modoContaPagar() {
+  return document.querySelector('input[name="contas-pagar-valor-modo"]:checked').value;
 }
 
-document.querySelectorAll('input[name="contas-pagar-tipo"]').forEach((el) => {
+// Ajusta o formulário ao modo: Mensal trava Parcelas em 1 e usa uma data só;
+// Repetir e Dividir liberam a quantidade e geram uma data por parcela.
+function atualizarCamposTipoContaPagar() {
+  const mensal = modoContaPagar() === 'mensal';
+  const vinhaDoMensal = contasPagarQuantidadeParcelasCampo.readOnly;
+  contasPagarCampoDataUnicaElemento.hidden = !mensal;
+  contasPagarDataInicioCampo.required = mensal;
+  contasPagarDatasParcelasElemento.hidden = mensal;
+  contasPagarQuantidadeParcelasCampo.readOnly = mensal;
+  if (mensal) {
+    contasPagarQuantidadeParcelasCampo.value = '1';
+    contasPagarDatasParcelasElemento.innerHTML = '';
+  } else if (vinhaDoMensal) {
+    contasPagarQuantidadeParcelasCampo.value = '';
+  }
+}
+
+document.querySelectorAll('input[name="contas-pagar-valor-modo"]').forEach((el) => {
   el.addEventListener('change', () => {
     atualizarCamposTipoContaPagar();
   });
 });
 
 contasPagarQuantidadeParcelasCampo.addEventListener('input', () => {
+  if (contasPagarQuantidadeParcelasCampo.readOnly) return;
   contasPagarQuantidadeParcelasCampo.value = contasPagarQuantidadeParcelasCampo.value.replace(/\D/g, '');
   const qtde = limitarQuantidadeParcelas(contasPagarQuantidadeParcelasCampo.value);
 
@@ -2554,7 +2567,8 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
 
   const descricao = contasPagarDescricaoCampo.value.trim();
   const valor = parseMoney(contasPagarValorCampo.value);
-  const tipo = document.querySelector('input[name="contas-pagar-tipo"]:checked').value;
+  const modo = modoContaPagar();
+  const tipo = modo === 'mensal' ? 'recorrente' : 'parcelado';
 
   if (!valor || valor <= 0) {
     contasPagarFormularioErroElemento.textContent = 'Informe um valor válido.';
@@ -2593,8 +2607,7 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
       return;
     }
 
-    const modoValor = document.querySelector('input[name="contas-pagar-valor-modo"]:checked').value;
-    const valoresParcelas = calcularValoresParcelas(valor, datasParcelas.length, modoValor);
+    const valoresParcelas = calcularValoresParcelas(valor, datasParcelas.length, modo);
     const dataInicio = [...datasParcelas].sort()[0];
 
     const { data: contaCriada, error } = await supabase.from(CONTAS_PAGAR_TABELA).insert({
@@ -2622,9 +2635,8 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
 
   contasPagarFormularioElemento.reset();
   contasPagarDataInicioCampo.value = hojeISO();
-  document.getElementById('contas-pagar-tipo-recorrente').checked = true;
+  document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
   atualizarCamposTipoContaPagar();
-  contasPagarDatasParcelasElemento.innerHTML = '';
   await carregarContasPagar();
 });
 
@@ -3528,14 +3540,18 @@ function executarTestes() {
   teste('Parcelas — divisão não cria nem perde centavos', () => {
     igual(round2(calcularValoresParcelas(10, 6, 'dividir').reduce((soma, valor) => soma + valor, 0)), 10);
   });
-  teste('Parcelas — seletor de quantidade reaparece ao escolher Parcelado após salvar', () => {
-    document.getElementById('contas-pagar-tipo-recorrente').checked = true;
+  teste('Parcelas — Mensal trava a quantidade em 1 e Repetir libera de novo', () => {
+    document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
     atualizarCamposTipoContaPagar();
-    document.getElementById('contas-pagar-tipo-parcelado').checked = true;
+    igual(contasPagarQuantidadeParcelasCampo.readOnly, true);
+    igual(contasPagarQuantidadeParcelasCampo.value, '1');
+    igual(contasPagarCampoDataUnicaElemento.hidden, false);
+    document.getElementById('contas-pagar-valor-modo-repetir').checked = true;
     atualizarCamposTipoContaPagar();
-    igual(contasPagarCampoParcelasElemento.hidden, false);
-    igual(contasPagarQuantidadeParcelasCampo.hidden, false);
-    document.getElementById('contas-pagar-tipo-recorrente').checked = true;
+    igual(contasPagarQuantidadeParcelasCampo.readOnly, false);
+    igual(contasPagarQuantidadeParcelasCampo.value, '');
+    igual(contasPagarCampoDataUnicaElemento.hidden, true);
+    document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
     atualizarCamposTipoContaPagar();
   });
 
@@ -3709,13 +3725,13 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — painel Pagamento mostra o salário de hoje e só tem o formulário de pagamento', () => {
+  teste('Interface — painel Gastos Pessoais mostra o salário de hoje e só tem o formulário de pagamento', () => {
     igual(document.querySelectorAll('.salario-hoje-badge').length, 0);
-    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Pagamento');
+    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Gastos Pessoais');
+    igual(document.querySelector('#view-salario .painel-titulo').textContent, 'Gastos Pessoais');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
-    igual(document.querySelectorAll('#view-salario .alternador-unico label').length, 1);
-    igual(document.querySelector('#view-salario .alternador-unico label').textContent, 'Gastos Pessoais');
+    igual(document.querySelector('#view-salario .alternador'), null);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');
