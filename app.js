@@ -1561,8 +1561,19 @@ function atualizarBarraSelecaoContasPagar() {
   contasPagarSelecaoLimparElemento.hidden = selecionadas.length < 2;
 }
 
-function abrirGrupoPorPadrao(itens, ehSemanaAtual = false) {
-  return ehSemanaAtual || itens.some((item) => !item.paga);
+// Semana aberta ao carregar: a destacada como atual sempre; as outras só se
+// tiverem pendência e forem do mês de hoje ou do seguinte. `mesesAbertos`
+// são as chaves "ano-mes" desses dois meses (vazio = sem limite de mês).
+function abrirGrupoPorPadrao(itens, ehSemanaAtual = false, grupo = null, mesesAbertos = []) {
+  if (ehSemanaAtual) return true;
+  if (grupo && mesesAbertos.length && !mesesAbertos.includes(`${grupo.ano}-${grupo.mes}`)) return false;
+  return itens.some((item) => !item.paga);
+}
+
+// Chaves "ano-mes" do mês de hoje e do seguinte, que começam abertos nas Ocorrências.
+function mesesAbertosPorPadraoContasPagar(hoje = hojeISO()) {
+  const [ano, mes] = hoje.split('-').map(Number);
+  return [`${ano}-${mes}`, mes === 12 ? `${ano + 1}-1` : `${ano}-${mes + 1}`];
 }
 
 // Semana já terminada (anterior à de hoje) com todas as ocorrências pagas: sai
@@ -2037,7 +2048,7 @@ async function carregarContasPagar() {
       const rotuloSemana = `Semana ${grupo.semana}`;
       const totalGrupo = grupo.itens.reduce((acc, item) => acc + valorExibidoOcorrencia(item), 0);
       const chaveSemana = `${grupo.ano}-${grupo.mes}-${grupo.semana}`;
-      const aberta = contasPagarGruposAlteradosManualmente.get(chaveSemana) ?? abrirGrupoPorPadrao(grupo.itens, ehSemanaAtual);
+      const aberta = contasPagarGruposAlteradosManualmente.get(chaveSemana) ?? abrirGrupoPorPadrao(grupo.itens, ehSemanaAtual, grupo, mesesAbertosPorPadraoContasPagar(hoje));
 
       return `
         <li class="semana-grupo">
@@ -3304,6 +3315,15 @@ function executarTestes() {
     igual(abrirGrupoPorPadrao([{ paga: true }], true), true);
     igual(abrirGrupoPorPadrao([{ paga: true }]), false);
     igual(abrirGrupoPorPadrao([{ paga: true }, { paga: false }]), true);
+  });
+  teste('Ocorrências — só o mês de hoje e o seguinte começam abertos', () => {
+    const meses = mesesAbertosPorPadraoContasPagar('2026-12-10');
+    igualJson(meses, ['2026-12', '2027-1']);
+    const pendente = [{ paga: false }];
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2027, mes: 1 }, meses), true);
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2027, mes: 2 }, meses), false);
+    igual(abrirGrupoPorPadrao(pendente, false, { ano: 2026, mes: 11 }, meses), false);
+    igual(abrirGrupoPorPadrao([{ paga: true }], true, { ano: 2027, mes: 3 }, meses), true);
   });
   teste('Ocorrências — preserva o estado escolhido por semana e Empréstimo', () => {
     contasPagarListaOcorrenciasElemento.innerHTML = '<li><details class="contas-pagar-grupo-details" data-grupo="2026-9-1" open><summary>Semana 1</summary></details></li>'

@@ -5,7 +5,7 @@ Não trata de stack, setup ou como rodar — só do que o sistema faz e por quê
 O objetivo é que essas regras não se percam com o tempo, já que boa parte
 delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 
-Última revisão: 2026-11-29 (Contas a Pagar: semanas fechadas, agrupadas por mês, em seção própria).
+Última revisão: 2026-11-29 (Contas a Pagar: semanas fechadas por mês; só o mês atual e o seguinte abertos).
 
 ---
 
@@ -864,8 +864,10 @@ A lista de ocorrências é dividida em blocos com cabeçalho `Mês — Semana N`
 Cada cabeçalho pode ser acionado para colapsar ou expandir as ocorrências daquela
 semana, sem alterar os totais nem os pagamentos. Ao abrir a lista, a semana
 destacada como atual começa expandida mesmo se estiver toda paga. Outras
-semanas começam expandidas somente se tiverem ocorrências não pagas, inclusive
-as futuras ou atrasadas; semanas totalmente pagas começam colapsadas. Os blocos
+semanas começam expandidas somente se forem do **mês de hoje ou do seguinte**
+e tiverem ocorrências não pagas; semanas de outros meses (atrasadas de meses
+anteriores ou futuras mais distantes) e semanas totalmente pagas começam
+colapsadas. Os blocos
 de Empréstimo, Cartão e Roberta começam sempre fechados. Ao recarregar a lista após um pagamento, os blocos sem pendências
 passam a começar fechados. Uma abertura ou um fechamento feito manualmente
 prevalece durante a sessão, mesmo após atualizar a lista.
