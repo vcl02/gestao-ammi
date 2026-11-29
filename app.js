@@ -1901,6 +1901,16 @@ function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos
   return alugueisAbertos[0] || null;
 }
 
+// De onde saiu o que já foi pago numa ocorrência, ex.: "R$ 500,00 Caixa + R$ 350,00 Saldo".
+// O que não veio do Caixa nem da Roberta é Saldo.
+function textoOrigensPagamentoConta(valorPago, valorCaixa, valorRoberta) {
+  const saldo = round2(valorPago - valorCaixa - valorRoberta);
+  return [[valorCaixa, 'Caixa'], [valorRoberta, 'Roberta'], [saldo, 'Saldo']]
+    .filter(([valor]) => valor > 0)
+    .map(([valor, nome]) => `${formatMoney(valor)} ${nome}`)
+    .join(' + ');
+}
+
 // Linha de pagamento do aluguel em aberto depois de um Pix ao dono do imóvel, pago com o Saldo.
 // O Pix entra só até o que falta: o que passar disso não muda o valor do aluguel.
 function pagamentoAluguelComPix(aluguelAberto, pagamentoAnterior, valorPix) {
@@ -2198,7 +2208,7 @@ async function carregarContasPagar() {
           <input type="checkbox" data-conta-id="${conta.id}" data-data="${data}" data-valor="${valorOriginal}" data-valor-pago="${valorPago}" data-valor-caixa="${valorCaixaPago}" data-valor-roberta="${valorRobertaPago}" data-descricao="${conta.descricao}" data-tipo="${conta.tipo}" data-aluguel="${ehAluguel(conta) ? 'true' : 'false'}" data-parcial="${parcial ? 'true' : 'false'}" class="contas-pagar-pago-checkbox" aria-label="${parcial ? 'Adicionar pagamento em' : 'Marcar'} ${conta.descricao}" ${paga ? 'checked' : ''}>
           <div class="lancamento-info">
             <div class="lancamento-nome-tags"><button type="button" class="contas-pagar-selecionar-botao" data-conta-id="${conta.id}" data-data="${data}" data-nome="${conta.descricao}" data-valor="${valorExibido}">${conta.descricao}</button>${parcial ? ' <span class="tag-parcial">Parcial</span>' : ''}${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
-            <span class="lancamento-data">${formatDataBR(data)}${parcial ? ` · Pago ${formatMoney(valorPago)}` : ''}${etiquetaAbatimentoCaixaOcorrencia(ocorrencia)}</span>
+            <span class="lancamento-data">${formatDataBR(data)}${valorPago > 0 ? ` · ${parcial ? 'Pago ' : ''}${textoOrigensPagamentoConta(valorPago, valorCaixaPago, valorRobertaPago)}` : ''}${etiquetaAbatimentoCaixaOcorrencia(ocorrencia)}</span>
           </div>
         </div>
         <span class="lancamento-valor negativo">${formatMoney(valorExibido)}</span>${botoesAcao}
@@ -3646,6 +3656,11 @@ function executarTestes() {
     igual(aluguelAceitaPix({ data: '2026-12-09' }, '2026-11-29'), true);
     igual(aluguelAceitaPix({ data: '2026-12-30' }, '2026-11-29'), false);
     igual(aluguelAceitaPix(null, '2026-11-29'), false);
+  });
+  teste('Contas a Pagar — ocorrência paga mostra de onde saiu cada parte', () => {
+    igual(textoOrigensPagamentoConta(850, 500, 0), `${formatMoney(500)} Caixa + ${formatMoney(350)} Saldo`);
+    igual(textoOrigensPagamentoConta(120, 0, 120), `${formatMoney(120)} Roberta`);
+    igual(textoOrigensPagamentoConta(80, 0, 0), `${formatMoney(80)} Saldo`);
   });
   teste('Aluguel — Pix ao dono do imóvel completa o aluguel com o Saldo, até o que falta', () => {
     const aberto = { contaId: 'a', data: '2026-11-29', valor: 350 };
