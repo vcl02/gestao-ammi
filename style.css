@@ -1339,11 +1339,15 @@ input[readonly] {
 .empresa-cnpj {
   margin: var(--espaco-secao) 0 0;
   font-size: var(--fonte-pequena);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.04em;
   text-align: center;
   color: var(--texto-suave);
 }
 
-.desktop-empresa {
+.desktop-empresa,
+.desktop-cabecalho {
   display: none;
 }
 
@@ -1366,14 +1370,20 @@ input[readonly] {
     padding: 32px var(--espaco-pagina) 48px;
   }
 
+  /* Faixa do topo: CNPJ e os três blocos da InfinitePay juntos, à esquerda */
+  .desktop-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: var(--espaco-secao);
+    grid-column: 1 / -1;
+    min-height: 76px;
+  }
+
   .desktop-empresa {
     display: block;
-    grid-column: 1 / -1;
     margin: 0;
-    min-height: 76px;
     line-height: 36px;
     font-size: var(--fonte-titulo);
-    font-weight: 600;
     color: var(--texto);
     text-align: left;
   }
@@ -1395,13 +1405,9 @@ input[readonly] {
     z-index: 1;
   }
 
-  /* À esquerda dos botões Atualizar e Sair; a faixa do CNPJ é alta o bastante para ele */
   .infinitepay-blocos-desktop {
     display: flex;
     flex-wrap: nowrap;
-    position: absolute;
-    top: 20px;
-    right: calc(var(--espaco-pagina) + 96px);
     margin: 0;
   }
 
