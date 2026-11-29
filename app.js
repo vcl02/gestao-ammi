@@ -157,10 +157,11 @@ function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago, 
   return lancamentos;
 }
 
-// Saldo devido à gerente: comissões (vendas) menos pagamentos. Negativo = pago adiantado.
+// Saldo devido à gerente: comissões (vendas) e devoluções (Pix que ela devolveu) menos pagamentos.
+// Negativo = pago adiantado.
 function calcularSaldoSalario(lancamentos) {
   return round2(lancamentos.reduce((acc, item) => {
-    return acc + (item.tipo === 'venda' ? Number(item.valor) : -Number(item.valor));
+    return acc + (item.tipo === 'pagamento' ? -Number(item.valor) : Number(item.valor));
   }, 0));
 }
 
@@ -1401,11 +1402,12 @@ function exibirListaSalario(lancamentos) {
     return;
   }
   salarioListaLancamentosElemento.innerHTML = lancamentos.map((l) => {
-    const positivo = l.tipo === 'venda';
+    // Venda e devolução somam ao devido; pagamento tira.
+    const positivo = l.tipo !== 'pagamento';
     const sinal = positivo ? '+' : '-';
-    const desc = positivo
+    const desc = l.tipo === 'venda'
       ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
-      : (l.descricao || 'Pagamento');
+      : (l.descricao || (l.tipo === 'devolucao' ? 'Devolução' : 'Pagamento'));
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
@@ -3285,6 +3287,8 @@ function executarTestes() {
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]), 0.2);
     // Pagou 20 a mais: fica negativo e desconta do próximo salário.
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }]), -20);
+    // Devolução da gerente zera o adiantamento.
+    igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }, { tipo: 'devolucao', valor: 20 }]), 0);
     igual(totalPagoNoDia([
       { tipo: 'pagamento', valor: 12.38, data: '2026-11-29' },
       { tipo: 'pagamento', valor: 5, data: '2026-11-29' },

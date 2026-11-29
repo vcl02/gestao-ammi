@@ -52,6 +52,9 @@ const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinit
 // antes já foi lançado à mão (o último lançamento manual é de 29/11/2026 às 11:57).
 const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
 const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
+// Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
+// (17 a 20/11) continuam ignorados: já estavam acertados (decisão do Victor, 29/11/2026).
+const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 // Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
 // o valor do líquido do dia antes de calcular o salário.
 const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
@@ -563,20 +566,21 @@ function normalizarNome(texto: unknown) {
   return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-// Pix enviados à gerente no extrato, feitos a partir de PIX_GERENTE_DESDE: { id, valor, data }.
+// Pix da gerente no extrato: { id, tipo, valor, data }. Enviados a ela a partir de PIX_GERENTE_DESDE
+// viram pagamento; recebidos dela a partir de PIX_DEVOLUCAO_DESDE viram devolução.
 // O extrato devolve data[] com rawAmount em centavos e dateTime com fuso (-03:00), conferido
-// na resposta real de 2026-11-29. Pix recebidos dela são ignorados (decisão do Victor).
-// SUPOSIÇÃO: striked = movimento cancelado/estornado; esses ficam de fora.
+// na resposta real de 2026-11-29. SUPOSIÇÃO: striked = movimento cancelado/estornado; fica de fora.
 function extrairPixDaGerente(corpo: Record<string, any>) {
   if (!Array.isArray(corpo?.data)) return null;
   const titulo = normalizarNome(`Pix ${PIX_GERENTE_NOME}`);
-  const desde = Date.parse(PIX_GERENTE_DESDE);
+  const desde = { out: Date.parse(PIX_GERENTE_DESDE), in: Date.parse(PIX_DEVOLUCAO_DESDE) } as Record<string, number>;
   return corpo.data
-    .filter((item: any) => item?.direction === 'out' && item?.type === 'Pix' && !item?.striked
-      && normalizarNome(item?.title) === titulo && Date.parse(item?.dateTime) >= desde
+    .filter((item: any) => (item?.direction === 'out' || item?.direction === 'in') && item?.type === 'Pix' && !item?.striked
+      && normalizarNome(item?.title) === titulo && Date.parse(item?.dateTime) >= desde[item.direction]
       && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
     .map((item: any) => ({
       id: String(item.id),
+      tipo: item.direction === 'out' ? 'pagamento' : 'devolucao',
       valor: Math.round(Number(item.rawAmount)) / 100,
       data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
     }));
@@ -611,9 +615,13 @@ async function sincronizarPixDaGerente() {
   }
   const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
   if (pix.length) {
-    const linhas = pix.map((item: { id: string; valor: number; data: string }) => (
-      { tipo: 'pagamento', valor: item.valor, data: item.data, descricao: 'Pagamento', origem: `pix:${item.id}` }
-    ));
+    const linhas = pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
+      tipo: item.tipo,
+      valor: item.valor,
+      data: item.data,
+      descricao: item.tipo === 'pagamento' ? 'Pagamento' : 'Devolução',
+      origem: `pix:${item.id}`,
+    }));
     const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
     if (error) {
       console.error('salario pix', error.message);

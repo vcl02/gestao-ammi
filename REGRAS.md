@@ -428,7 +428,11 @@ Salário com a InfinitePay (uma sincronização por vez):
   `direction = out`, `type = Pix` e título *Pix Isabella Rodrigues de Barros*
   (sem diferenciar acento ou maiúsculas), na data do Pix em São Paulo, com valor
   `rawAmount / 100`. Movimentos `striked` (suposição: cancelados) ficam de fora.
-  **Pix recebidos dela são ignorados** (decisão de 29/11/2026).
+  **Pix recebidos dela** a partir de 29/11/2026 14:45 (`PIX_DEVOLUCAO_DESDE`)
+  viram **devolução** (`tipo = devolucao`, descrição *Devolução*, migration
+  029): somam ao devido, como a venda, mas não são comissão. É assim que um
+  pagamento a mais (saldo negativo) volta a zero quando ela devolve. Os
+  recebidos antes disso (17 a 20/11) continuam ignorados.
 - **Só Pix a partir de 29/11/2026 11:58** (`PIX_GERENTE_DESDE`): os anteriores
   já tinham sido lançados à mão, nem sempre com o mesmo valor ou data do Pix,
   então não são comparados um a um.
