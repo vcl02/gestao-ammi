@@ -1154,8 +1154,30 @@ Ao lançar uma venda, o campo "Pessoa" é um texto livre com autocomplete
   venda reaproveita a grafia já registrada.
 - Caso contrário, a própria venda cria o novo nome no histórico.
 
-O banco exige nome não vazio e sem espaços nas pontas. Não há telefone,
-endereço ou outro cadastro separado: o modelo é deliberadamente só o nome.
+O banco exige nome não vazio e sem espaços nas pontas. Os lançamentos guardam
+só o nome: não dependem de cadastro nenhum.
+
+#### Clientes da InfinitePay
+
+No primeiro acesso do dia, depois do saldo, o app pede à Edge Function
+`infinitepay-saldo` (ação `clientes`) a cópia dos clientes cadastrados na
+InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
+`fiado_clientes` (id da InfinitePay, nome, telefone, ativo). Regras:
+
+- **Uma vez por dia:** o dia da última cópia boa fica em
+  `infinitepay_sessao.clientes_sincronizados_em`, então vale para todos os
+  aparelhos; nas outras aberturas do dia a função responde sem chamar a
+  InfinitePay. Se o saldo já mostrou sessão caída, bloqueio ou limite (429), a
+  cópia nem é pedida. As páginas saem uma por vez e qualquer recusa encerra a
+  cópia sem gravar nada; 401/403/429 nunca são repetidos.
+- **Upsert pelo id da InfinitePay:** nome e telefone são atualizados; nenhum
+  cliente é apagado e os lançamentos do Fiado não são tocados. Se o nome mudar
+  na InfinitePay, o histórico continua com o nome antigo.
+- **Uso:** os clientes ativos entram só como sugestão no campo Pessoa da aba
+  Venda, junto dos nomes já usados (vale a grafia do Fiado quando o nome já
+  existe). A aba Pagamento continua só com quem tem lançamento.
+- O app só lê `fiado_clientes` (policy apenas de `select`); quem grava é a
+  Edge Function. O telefone fica guardado, mas o app não o mostra.
 O tipo `venda` aumenta a dívida e `pagamento` a reduz; ambos mantêm valor
 positivo para o sinal vir somente do tipo.
 
@@ -1194,8 +1216,9 @@ dívidas.
   podendo deixá-la com crédito.
 - Remover um **pagamento** apaga só aquela linha e devolve o valor ao saldo
   devido da pessoa.
-- Não há exclusão de pessoa separada: sem tabela de cadastro, o nome deixa de
-  aparecer automaticamente quando seus últimos lançamentos forem removidos.
+- Não há exclusão de pessoa separada: o nome sai da lista de pessoas quando
+  seus últimos lançamentos forem removidos (se for cliente da InfinitePay,
+  continua só como sugestão no campo Pessoa).
 
 ---
 

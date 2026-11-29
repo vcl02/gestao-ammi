@@ -23,6 +23,8 @@ const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
 const ROBERTA_TABLE = 'roberta_lancamentos';
 const FIADO_TABELA = 'fiado_lancamentos';
+// Clientes copiados da InfinitePay pela Edge Function; o app só lê, para sugerir nomes no Fiado.
+const FIADO_CLIENTES_TABELA = 'fiado_clientes';
 const PERCENTUAL_COMISSAO = 0.15;
 // Teto mensal de comissão: custos da Isabella (~R$ 593) mais uma folga para ela.
 const TETO_COMISSAO_MES = 800;
@@ -406,6 +408,13 @@ function nomesDistintosFiado(lancamentos) {
   return [...nomes.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+// Sugestões do campo Pessoa: nomes já usados no Fiado e clientes ativos da InfinitePay, sem
+// repetir; quando o nome já existe no Fiado, vale a grafia de lá.
+function sugestoesPessoaFiado(lancamentos, clientes) {
+  const nomesClientes = clientes.filter((cliente) => cliente.ativo).map((cliente) => ({ pessoa_nome: cliente.nome }));
+  return nomesDistintosFiado([...lancamentos, ...nomesClientes]);
+}
+
 function calcularSaldoAposAluguel(saldoCaixa, valorAluguel) {
   return Math.max(round2(saldoCaixa - (valorAluguel || 0)), 0);
 }
@@ -779,10 +788,25 @@ async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']
     const sincronizacao = lista.includes('vendas') ? await sincronizarSalarioComInfinitepay(parouNoSaldo) : null;
     return [saldo, sincronizacao];
   };
-  const faltando = partesInfinitepaySemDados(...await consultar(partes));
+  const [saldo, sincronizacao] = await consultar(partes);
+  await sincronizarClientesFiadoSePrecisar(saldo);
+  const faltando = partesInfinitepaySemDados(saldo, sincronizacao);
   if (!faltando.length) return;
   await new Promise((resolver) => setTimeout(resolver, INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS));
   await consultar(faltando);
+}
+
+// Dia em que os clientes da InfinitePay já foram copiados nesta aba (o servidor também só copia 1x/dia).
+let fiadoClientesSincronizadosEm = null;
+
+// No primeiro acesso do dia, pede à Edge Function a cópia dos clientes da InfinitePay para o Fiado.
+// Não chama se o saldo já mostrou sessão caída, bloqueio ou limite.
+async function sincronizarClientesFiadoSePrecisar(saldo) {
+  if (fiadoClientesSincronizadosEm === hojeISO() || infinitepayDeveParar(saldo?.estado)) return;
+  const resposta = await chamarInfinitepay({ acao: 'clientes' });
+  if (resposta?.estado !== 'ok') return;
+  fiadoClientesSincronizadosEm = hojeISO();
+  if (resposta.sincronizados > 0) carregarFiado();
 }
 
 // Pausa das consultas automáticas depois de um 429 (limite): 10 min, dobrando a cada novo 429
@@ -2576,8 +2600,10 @@ async function carregarFiado() {
   fiadoVendaDataCampo.value = fiadoVendaDataCampo.value || hojeISO();
   fiadoPagamentoDataCampo.value = fiadoPagamentoDataCampo.value || hojeISO();
 
-  const { data: lancamentos, error } = await supabase
-    .from(FIADO_TABELA).select('*').order('data', { ascending: false }).order('created_at', { ascending: false });
+  const [{ data: lancamentos, error }, { data: clientes }] = await Promise.all([
+    supabase.from(FIADO_TABELA).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from(FIADO_CLIENTES_TABELA).select('nome, ativo'),
+  ]);
 
   if (error) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar fiado.</li>`;
@@ -2585,7 +2611,8 @@ async function carregarFiado() {
   }
 
   const pessoas = nomesDistintosFiado(lancamentos);
-  fiadoPessoasDatalistElemento.innerHTML = pessoas.map((nome) => `<option value="${nome}">`).join('');
+  fiadoPessoasDatalistElemento.innerHTML = sugestoesPessoaFiado(lancamentos, clientes || [])
+    .map((nome) => `<option value="${nome}">`).join('');
 
   if (pessoas.length === 0) {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
@@ -3392,6 +3419,11 @@ function executarTestes() {
     igualJson(nomesDistintosFiado([
       { pessoa_nome: 'Darnel' }, { pessoa_nome: 'darnel' }, { pessoa_nome: 'Ana' }, { pessoa_nome: 'ANA' },
     ]), ['Ana', 'Darnel']);
+  });
+  teste('Fiado — sugere clientes ativos da InfinitePay sem repetir nomes já usados', () => {
+    igualJson(sugestoesPessoaFiado([{ pessoa_nome: 'bruna frameschi' }], [
+      { nome: 'Bruna Frameschi', ativo: true }, { nome: 'Rose', ativo: true }, { nome: 'Inativa', ativo: false },
+    ]), ['bruna frameschi', 'Rose']);
   });
   teste('Fiado — normaliza a chave do nome sem alterar a grafia exibida', () => {
     igual(chavePessoaFiado('  Darnel  '), 'darnel');
