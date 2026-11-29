@@ -463,7 +463,8 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
   const aberto = contasPagarGruposAlteradosManualmente.get(grupo) ?? false;
   const movimentos = lancamentos.map((lancamento) => {
     const divida = lancamento.tipo === 'divida';
-    const rotulo = divida ? 'Dívida adicionada' : 'Abatimento';
+    // Abatimentos lidos do extrato (origem 'extrato:<id>') aparecem como pagamento da InfinitePay.
+    const rotulo = divida ? 'Dívida adicionada' : lancamento.origem?.startsWith('extrato:') ? 'Pagamento InfinitePay' : 'Abatimento';
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
@@ -1172,6 +1173,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     let falha = pix?.estado !== 'ok' ? { estado: pix?.estado || 'erro', status: pix?.status } : null;
     if (pix?.estado !== 'ok') avisos.push(textoErroVendasInfinitepay(pix));
     if (lidos.error) return { ok: false, estado: 'erro' };
+    // A mesma leitura do extrato pode ter abatido pagamentos do Empréstimo.
+    if (pix?.emprestimo > 0) carregarContasPagar();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     const parar = infinitepayDeveParar(pix?.estado);
     if (parar) {
@@ -3699,6 +3702,16 @@ function executarTestes() {
     fixture.innerHTML = renderizarEmprestimo([], 0);
     igual(fixture.querySelector('.emprestimo-grupo .divida-valor-atual-botao') !== null, true);
     igual(fixture.querySelector('.emprestimo-grupo .divida-movimento-botao'), null);
+    fixture.remove();
+  });
+  teste('Interface — abatimento lido do extrato aparece como pagamento da InfinitePay', () => {
+    const fixture = document.createElement('ul');
+    fixture.innerHTML = renderizarEmprestimo([
+      { id: 'a', tipo: 'abatimento', valor: 50, data: '2026-11-30', origem: 'extrato:123' },
+      { id: 'b', tipo: 'abatimento', valor: 20, data: '2026-11-29', origem: null },
+    ], 330);
+    igualJson([...fixture.querySelectorAll('.emprestimo-grupo .lancamento-desc')].slice(1).map((item) => item.textContent),
+      ['Pagamento InfinitePay', 'Abatimento']);
     fixture.remove();
   });
   teste('Interface — aviso de venda esquecida possui data automática e valor', () => {

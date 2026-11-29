@@ -13,12 +13,13 @@
 // cache na tabela, para o app continuar mostrando o cartão se a sessão cair.
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
-// 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento.
+// 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
+// abate do Empréstimo os pagamentos "Empréstimo Inteligente" feitos depois do último ajuste manual.
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -49,6 +50,9 @@ const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinit
 const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
 const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
 const TABELA_SALARIO = 'salario_lancamentos';
+// Pagamentos do empréstimo da InfinitePay aparecem no extrato com este tipo, saindo da conta.
+const EMPRESTIMO_TIPO_EXTRATO = 'Emprestimo Inteligente';
+const TABELA_EMPRESTIMO = 'emprestimo_lancamentos';
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -579,6 +583,7 @@ async function sincronizarPixDaGerente() {
     console.log('statements formato', JSON.stringify(formato));
     return { estado: 'formato_desconhecido', formato };
   }
+  const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
   if (pix.length) {
     const linhas = pix.map((item: { id: string; valor: number; data: string }) => (
       { tipo: 'pagamento', valor: item.valor, data: item.data, descricao: 'Pagamento', origem: `pix:${item.id}` }
@@ -589,7 +594,38 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length };
+  return { estado: 'ok', encontrados: pix.length, emprestimo };
+}
+
+// Abate do Empréstimo cada pagamento "Empréstimo Inteligente" do extrato feito depois do último
+// movimento manual (a âncora: o valor que o Victor informou). Origem 'extrato:<id>' evita repetir.
+// Falha aqui não derruba os Pix do Salário: só volta 'erro' no campo emprestimo.
+async function abaterEmprestimoPeloExtrato(itens: any[]) {
+  const { data: ancora, error } = await admin.from(TABELA_EMPRESTIMO).select('created_at')
+    .is('origem', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (error || !ancora) {
+    if (error) console.error('emprestimo ancora', error.message);
+    return error ? 'erro' : 0;
+  }
+  const desde = Date.parse(ancora.created_at);
+  const tipo = normalizarNome(EMPRESTIMO_TIPO_EXTRATO);
+  const linhas = itens
+    .filter((item: any) => item?.direction === 'out' && normalizarNome(item?.type) === tipo && !item?.striked
+      && Date.parse(item?.dateTime) > desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .map((item: any) => ({
+      tipo: 'abatimento',
+      valor: Math.round(Number(item.rawAmount)) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+      origem: `extrato:${item.id}`,
+    }));
+  if (!linhas.length) return 0;
+  const { error: erroGravar } = await admin.from(TABELA_EMPRESTIMO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
+  if (erroGravar) {
+    console.error('emprestimo extrato', erroGravar.message);
+    return 'erro';
+  }
+  return linhas.length;
 }
 
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
