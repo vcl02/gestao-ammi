@@ -145,6 +145,10 @@ seguem um só padrão visual:
 A Home (mobile) e o topo do desktop mostram o **Saldo InfinitePay** (saldo da conta)
 num bloco em destaque. O botão de atualizar fica ao lado esquerdo do Sair, no
 mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
+Na tela, os três blocos do topo se chamam **Saldo**, o dia do A receber
+(**Amanhã**, ou **Segunda** quando amanhã é sábado ou domingo, no fuso de São
+Paulo; feriados não contam) e **Vendas**. Nesta documentação seguem chamados
+de Saldo InfinitePay, A receber e Vendas hoje.
 
 - **Quando a InfinitePay é consultada:** ao abrir o app, ao trocar de tela e ao
   voltar para a aba (ou reabrir o app instalado), mas **no máximo uma vez a cada
