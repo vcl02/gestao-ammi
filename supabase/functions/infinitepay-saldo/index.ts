@@ -711,7 +711,7 @@ async function lancarPixDoFiado(itens: any[]) {
     );
     if (!erroGravar && destino === 'abater') {
       ({ error: erroGravar } = await admin.from(TABELA_FIADO).upsert(
-        { ...linha, tipo: 'pagamento', descricao: 'Pix', origem },
+        { ...linha, tipo: 'pagamento', descricao: 'Pagamento', origem },
         { onConflict: 'origem', ignoreDuplicates: true },
       ));
     }

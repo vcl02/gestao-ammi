@@ -2677,7 +2677,7 @@ fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
   let error = erroBusca;
   if (!error && abater) {
     ({ error } = await supabase.from(FIADO_TABELA).insert({
-      pessoa_nome: pix.pessoa_nome, tipo: 'pagamento', valor: pix.valor, data: pix.data, descricao: 'Pix', origem: `pix:${pix.id}`,
+      pessoa_nome: pix.pessoa_nome, tipo: 'pagamento', valor: pix.valor, data: pix.data, descricao: 'Pagamento', origem: `pix:${pix.id}`,
     }));
   }
   if (!error) {

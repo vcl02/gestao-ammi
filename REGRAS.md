@@ -1194,7 +1194,7 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 
 - **Não deve** (saldo zero ou crédito): o Pix é ignorado.
 - **Quitou exato** ou **valor quebrado** (com centavos, ex.: 15,43): vira
-  pagamento sozinho, descrição `Pix`.
+  pagamento sozinho, descrição `Pagamento` (o ✓ é que mostra que veio do Pix).
 - **Valor redondo** (10,00, 15,00...) que não quita: fica em
   `fiado_pix_pendentes` e aparece no Fiado como *Pix de Fulana · é pagamento
   do fiado?*, com **Abater** (grava o pagamento) e **Ignorar** (não volta a
