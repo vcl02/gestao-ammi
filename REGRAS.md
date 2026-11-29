@@ -1180,6 +1180,9 @@ InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
   existe). A aba Pagamento continua só com quem tem lançamento.
 - O app só lê `fiado_clientes` (policy apenas de `select`); quem grava é a
   Edge Function. O telefone fica guardado, mas o app não o mostra.
+- `pix_nome` guarda o nome com que a cliente aparece no Pix do extrato
+  (conferido à mão, migration 030). A cópia diária não mexe nele. Por enquanto
+  só fica registrado: nenhum Pix abate o Fiado sozinho.
 O tipo `venda` aumenta a dívida e `pagamento` a reduz; ambos mantêm valor
 positivo para o sinal vir somente do tipo.
 
