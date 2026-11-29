@@ -950,6 +950,13 @@ document.querySelectorAll('.aba-botao').forEach((botao) => {
   });
 });
 
+// Base do salário de hoje: só o que já entrou no dia (Pix + dinheiro). Débito e crédito ficam
+// de fora porque a InfinitePay só repassa depois, e assim nunca se adianta dinheiro que não chegou.
+function salarioBaseDeHoje(vendas) {
+  const porMetodo = vendas?.liquido_por_metodo || {};
+  return round2((porMetodo.pix || 0) + (porMetodo.money || 0));
+}
+
 // Mostra no topo as vendas de hoje e o badge "Salário hoje" (15% com teto), que só fica
 // clicável quando há vendas e o dia ainda não foi registrado.
 function exibirSalarioHoje() {
@@ -963,8 +970,9 @@ function exibirSalarioHoje() {
     bloco.classList.toggle('infinitepay-vendas-hoje-alerta', alerta);
   });
 
-  const salario = ok ? calcularComissao(salarioVendasHoje.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje) : null;
-  const podeRegistrar = ok && !salarioHojeRegistrado && salarioVendasHoje.liquido > 0;
+  const base = ok ? salarioBaseDeHoje(salarioVendasHoje) : 0;
+  const salario = ok ? calcularComissao(base, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje) : null;
+  const podeRegistrar = ok && !salarioHojeRegistrado && base > 0;
   let situacao = '';
   if (ok && salarioHojeRegistrado) situacao = 'Registrado ✓';
   else if (podeRegistrar) situacao = 'Toque para registrar';
@@ -997,20 +1005,21 @@ async function registrarPagamentoDoDia(vendaBase, data, valorPago) {
 async function registrarPagamentoDeHoje() {
   salarioHojeBadges.forEach((badge) => { badge.disabled = true; });
   const vendas = await carregarVendasHojeInfinitepay();
-  if (vendas?.estado !== 'ok' || vendas.liquido <= 0 || salarioHojeRegistrado) return;
+  const base = salarioBaseDeHoje(vendas);
+  if (vendas?.estado !== 'ok' || base <= 0 || salarioHojeRegistrado) return;
 
   const hoje = hojeISO();
-  const salario = calcularComissao(vendas.liquido, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje);
+  const salario = calcularComissao(base, salarioComissaoPorMes.get(hoje.slice(0, 7)) || 0, hoje);
   const valorPago = await pedirValor({
     titulo: 'Registrar pagamento',
-    rotulo: `Pagamento de hoje (salário ${formatMoney(salario)} sobre ${formatMoney(vendas.liquido)})`,
+    rotulo: `Pagamento de hoje (salário ${formatMoney(salario)} sobre ${formatMoney(base)} de Pix e dinheiro)`,
     valorInicial: salario,
     permitirZero: true,
   });
   if (valorPago === null) return;
 
   salarioHojeBadges.forEach((badge) => { badge.disabled = true; });
-  const erro = await registrarPagamentoDoDia(vendas.liquido, hoje, valorPago);
+  const erro = await registrarPagamentoDoDia(base, hoje, valorPago);
   if (erro) alert(erro);
   await carregarSalario();
 }
@@ -3233,6 +3242,12 @@ function executarTestes() {
   teste('InfinitePay — sessão expirada e estados desconhecidos viram alerta', () => {
     igualJson(textoSaldoInfinitepay({ estado: 'sessao_expirada' }), { texto: 'Sessão expirada, cole o cURL de novo', alerta: true });
     igual(textoSaldoInfinitepay(null).alerta, true);
+  });
+  teste('Salário — base de hoje soma só Pix e dinheiro', () => {
+    const vendas = { estado: 'ok', liquido: 407.23, liquido_por_metodo: { money: 14.4, credit: 12.26, debit: 63.42, pix: 317.15 } };
+    igual(salarioBaseDeHoje(vendas), 331.55);
+    igual(salarioBaseDeHoje({ estado: 'ok', liquido_por_metodo: { debit: 50 } }), 0);
+    igual(salarioBaseDeHoje({ estado: 'ok' }), 0);
   });
   teste('InfinitePay — A receber mostra só o valor', () => {
     const ok = textoAReceberInfinitepay({ estado: 'ok', valor: 1234.5, periodo: { since: '2026-11-29', until: '2026-12-02' } });
