@@ -346,22 +346,27 @@ Não há como alterar pela interface — mudar exige editar o código.
   lugar do valor.
 - **Formulário:** **Valor**, **Data** e **Descrição** (vem `Pagamento`, como
   nos outros formulários, e pode ser mudada; vazia grava `Pagamento`). A data vem com hoje e pode ser
-  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay. O valor vem pré-preenchido com o que
-  falta pagar no dia e pode ser mudado (pagar menos, ou `0` para só registrar a
-  venda). O botão *Salvar* busca de novo as vendas do dia e
-  grava, numa só requisição, a **venda** ainda não registrada (comissão em
-  `valor`, líquido em `venda_base`) e o **pagamento** (com a descrição do campo),
-  na data escolhida. O *Vendas hoje* do topo continua sempre em hoje. O
-  pagamento de verdade é feito fora do app (no banco).
-- **Mais de um pagamento no mesmo dia:** se depois de um pagamento as vendas de
-  hoje crescerem, aparece um aviso amarelo (*⚠ Vendeu mais R$ X depois do último
-  pagamento…*) e o campo vem com o **restante**: salário sobre o total de hoje
-  menos a comissão já gravada hoje. Gravar cria outra venda (só com a diferença
-  de vendas) e outro pagamento no mesmo dia. Sem venda nova, o botão fica
-  *Pagamento do dia registrado ✓* e não responde. Sem mudança no banco: o dia
-  pode ter várias vendas.
-- O restante cobre só as vendas novas. Se o primeiro pagamento foi menor que o
-  salário, a diferença fica no histórico e não aparece na tela.
+  trocada; ao trocar, o painel busca as vendas daquele dia na InfinitePay.
+- **Valor pré-preenchido = o que está devido:** saldo da gerente em todo o
+  histórico (comissões − pagamentos) mais a comissão das vendas do dia ainda
+  não registradas. Assim, um pagamento parcial deixa o resto pendente e ele
+  aparece no próximo pagamento (hoje ou nos dias seguintes). Ex.: comissão de
+  R$ 13,20, pagos R$ 13,00 → o campo vem com R$ 0,20; amanhã, com salário de
+  R$ 15,00, vem R$ 15,20. O valor pode ser mudado.
+- **Adiantamento:** pagar mais que o devido é permitido; o saldo fica negativo
+  e desconta dos próximos pagamentos (o campo vem vazio enquanto houver
+  adiantamento sobrando).
+- **Salvar** está sempre disponível (com as vendas do dia carregadas). Ele busca
+  de novo as vendas do dia; se há venda nova, grava numa só requisição a
+  **venda** ainda não registrada (comissão em `valor`, líquido em `venda_base`)
+  e o **pagamento** (com a descrição do campo), na data escolhida. Sem venda
+  nova, grava só o pagamento (valor maior que zero). O pagamento de verdade é
+  feito fora do app (no banco). O *Vendas hoje* do topo continua sempre em hoje.
+- **Aviso amarelo:** *⚠ Vendeu mais R$ X depois do último pagamento. Falta
+  pagar R$ Y.* quando as vendas do dia cresceram depois de um pagamento (gravar
+  cria outra venda só com a diferença; o dia pode ter várias vendas, sem
+  mudança no banco); *⚠ Falta pagar R$ Y.* quando sobrou saldo de um pagamento
+  parcial; *⚠ Pago adiantado: R$ Y…* quando o saldo está negativo.
 - **Últimos lançamentos:** os 50 mais recentes, com lixeira para excluir.
 
 ### Vendas da InfinitePay
