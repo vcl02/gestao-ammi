@@ -306,7 +306,8 @@ button[type="submit"]:disabled {
 }
 
 /* Abaixo do valor grande do Pagamento: quanto já foi pago hoje */
-.salario-hoje-situacao {
+.salario-hoje-situacao,
+.fiado-pessoas-devendo {
   margin: 4px 0 0;
   color: var(--texto-suave);
   font-size: var(--fonte-rotulo);
@@ -643,6 +644,7 @@ input[readonly] {
 }
 
 .rotulo-com-alternador {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -654,17 +656,15 @@ input[readonly] {
   margin: 0;
 }
 
-/* O seletor pequeno fica encostado no canto superior direito do card */
-.bloco:has(> .rotulo-com-alternador) {
-  position: relative;
-}
-
 /* Grade de colunas iguais: todas as opções têm a largura da maior palavra,
    e o indicador (1/2 ou 1/3 da largura) cobre a opção inteira */
+/* Na mesma linha do rótulo Valor, à direita, com a base alinhada à dele. Fica
+   absoluto para não deixar a linha mais alta: o Valor fica na mesma altura dos
+   outros painéis */
 .alternador-mini {
   position: absolute;
-  top: var(--espaco-item);
-  right: var(--espaco-item);
+  bottom: 0;
+  right: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -841,6 +841,15 @@ input[readonly] {
   align-items: center;
   gap: var(--espaco-linha);
   user-select: none;
+}
+
+/* O título de cada lista vira uma faixa com fundo, integrada aos cards */
+.lista > summary {
+  margin-bottom: 0;
+  padding: 12px var(--espaco-pagina);
+  background: var(--fundo-bloco);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra);
 }
 
 .lista summary::-webkit-details-marker {
@@ -1210,8 +1219,9 @@ input[readonly] {
   font: inherit;
   text-align: left;
   color: var(--texto);
-  background: linear-gradient(135deg, rgba(145, 99, 242, 0.22), rgba(145, 99, 242, 0.04)), var(--fundo-bloco);
-  border: 1px solid rgba(145, 99, 242, 0.45);
+  /* Mesmo fundo dos cards, sem borda: mais leves que os cards dos painéis */
+  background: var(--fundo-bloco);
+  border: none;
   border-radius: var(--raio-grande);
   box-shadow: var(--sombra);
   cursor: pointer;
@@ -1363,7 +1373,7 @@ input[readonly] {
     /* Linha 1: CNPJ. Linhas 2 a 6: título, saldo, abas, formulário e lista de cada
        painel, compartilhadas pelas 4 colunas (subgrid) para tudo ficar alinhado e
        todos os formulários terem a altura do maior. */
-    grid-template-rows: auto auto minmax(160px, auto) 44px minmax(430px, auto) auto;
+    grid-template-rows: auto auto minmax(160px, auto) auto auto auto;
     gap: var(--espaco-secao);
     max-width: 1600px;
     margin: 0 auto;
@@ -1447,20 +1457,11 @@ input[readonly] {
     grid-row: 3 / span 2;
   }
 
-  .grade-desktop .painel .bloco {
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-    height: 100%;
-  }
-
-  .grade-desktop .painel .bloco button[type="submit"] {
-    margin-top: auto;
-  }
-
-  .grade-desktop .painel .abas-paineis {
-    align-self: stretch;
-    height: 100%;
+  /* Cada formulário tem a altura do próprio conteúdo: o Salvar vem logo depois
+     do último campo, sem espaço vazio antes dele */
+  .grade-desktop .painel > .bloco,
+  .grade-desktop .painel > .abas-paineis {
+    align-self: start;
   }
 
   .grade-desktop .painel .lista,
