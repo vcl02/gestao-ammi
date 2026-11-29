@@ -744,12 +744,36 @@ function infinitepayPodeConsultar(ultimaConsultaMs, agoraMs) {
   return ultimaConsultaMs === null || agoraMs - ultimaConsultaMs >= INFINITEPAY_INTERVALO_MINIMO_MS;
 }
 
+// Se o Saldo, o A receber ou as vendas não trouxerem dados, a consulta é repetida uma vez, 3 s depois,
+// só para o que faltou. Sem sessão não adianta repetir.
+const INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS = 3000;
+
+// Partes ('saldo', 'vendas') que não trouxeram dados e merecem a nova tentativa.
+function partesInfinitepaySemDados(saldo, sincronizacao) {
+  const partes = [];
+  const saldoFalhou = saldo && (saldo.estado !== 'ok' || saldo.a_receber?.estado !== 'ok');
+  if (saldoFalhou && saldo.estado !== 'sem_sessao') partes.push('saldo');
+  if (sincronizacao && !sincronizacao.ok && sincronizacao.estado !== 'sem_sessao') partes.push('vendas');
+  return partes;
+}
+
+// Consulta as partes pedidas e repete uma vez, 3 s depois, as que não trouxeram dados.
+async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']) {
+  const consultar = (lista) => Promise.all([
+    lista.includes('saldo') ? carregarSaldoInfinitepay() : null,
+    lista.includes('vendas') ? sincronizarSalarioComInfinitepay() : null,
+  ]);
+  const faltando = partesInfinitepaySemDados(...await consultar(partes));
+  if (!faltando.length) return;
+  await new Promise((resolver) => setTimeout(resolver, INFINITEPAY_ESPERA_NOVA_TENTATIVA_MS));
+  await consultar(faltando);
+}
+
 // Consulta saldo e sincroniza o Salário, se a última consulta já tiver mais de 5 minutos.
 function consultarInfinitepaySePrecisar() {
   if (!infinitepayPodeConsultar(infinitepayUltimaConsultaMs, Date.now())) return;
   infinitepayUltimaConsultaMs = Date.now();
-  carregarSaldoInfinitepay();
-  sincronizarSalarioComInfinitepay();
+  consultarInfinitepayComNovaTentativa();
 }
 
 function showView(name) {
@@ -1095,8 +1119,10 @@ function sincronizarSalarioComInfinitepay() {
     const hoje = hojeISO();
     const [pix, lidos] = await Promise.all([chamarInfinitepay({ acao: 'pagamentos_pix' }), carregarLancamentosSalario()]);
     const avisos = [];
+    // Estado da primeira parte que falhou, para saber se vale repetir (sem sessão não vale).
+    let estadoFalha = pix?.estado !== 'ok' ? pix?.estado || 'erro' : null;
     if (pix?.estado !== 'ok') avisos.push(textoErroVendasInfinitepay(pix));
-    if (lidos.error) return;
+    if (lidos.error) return { ok: false, estado: 'erro' };
 
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
     const comissaoPorMes = somarComissoesPorMes(vendas);
@@ -1107,6 +1133,7 @@ function sincronizarSalarioComInfinitepay() {
         exibirVendasHojeNoTopo();
       }
       if (resposta?.estado !== 'ok') {
+        estadoFalha ||= resposta?.estado || 'erro';
         avisos.push(textoErroVendasInfinitepay(resposta));
         break;
       }
@@ -1115,6 +1142,7 @@ function sincronizarSalarioComInfinitepay() {
       if (!linha) continue;
       const { error } = await supabase.from(SALARIO_TABELA).upsert(linha, { onConflict: 'origem' });
       if (error) {
+        estadoFalha ||= 'erro';
         avisos.push('Erro ao gravar as vendas do dia.');
         break;
       }
@@ -1126,14 +1154,9 @@ function sincronizarSalarioComInfinitepay() {
     await carregarSalario();
     // Só depois de gravar as vendas automáticas, para não perguntar de dias que já foram preenchidos.
     mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
+    return { ok: avisos.length === 0, estado: estadoFalha };
   })().finally(() => { salarioSincronizacaoAtual = null; });
   return salarioSincronizacaoAtual;
-}
-
-// Busca na InfinitePay o líquido vendido hoje (Vendas hoje do topo), já sincronizando o Salário.
-async function carregarVendasHojeInfinitepay() {
-  await sincronizarSalarioComInfinitepay();
-  return salarioVendasHoje;
 }
 
 // Grava a venda do dia (com a comissão) e o pagamento à gerente, numa só requisição (aviso de
@@ -2689,6 +2712,8 @@ const INFINITEPAY_ALERTA_SESSAO_MS = 3 * 24 * 60 * 60 * 1000;
 const INFINITEPAY_ALERTA_JWT_MS = 5 * 60 * 1000;
 const infinitepaySaldoBotoes = document.querySelectorAll('.infinitepay-saldo-botao');
 const infinitepayReceberBlocos = document.querySelectorAll('.infinitepay-receber');
+// Saldo, A receber e Vendas hoje: todos abrem a janela da sessão quando ela precisa ser trocada.
+const infinitepaySessaoBotoes = document.querySelectorAll('.infinitepay-sessao-botao');
 const infinitepayJanelaElemento = document.getElementById('infinitepay-janela');
 const infinitepayJanelaSituacaoElemento = document.getElementById('infinitepay-janela-situacao');
 const infinitepayJanelaValidadesElemento = document.getElementById('infinitepay-janela-validades');
@@ -2819,15 +2844,11 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} da sobra`;
 }
 
-// O botão do saldo só abre a janela da sessão quando é preciso trocar os tokens: a consulta deu
+// Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
 function infinitepaySessaoPrecisaTroca(estado, situacaoSessao) {
   return estado !== 'ok' || situacaoSessao === 'perto' || situacaoSessao === 'vencida';
 }
-
-// PROVISÓRIO (29/11/2026): o saldo fica sempre clicável para o Victor testar colar só o read-token.
-// Voltar para false depois do teste: aí ele só abre a sessão quando precisa trocar os tokens.
-const INFINITEPAY_SALDO_SEMPRE_CLICAVEL = true;
 
 // Situação da sessão lida na última consulta (vencida, perto, ok ou null), para liberar o botão.
 let infinitepaySituacaoSessao = null;
@@ -2873,9 +2894,10 @@ function exibirSaldoInfinitepay(resposta) {
   infinitepaySaldoBotoes.forEach((botao) => {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
-    const clicavel = INFINITEPAY_SALDO_SEMPRE_CLICAVEL || precisaTroca;
-    botao.disabled = !clicavel;
-    botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
+  });
+  infinitepaySessaoBotoes.forEach((botao) => {
+    botao.disabled = !precisaTroca;
+    botao.title = precisaTroca ? 'Toque para atualizar a sessão InfinitePay' : botao.dataset.titulo;
   });
   exibirAReceberInfinitepay(aReceberDaResposta(resposta));
   atualizarAbatimentoInfinitepayContasPagar();
@@ -2896,10 +2918,12 @@ async function chamarInfinitepay(corpo) {
 
 // Busca o saldo atual ao abrir a Home.
 async function carregarSaldoInfinitepay() {
-  exibirSaldoInfinitepay(await chamarInfinitepay({ acao: 'saldo' }));
+  const resposta = await chamarInfinitepay({ acao: 'saldo' });
+  exibirSaldoInfinitepay(resposta);
+  return resposta;
 }
 
-infinitepaySaldoBotoes.forEach((botao) => {
+infinitepaySessaoBotoes.forEach((botao) => {
   botao.addEventListener('click', () => {
     infinitepayFormularioErroElemento.hidden = true;
     infinitepayJanelaElemento.showModal();
@@ -2913,7 +2937,7 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
     infinitepayReceberBlocos.forEach((bloco) => { bloco.querySelector('.infinitepay-receber-valor').textContent = '…'; });
     try {
       infinitepayUltimaConsultaMs = Date.now();
-      await Promise.all([carregarSaldoInfinitepay(), carregarVendasHojeInfinitepay()]);
+      await consultarInfinitepayComNovaTentativa();
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
     }
@@ -2944,8 +2968,12 @@ bloquearDuranteSubmit(infinitepayFormularioElemento, async (e) => {
   // Limpa sempre: o texto colado não fica na tela.
   infinitepayFormularioElemento.reset();
   if (resposta?.estado !== 'curl_invalido') exibirSaldoInfinitepay(resposta);
-  if (resposta?.estado === 'ok') infinitepayJanelaElemento.close();
-  else exibirErrosInfinitepay(resposta?.erros || [textoSaldoInfinitepay(resposta).texto]);
+  if (resposta?.estado === 'ok') {
+    infinitepayJanelaElemento.close();
+    // O salvar já trouxe o saldo; as vendas e os Pix vêm agora (com a nova tentativa, se faltar).
+    infinitepayUltimaConsultaMs = Date.now();
+    consultarInfinitepayComNovaTentativa(resposta.a_receber?.estado === 'ok' ? ['vendas'] : ['saldo', 'vendas']);
+  } else exibirErrosInfinitepay(resposta?.erros || [textoSaldoInfinitepay(resposta).texto]);
 });
 
 // ===================== INIT =====================
@@ -3667,6 +3695,18 @@ function executarTestes() {
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-receber').length, 2);
+  });
+  teste('InfinitePay — repete uma vez só o que não trouxe dados, menos sem sessão', () => {
+    const okSaldo = { estado: 'ok', saldo: 1, a_receber: { estado: 'ok', valor: 2 } };
+    igualJson(partesInfinitepaySemDados(okSaldo, { ok: true }), []);
+    igualJson(partesInfinitepaySemDados(okSaldo, { ok: false, estado: 'erro' }), ['vendas']);
+    igualJson(partesInfinitepaySemDados({ ...okSaldo, a_receber: { estado: 'erro' } }, { ok: true }), ['saldo']);
+    igualJson(partesInfinitepaySemDados({ estado: 'sem_sessao' }, { ok: false, estado: 'sem_sessao' }), []);
+    igualJson(partesInfinitepaySemDados(null, { ok: false, estado: 'sessao_expirada' }), ['vendas']);
+  });
+  teste('InfinitePay — Saldo, A receber e Vendas hoje abrem a janela da sessão', () => {
+    igual(document.querySelectorAll('.infinitepay-blocos button.infinitepay-sessao-botao').length, 6);
+    igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-sessao-botao[data-titulo]').length, 6);
   });
   teste('InfinitePay — saldo desconta do primeiro card de Contas a Pagar, sem passar de zero', () => {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });
