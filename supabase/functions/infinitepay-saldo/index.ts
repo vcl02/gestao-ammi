@@ -15,6 +15,7 @@
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
 // lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
+// A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel.
 // A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
@@ -22,7 +23,7 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
@@ -59,6 +60,11 @@ const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 // Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
 // o valor do líquido do dia antes de calcular o salário.
 const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
+// Pix enviados a este nome são pagamento do Aluguel com o Saldo (decisão do Victor, 29/11/2026).
+// O título pode trazer o sobrenome completo, então basta começar com "Pix Fernando Silva".
+// Conta desde o começo de 29/11/2026, para pegar o Pix do aluguel daquela manhã (teste do Victor).
+const PIX_ALUGUEL_NOME = 'Fernando Silva';
+const PIX_ALUGUEL_DESDE = '2026-11-29T00:00:00-03:00';
 // Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
 // (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
 const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
@@ -608,6 +614,24 @@ function pixForaDasVendasPorDia(itens: any[]) {
   return porDia;
 }
 
+// Pix enviados ao dono do imóvel a partir de PIX_ALUGUEL_DESDE, do mais antigo ao mais novo:
+// [{ id, valor, data }]. O app é quem paga o Aluguel com eles (sabe qual ocorrência está em aberto).
+function pixDoAluguel(itens: any[]) {
+  const titulo = normalizarNome(`Pix ${PIX_ALUGUEL_NOME}`);
+  const desde = Date.parse(PIX_ALUGUEL_DESDE);
+  return itens
+    .filter((item: any) => item?.direction === 'out' && item?.type === 'Pix' && !item?.striked
+      && (normalizarNome(item?.title) === titulo || normalizarNome(item?.title).startsWith(`${titulo} `))
+      && Date.parse(item?.dateTime) >= desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
+    .map((item: any) => ({
+      id: String(item.id),
+      valor: Math.round(Number(item.rawAmount)) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+    }));
+}
+
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
 async function sincronizarPixDaGerente() {
@@ -635,7 +659,7 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):

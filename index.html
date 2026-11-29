@@ -489,7 +489,7 @@
     </form>
   </dialog>
 
-  <!-- Janela de pagamento de uma ocorrência: valor pago e origem do dinheiro (próprio, Caixa Casa ou Roberta) -->
+  <!-- Janela de pagamento de uma ocorrência: valor pago e origem do dinheiro (Saldo, Caixa Casa ou Roberta) -->
   <dialog id="contas-pagar-pagamento-janela" class="modal-aviso" aria-labelledby="contas-pagar-pagamento-titulo">
     <button type="button" id="contas-pagar-pagamento-fechar" class="botao-icone modal-aviso-fechar"
       aria-label="Cancelar pagamento">×</button>
@@ -501,7 +501,7 @@
       <p id="contas-pagar-pagamento-aviso" class="contas-pagar-pagamento-aviso" hidden></p>
       <fieldset class="contas-pagar-pagamento-origens">
         <legend>Dinheiro usado</legend>
-        <label><input type="radio" name="contas-pagar-pagamento-origem" value="proprio" checked> Meu dinheiro</label>
+        <label><input type="radio" name="contas-pagar-pagamento-origem" value="proprio" checked> Saldo</label>
         <label><input type="radio" name="contas-pagar-pagamento-origem" value="caixa"> Caixa Casa</label>
         <label><input type="radio" name="contas-pagar-pagamento-origem" value="roberta"> Dinheiro Roberta</label>
       </fieldset>

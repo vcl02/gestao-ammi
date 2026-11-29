@@ -18,6 +18,7 @@ const CONTAS_PAGAR_PARCELAS_TABELA = 'contas_pagar_parcelas';
 const CONTAS_PAGAR_PAGAMENTOS_TABELA = 'contas_pagar_pagamentos';
 const CONTAS_PAGAR_AJUSTES_TABELA = 'contas_pagar_ajustes';
 const CONTAS_PAGAR_REMARCACOES_TABELA = 'contas_pagar_remarcacoes';
+const CONTAS_PAGAR_PIX_ALUGUEL_TABELA = 'contas_pagar_pix_aluguel';
 const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 // Marca a linha do Cartão (vem da InfinitePay, não de uma tabela do app).
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
@@ -1207,6 +1208,11 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     if (pix?.emprestimo > 0) carregarContasPagar();
     // E pode ter lançado (ou deixado para confirmar) Pix das clientes do Fiado.
     if (pix?.fiado > 0) carregarFiado();
+    // E trazer Pix ao dono do imóvel, que pagam o Aluguel em aberto com o Saldo.
+    if (pix?.estado === 'ok' && await pagarAluguelComPix(pix.aluguel) > 0) {
+      carregarContasPagar();
+      carregarCaixaCasa();
+    }
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -1887,12 +1893,74 @@ function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos
     ocorrencias.forEach((ocorrencia) => {
       const pagamento = pagamentosMap.get(`${conta.id}|${ocorrencia.data}`);
       const valorRestante = calcularSaldoConta(ocorrencia.valor, pagamento?.valor_pago);
-      if (valorRestante > 0) alugueisAbertos.push({ ...ocorrencia, valor: valorRestante });
+      if (valorRestante > 0) alugueisAbertos.push({ ...ocorrencia, valor: valorRestante, contaId: conta.id });
     });
   });
 
   alugueisAbertos.sort((a, b) => a.data.localeCompare(b.data));
   return alugueisAbertos[0] || null;
+}
+
+// Linha de pagamento do aluguel em aberto depois de um Pix ao dono do imóvel, pago com o Saldo.
+// O Pix entra só até o que falta: o que passar disso não muda o valor do aluguel.
+function pagamentoAluguelComPix(aluguelAberto, pagamentoAnterior, valorPix) {
+  const anterior = {
+    valorPago: Number(pagamentoAnterior?.valor_pago || 0),
+    valorCaixa: Number(pagamentoAnterior?.valor_caixa || 0),
+    valorRoberta: Number(pagamentoAnterior?.valor_roberta || 0),
+  };
+  const novo = calcularNovoPagamentoConta(anterior, round2(Math.min(valorPix, aluguelAberto.valor)), 'proprio');
+  return dadosPagamentoConta(aluguelAberto.contaId, aluguelAberto.data, novo.valorPago, novo.valorCaixa, novo.valorRoberta);
+}
+
+// Um Pix ao dono do imóvel só paga o aluguel em aberto que vence até 10 dias depois dele (ou já
+// venceu). Assim, um Pix de um aluguel já marcado à mão não paga o do mês seguinte.
+const ALUGUEL_PIX_DIAS_ANTES = 10;
+function aluguelAceitaPix(aluguelAberto, dataPix) {
+  if (!aluguelAberto) return false;
+  return (Date.parse(aluguelAberto.data) - Date.parse(dataPix)) / 86_400_000 <= ALUGUEL_PIX_DIAS_ANTES;
+}
+
+// Paga o primeiro Aluguel em aberto com cada Pix novo enviado ao dono do imóvel (lido do extrato).
+// Cada Pix entra uma vez só: o id fica em contas_pagar_pix_aluguel, mesmo se o pagamento for
+// desmarcado depois. Devolve quantos Pix foram usados.
+async function pagarAluguelComPix(pixAluguel) {
+  if (!pixAluguel?.length) return 0;
+  const { data: vistos, error: erroVistos } = await supabase.from(CONTAS_PAGAR_PIX_ALUGUEL_TABELA)
+    .select('id').in('id', pixAluguel.map((pix) => pix.id));
+  if (erroVistos) return 0;
+  const idsVistos = new Set(vistos.map((linha) => linha.id));
+  let usados = 0;
+  for (const pix of pixAluguel.filter((item) => !idsVistos.has(item.id))) {
+    const leituras = await Promise.all([
+      supabase.from(CONTAS_PAGAR_TABELA).select('*'),
+      supabase.from(CONTAS_PAGAR_EXDATES_TABELA).select('*'),
+      supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).select('*'),
+      supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
+      supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
+      supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
+    ]);
+    if (leituras.some((leitura) => leitura.error)) return usados;
+    const [contas, exdates, parcelas, pagos, ajustes, remarcacoes] = leituras.map((leitura) => leitura.data);
+    const encontrado = encontrarPrimeiroAluguelAberto(contas, exdates, parcelas, pagos, ajustes, remarcacoes);
+    const aberto = aluguelAceitaPix(encontrado, pix.data) ? encontrado : null;
+    // Marca o Pix antes de pagar: se outro aparelho já marcou, não volta nenhuma linha e ele é pulado.
+    // Sem aluguel que aceite o Pix, ele fica marcado sem conta, para não ser conferido de novo.
+    const { data: marcado, error: erroMarcar } = await supabase.from(CONTAS_PAGAR_PIX_ALUGUEL_TABELA)
+      .upsert({ id: pix.id, conta_id: aberto?.contaId ?? null, data: aberto?.data ?? null, valor: pix.valor }, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    if (erroMarcar) return usados;
+    if (!marcado.length || !aberto) continue;
+    const anterior = pagos.find((pagamento) => pagamento.conta_id === aberto.contaId && pagamento.data === aberto.data);
+    const { error: erroPagar } = await supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA)
+      .upsert(pagamentoAluguelComPix(aberto, anterior, pix.valor));
+    if (erroPagar) {
+      await supabase.from(CONTAS_PAGAR_PIX_ALUGUEL_TABELA).delete().eq('id', pix.id);
+      return usados;
+    }
+    usados += 1;
+  }
+  return usados;
 }
 
 async function carregarContasPagar() {
@@ -3134,7 +3202,7 @@ function executarTestes() {
       conta_id: 'c1', data: '2026-10-10', valor_pago: 125.5, valor_caixa: 40, valor_roberta: 30,
     });
   });
-  teste('Contas a Pagar — pagamento com meu dinheiro só aumenta o acumulado pago', () => {
+  teste('Contas a Pagar — pagamento com Saldo só aumenta o acumulado pago', () => {
     igualJson(calcularNovoPagamentoConta({ valorPago: 50, valorCaixa: 20, valorRoberta: 10 }, 30, 'proprio'), {
       valorPago: 80, valorCaixa: 20, valorRoberta: 10,
     });
@@ -3570,7 +3638,23 @@ function executarTestes() {
     const aluguel = encontrarPrimeiroAluguelAberto(contas, [], parcelas, [
       { conta_id: 'a', data: '2026-09-10', valor_pago: 500 },
     ], []);
-    igualJson(aluguel, { data: '2026-10-10', valor: 600 });
+    igualJson(aluguel, { data: '2026-10-10', valor: 600, contaId: 'a' });
+  });
+  teste('Aluguel — Pix ao dono do imóvel só paga aluguel vencido ou que vence em até 10 dias', () => {
+    igual(aluguelAceitaPix({ data: '2026-11-29' }, '2026-11-29'), true);
+    igual(aluguelAceitaPix({ data: '2026-11-20' }, '2026-11-29'), true);
+    igual(aluguelAceitaPix({ data: '2026-12-09' }, '2026-11-29'), true);
+    igual(aluguelAceitaPix({ data: '2026-12-30' }, '2026-11-29'), false);
+    igual(aluguelAceitaPix(null, '2026-11-29'), false);
+  });
+  teste('Aluguel — Pix ao dono do imóvel completa o aluguel com o Saldo, até o que falta', () => {
+    const aberto = { contaId: 'a', data: '2026-11-29', valor: 350 };
+    igualJson(pagamentoAluguelComPix(aberto, { valor_pago: 500, valor_caixa: 500, valor_roberta: 0 }, 350), {
+      conta_id: 'a', data: '2026-11-29', valor_pago: 850, valor_caixa: 500, valor_roberta: 0,
+    });
+    igualJson(pagamentoAluguelComPix(aberto, undefined, 400), {
+      conta_id: 'a', data: '2026-11-29', valor_pago: 350, valor_caixa: 0, valor_roberta: 0,
+    });
   });
 
   teste('Interface — as quatro telas usam ícone para voltar ao início', () => {
