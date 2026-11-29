@@ -401,6 +401,8 @@ Não há como alterar pela interface — mudar exige editar o código.
   R$ 13,00 → R$ 0,20).
 - **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum pagamento hoje*.
+  Embaixo, só quando a gerente devolveu algo hoje: *Devolvido hoje: R$ X*
+  (soma das devoluções com data de hoje).
 - **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
   mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão
   Expirada*), sem repetir quando o Pix e as vendas falham pelo
