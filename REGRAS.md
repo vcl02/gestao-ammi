@@ -1034,6 +1034,29 @@ individualmente após confirmação — excluir não refaz o cálculo, só remov
 aquele lançamento do histórico. A conversão do modelo antigo preservou cada
 dívida e aporte como movimentos equivalentes.
 
+#### Pagamentos lidos do extrato da InfinitePay
+
+Desde 29/11/2026, os pagamentos do empréstimo feitos pela InfinitePay são
+**abatidos sozinhos**. Na mesma leitura do extrato que traz os Pix da gerente
+(ação `pagamentos_pix`, sem chamada extra à InfinitePay), a Edge Function grava
+um `abatimento` para cada movimento com `direction = out`, `type =
+Empréstimo Inteligente` (sem diferenciar acento ou maiúsculas) e sem `striked`,
+com valor `rawAmount / 100` e a data do pagamento em São Paulo.
+
+- **Âncora:** só entram pagamentos feitos **depois** do movimento manual mais
+  recente (`origem` nula: "Atualizar valor atual" ou checkbox de quitar). O
+  valor informado à mão já inclui o que foi pago antes dele. A primeira âncora
+  foi R$ 403,16 em 29/11/2026 às 13:29.
+- **Sem duplicar:** cada abatimento automático guarda `origem =
+  extrato:<id do extrato>`, com índice único (migration 026). No histórico, ele
+  aparece como *Pagamento InfinitePay*. Excluído, ele volta na próxima leitura
+  enquanto for posterior à âncora; para corrigir, use "Atualizar valor atual".
+- **Juros e taxas não aparecem no extrato**, então o saldo pode se afastar do
+  valor real com o tempo. Ao conferir no painel da InfinitePay, basta usar
+  "Atualizar valor atual": isso corrige a diferença e vira a nova âncora.
+- Valem os mesmos limites do extrato do Salário (só a 1ª página, 100
+  movimentos) e as mesmas regras de quando a InfinitePay é consultada.
+
 ---
 
 ### Cartão de Crédito
