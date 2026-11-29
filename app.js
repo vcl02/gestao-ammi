@@ -947,25 +947,36 @@ const CAIXA_CASA_DESCRICAO_PADRAO = {
   saida: null,
 };
 
+const caixaCasaTipoBotaoElemento = document.getElementById('caixa-casa-tipo-botao');
+
+// Tipo escolhido no botão + / − do formulário: 'entrada' ou 'saida'.
+function tipoCaixaCasa() {
+  return caixaCasaTipoBotaoElemento.dataset.tipo;
+}
+
 function atualizarObrigatoriedadeDescricaoCaixaCasa() {
-  const tipo = document.querySelector('input[name="caixa-casa-tipo"]:checked').value;
-  const obrigatorio = tipo === 'saida';
+  const obrigatorio = tipoCaixaCasa() === 'saida';
   caixaCasaDescricaoCampo.required = obrigatorio;
   caixaCasaDescricaoObrigatoriaElemento.hidden = !obrigatorio;
 }
 
-document.querySelectorAll('input[name="caixa-casa-tipo"]').forEach((el) => {
-  el.addEventListener('change', () => {
-    atualizarObrigatoriedadeDescricaoCaixaCasa();
-    caixaCasaDescricaoCampo.value = CAIXA_CASA_DESCRICAO_PADRAO[el.value];
-  });
+// Cada toque alterna entre entrada (+ verde) e saída (− vermelho) e sobrescreve a descrição.
+caixaCasaTipoBotaoElemento.addEventListener('click', () => {
+  const tipo = tipoCaixaCasa() === 'entrada' ? 'saida' : 'entrada';
+  caixaCasaTipoBotaoElemento.dataset.tipo = tipo;
+  caixaCasaTipoBotaoElemento.textContent = tipo === 'entrada' ? '+' : '−';
+  caixaCasaTipoBotaoElemento.title = tipo === 'entrada' ? 'Entrada' : 'Saída';
+  caixaCasaTipoBotaoElemento.setAttribute('aria-label', tipo === 'entrada'
+    ? 'Entrada (toque para mudar para saída)'
+    : 'Saída (toque para mudar para entrada)');
+  atualizarObrigatoriedadeDescricaoCaixaCasa();
+  caixaCasaDescricaoCampo.value = CAIXA_CASA_DESCRICAO_PADRAO[tipo];
 });
 
 async function carregarCaixaCasa() {
   caixaCasaDataCampo.value = caixaCasaDataCampo.value || hojeISO();
   if (!caixaCasaDescricaoCampo.value) {
-    const tipo = document.querySelector('input[name="caixa-casa-tipo"]:checked').value;
-    caixaCasaDescricaoCampo.value = CAIXA_CASA_DESCRICAO_PADRAO[tipo];
+    caixaCasaDescricaoCampo.value = CAIXA_CASA_DESCRICAO_PADRAO[tipoCaixaCasa()];
   }
   atualizarObrigatoriedadeDescricaoCaixaCasa();
 
@@ -1059,7 +1070,7 @@ bloquearDuranteSubmit(caixaCasaFormularioElemento, async (e) => {
   e.preventDefault();
   caixaCasaFormularioErroElemento.hidden = true;
 
-  const tipo = document.querySelector('input[name="caixa-casa-tipo"]:checked').value;
+  const tipo = tipoCaixaCasa();
   const valor = parseMoney(document.getElementById('caixa-casa-valor').value);
   const data = caixaCasaDataCampo.value;
   const descricao = caixaCasaDescricaoCampo.value.trim();
