@@ -236,9 +236,14 @@ cache no servidor, e a do `balance` usa esse token como Bearer. O saldo
 exibido é o campo `free` do `balance`, que corresponde ao *Seu saldo* do painel;
 a API devolve em centavos e a função converte para reais.
 
-- **Atualizar a sessão:** tocar no saldo abre a janela *Sessão InfinitePay*.
-  Cola-se no campo de texto o cURL das requisições `read-token` e/ou `balance`
-  (DevTools → Network → *Copy as cURL*, bash ou cmd; as duas juntas valem). O
+- **Atualizar a sessão:** o saldo só é clicável quando é preciso trocar os
+  tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
+  ou a sessão vence em até 3 dias. Com a sessão em dia, ele é só leitura.
+  Tocar abre a janela *Sessão InfinitePay*, que mostra só o problema (sem o
+  saldo) e as validades. Cola-se no campo de texto o cURL das requisições
+  `read-token` e `balance` (DevTools → Network → *Copy as cURL*, bash ou cmd;
+  as duas juntas valem). Tecnicamente o read-token sozinho basta; o balance
+  traz o primeiro token pronto e o user-agent do navegador. O
   servidor valida o básico: só endereços `https://app.infinitepay.io`, o
   read-token precisa de cookie e de `user_id` no corpo, e o balance de Bearer.
   O que não for colado mantém o que já estava guardado; na primeira vez o

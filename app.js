@@ -2769,11 +2769,21 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} da sobra`;
 }
 
+// O botão do saldo só abre a janela da sessão quando é preciso trocar os tokens: a consulta deu
+// errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
+function infinitepaySessaoPrecisaTroca(estado, situacaoSessao) {
+  return estado !== 'ok' || situacaoSessao === 'perto' || situacaoSessao === 'vencida';
+}
+
+// Situação da sessão lida na última consulta (vencida, perto, ok ou null), para liberar o botão.
+let infinitepaySituacaoSessao = null;
+
 // Mostra as validades: no botão, a da sessão que vence primeiro; na janela, todas.
 function exibirValidadesInfinitepay(validades) {
   const agora = Date.now();
   const sessao = [validades?.ifp_token_exp, validades?.ipdashboard_session].filter(Boolean).sort()[0] || null;
   const situacaoSessao = situacaoValidade(sessao, agora, INFINITEPAY_ALERTA_SESSAO_MS);
+  infinitepaySituacaoSessao = situacaoSessao;
   infinitepaySaldoBotoes.forEach((botao) => {
     const linha = botao.querySelector('.infinitepay-validade');
     // Só aparece quando a sessão já venceu ou vence em até 3 dias.
@@ -2800,13 +2810,18 @@ function exibirSaldoInfinitepay(resposta) {
   infinitepayAReceberAcumulado = resposta?.estado === 'ok' && resposta.a_receber?.estado === 'ok'
     ? resposta.a_receber.acumulado ?? null
     : null;
+  const detalhe = resposta?.chaves ? ` (chaves: ${resposta.chaves.join(', ')})` : '';
+  // Na janela, só o problema (o saldo já aparece no botão).
+  infinitepayJanelaSituacaoElemento.textContent = alerta ? `${texto}${detalhe}` : '';
+  infinitepayJanelaSituacaoElemento.hidden = !alerta;
+  if (resposta?.validades) exibirValidadesInfinitepay(resposta.validades);
+  const precisaTroca = infinitepaySessaoPrecisaTroca(resposta?.estado, infinitepaySituacaoSessao);
   infinitepaySaldoBotoes.forEach((botao) => {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
+    botao.disabled = !precisaTroca;
+    botao.title = precisaTroca ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
   });
-  const detalhe = resposta?.chaves ? ` (chaves: ${resposta.chaves.join(', ')})` : '';
-  infinitepayJanelaSituacaoElemento.textContent = alerta ? `${texto}${detalhe}` : `Saldo atual: ${texto}`;
-  if (resposta?.validades) exibirValidadesInfinitepay(resposta.validades);
   exibirAReceberInfinitepay(resposta?.a_receber);
   atualizarAbatimentoInfinitepayContasPagar();
   // O Cartão de Contas a Pagar vem daqui: redesenha quando a fatura mudar.
@@ -3606,6 +3621,14 @@ function executarTestes() {
     // Dinheiro que entra depois não cobre a conta que vence antes.
     igual(contasPagarCobertas([{ data: '2026-11-29', valor: 600 }], 568.95, acumulado), false);
     igual(contasPagarCobertas([], null, null), true);
+  });
+  teste('InfinitePay — botão do saldo só abre a sessão quando precisa trocar os tokens', () => {
+    igual(infinitepaySessaoPrecisaTroca('ok', 'ok'), false);
+    igual(infinitepaySessaoPrecisaTroca('ok', null), false);
+    igual(infinitepaySessaoPrecisaTroca('ok', 'perto'), true);
+    igual(infinitepaySessaoPrecisaTroca('ok', 'vencida'), true);
+    igual(infinitepaySessaoPrecisaTroca('sessao_expirada', 'ok'), true);
+    igual(infinitepaySessaoPrecisaTroca('sem_sessao', null), true);
   });
   teste('InfinitePay — nova consulta só depois de 5 minutos da última', () => {
     const agora = Date.parse('2026-11-29T12:00:00Z');

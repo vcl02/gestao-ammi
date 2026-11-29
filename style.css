@@ -314,7 +314,8 @@ button[type="submit"]:disabled {
 
 /* Lembrete no pagamento do Fiado: lançar o dinheiro recebido na maquininha */
 .fiado-pagamento-aviso {
-  margin: 0;
+  /* Mesmo respiro dos campos acima e do Salvar abaixo (no desktop o Salvar não tem margem própria) */
+  margin: 14px 0 var(--espaco-bloco);
   padding: var(--espaco-minimo) var(--espaco-item);
   color: var(--perigo);
   background: rgba(248, 113, 113, 0.1);
@@ -1089,6 +1090,13 @@ button[type="submit"]:disabled {
   border-radius: var(--raio-grande);
   box-shadow: var(--sombra);
   cursor: pointer;
+}
+
+/* Com a sessão em dia, o saldo é só leitura: sem mãozinha e sem o cinza de desabilitado */
+.infinitepay-saldo-botao:disabled {
+  cursor: default;
+  color: var(--texto);
+  opacity: 1;
 }
 
 .infinitepay-saldo-rotulo {
