@@ -3754,6 +3754,11 @@ function executarTestes() {
     igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
     igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
+  teste('Interface — painéis e menu na ordem Caixa Casa, Gastos Pessoais, Fiado e Contas', () => {
+    const ordem = ['caixa-casa', 'salario', 'fiado', 'contas-pagar'];
+    igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
+    igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
+  });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
       const campos = Array.from(document.querySelectorAll(`#${modulo}-valor, #${modulo}-descricao, #${modulo}-data, #${modulo}-data-inicio`));
