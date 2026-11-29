@@ -1086,7 +1086,8 @@ A descrição do pagamento é opcional e usa `Pagamento` como padrão.
 O pagamento de fiado recebido no dia **conta como venda do dia** para o
 Salário, mas só porque passa pela maquininha: o app não soma o Fiado às vendas.
 Pix e cartão já entram sozinhos; dinheiro precisa ser lançado na maquininha
-como dinheiro. A aba Pagamento mostra um lembrete fixo disso.
+como dinheiro. A aba Pagamento mostra um lembrete fixo e curto disso, em vermelho: *Pago em
+dinheiro? Lance também na maquininha.*
 
 ### Total geral
 
