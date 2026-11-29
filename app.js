@@ -3807,7 +3807,7 @@ function executarTestes() {
   teste('Interface — CNPJ aparece no início do mobile e no topo do desktop', () => {
     igual(document.querySelector('#view-home .empresa-cnpj').textContent, '47.154.673/0001-60');
     igual(document.querySelector('#grade-desktop .desktop-cabecalho > .desktop-empresa').textContent, '47.154.673/0001-60');
-    igual(document.querySelector('.desktop-cabecalho > .desktop-empresa + .infinitepay-blocos-desktop') !== null, true);
+    igual(document.querySelector('.desktop-cabecalho > .infinitepay-blocos-desktop + .desktop-empresa') !== null, true);
   });
   teste('Valores — janela de valor aceita zero só quando permitido', () => {
     igual(valorInformadoValido(0, true), true);
