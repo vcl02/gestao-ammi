@@ -53,7 +53,7 @@ const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinit
 const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
 const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
 // Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
-// (17 a 20/11) continuam ignorados: já estavam acertados (decisão do Victor, 29/11/2026).
+// continuam ignorados (decisão do Victor, 29/11/2026).
 const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 // Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
 // o valor do líquido do dia antes de calcular o salário.

@@ -432,7 +432,7 @@ Salário com a InfinitePay (uma sincronização por vez):
   viram **devolução** (`tipo = devolucao`, descrição *Devolução*, migration
   029): somam ao devido, como a venda, mas não são comissão. É assim que um
   pagamento a mais (saldo negativo) volta a zero quando ela devolve. Os
-  recebidos antes disso (17 a 20/11) continuam ignorados.
+  recebidos antes disso continuam ignorados.
 - **Só Pix a partir de 29/11/2026 11:58** (`PIX_GERENTE_DESDE`): os anteriores
   já tinham sido lançados à mão, nem sempre com o mesmo valor ou data do Pix,
   então não são comparados um a um.
