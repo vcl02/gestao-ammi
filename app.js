@@ -180,6 +180,13 @@ function vendaAutomaticaDoDia(liquido, vendasDoDia, comissaoDoMes, data, hoje) {
   return igual ? null : linha;
 }
 
+// Aviso vermelho do painel Pagamento quando a leitura da InfinitePay falha: a mesma mensagem curta do
+// Saldo e do A receber (ex.: sessão expirada), sem repetir quando o Pix e as vendas falham igual.
+function avisoSincronizacaoSalario(mensagens) {
+  const unicas = [...new Set(mensagens)];
+  return unicas.join(' · ');
+}
+
 // Datas cuja venda o app grava sozinho, até hoje: refaz o último dia com venda automática (pode ter
 // vendido mais depois) ou começa no dia seguinte à última venda manual. No máximo os últimos 14 dias.
 function diasParaSincronizarVendas(vendas, hoje) {
@@ -1088,7 +1095,7 @@ function sincronizarSalarioComInfinitepay() {
     const hoje = hojeISO();
     const [pix, lidos] = await Promise.all([chamarInfinitepay({ acao: 'pagamentos_pix' }), carregarLancamentosSalario()]);
     const avisos = [];
-    if (pix?.estado !== 'ok') avisos.push(`Pix da Isabella: ${textoErroVendasInfinitepay(pix)}`);
+    if (pix?.estado !== 'ok') avisos.push(textoErroVendasInfinitepay(pix));
     if (lidos.error) return;
 
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
@@ -1100,7 +1107,7 @@ function sincronizarSalarioComInfinitepay() {
         exibirVendasHojeNoTopo();
       }
       if (resposta?.estado !== 'ok') {
-        avisos.push(`Vendas de ${formatDataBR(data)}: ${textoErroVendasInfinitepay(resposta)}`);
+        avisos.push(textoErroVendasInfinitepay(resposta));
         break;
       }
       const mes = data.slice(0, 7);
@@ -1115,7 +1122,7 @@ function sincronizarSalarioComInfinitepay() {
       const anterior = vendas.find((venda) => venda.origem === linha.origem);
       comissaoPorMes.set(mes, round2((comissaoPorMes.get(mes) || 0) - Number(anterior?.valor || 0) + linha.valor));
     }
-    salarioAvisoSincronizacao = avisos.length ? `⚠ ${avisos.join(' · ')}` : '';
+    salarioAvisoSincronizacao = avisoSincronizacaoSalario(avisos);
     await carregarSalario();
     // Só depois de gravar as vendas automáticas, para não perguntar de dias que já foram preenchidos.
     mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
@@ -2694,7 +2701,7 @@ let infinitepayAReceberAcumulado = null;
 let infinitepayCartaoAtual = null;
 
 const INFINITEPAY_MENSAGENS = {
-  sem_sessao: 'Cole os cURLs da sessão',
+  sem_sessao: 'Cole o cURL da sessão',
   curl_invalido: 'cURL inválido',
   sessao_expirada: 'Sessão expirada, cole o cURL de novo',
   bloqueado_cloudflare: 'Bloqueado pela Cloudflare',
@@ -2713,6 +2720,12 @@ function textoAReceberInfinitepay(aReceber) {
   if (aReceber?.estado === 'ok') return { texto: formatMoney(aReceber.valor), alerta: false };
   if (!aReceber) return { texto: '—', alerta: false };
   return { texto: INFINITEPAY_MENSAGENS[aReceber.estado] || INFINITEPAY_MENSAGENS.erro, alerta: true };
+}
+
+// O "A receber" de uma resposta do saldo. Se a consulta inteira falhou (sessão expirada, erro...),
+// ele não vem: usa o mesmo motivo do saldo, para o bloco mostrar o erro em vez de "—".
+function aReceberDaResposta(resposta) {
+  return resposta?.a_receber ?? { estado: resposta?.estado || 'erro' };
 }
 
 // Mostra o "A receber" (mobile e desktop); com formato desconhecido, a estrutura vai para a janela.
@@ -2864,7 +2877,7 @@ function exibirSaldoInfinitepay(resposta) {
     botao.disabled = !clicavel;
     botao.title = clicavel ? 'Toque para atualizar a sessão InfinitePay' : 'Saldo InfinitePay';
   });
-  exibirAReceberInfinitepay(resposta?.a_receber);
+  exibirAReceberInfinitepay(aReceberDaResposta(resposta));
   atualizarAbatimentoInfinitepayContasPagar();
   // O Cartão de Contas a Pagar vem daqui: redesenha quando a fatura mudar.
   const cartao = resposta?.cartao ?? { estado: resposta?.estado || 'erro' };
@@ -3628,6 +3641,11 @@ function executarTestes() {
   teste('Interface — pagamento do Fiado lembra de lançar o dinheiro na maquininha', () => {
     igual(document.querySelector('#fiado-pagamento-formulario .fiado-pagamento-aviso').textContent.includes('maquininha'), true);
   });
+  teste('Salário — aviso da InfinitePay é uma mensagem curta, sem repetir', () => {
+    const expirada = INFINITEPAY_MENSAGENS.sessao_expirada;
+    igual(avisoSincronizacaoSalario([expirada, expirada]), expirada);
+    igual(avisoSincronizacaoSalario([]), '');
+  });
   teste('InfinitePay — A receber mostra só o valor', () => {
     const ok = textoAReceberInfinitepay({ estado: 'ok', valor: 1234.5, periodo: { since: '2026-11-29', until: '2026-12-02' } });
     igual(ok.texto, formatMoney(1234.5));
@@ -3636,6 +3654,11 @@ function executarTestes() {
     const desconhecido = textoAReceberInfinitepay({ estado: 'formato_desconhecido' });
     igual(desconhecido.alerta, true);
     igual(textoAReceberInfinitepay(undefined).texto, '—');
+    // Com a sessão quebrada, o A receber mostra o mesmo erro do saldo.
+    const quebrada = textoAReceberInfinitepay(aReceberDaResposta({ estado: 'sessao_expirada' }));
+    igual(quebrada.texto, INFINITEPAY_MENSAGENS.sessao_expirada);
+    igual(quebrada.alerta, true);
+    igual(textoAReceberInfinitepay(aReceberDaResposta(null)).alerta, true);
   });
   teste('InfinitePay — Vendas hoje fica no topo, junto do Saldo, no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-vendas-hoje').length, 2);

@@ -174,7 +174,9 @@ mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
   (abaixo). Não desconta taxas de venda da InfinitePay.
 - **A receber:** ao lado do Saldo, no mesmo estilo, um segundo bloco mostra
   quanto a InfinitePay vai depositar **de amanhã até amanhã + 3 dias** (4 dias
-  corridos, no fuso de São Paulo); o período não aparece na tela. Os
+  corridos, no fuso de São Paulo); o período não aparece na tela. Se a consulta
+  do saldo falhar inteira (sessão expirada, sem sessão, bloqueio, erro), o
+  bloco mostra a mesma mensagem em vermelho, em vez de *—*. Os
   4 dias cobrem o pior caso: a venda de sexta cai 3 dias depois. Usa o mesmo
   token do saldo, sem colar nada novo; vem da requisição `payments_overview`
   do painel (`since` = amanhã, `until` = amanhã + 3). O valor é o
@@ -374,8 +376,10 @@ Não há como alterar pela interface — mudar exige editar o código.
   R$ 13,00 → R$ 0,20).
 - **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum pagamento hoje*.
-- **Aviso amarelo:** só quando a leitura da InfinitePay falha (ex.:
-  *⚠ Pix da Isabella: sessão vencida*). Nesse caso o valor grande mostra o que
+- **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
+  mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão expirada,
+  cole o cURL de novo*), sem repetir quando o Pix e as vendas falham pelo
+  mesmo motivo. Nesse caso o valor grande mostra o que
   já está gravado.
 - **Aba única *Pagamento*** acima do formulário, só para manter o padrão
   visual das outras colunas (não troca nada).
