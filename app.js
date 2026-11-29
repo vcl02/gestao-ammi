@@ -2728,7 +2728,7 @@ let infinitepayCartaoAtual = null;
 const INFINITEPAY_MENSAGENS = {
   sem_sessao: 'Cole o cURL da sessão',
   curl_invalido: 'cURL inválido',
-  sessao_expirada: 'Sessão expirada, cole o cURL de novo',
+  sessao_expirada: 'Sessão Expirada',
   bloqueado_cloudflare: 'Bloqueado pela Cloudflare',
   formato_desconhecido: 'Resposta em formato desconhecido',
   erro: 'Erro ao consultar',
@@ -3663,7 +3663,7 @@ function executarTestes() {
     igualJson(textoSaldoInfinitepay({ estado: 'ok', saldo: 1234.5 }), { texto: formatMoney(1234.5), alerta: false });
   });
   teste('InfinitePay — sessão expirada e estados desconhecidos viram alerta', () => {
-    igualJson(textoSaldoInfinitepay({ estado: 'sessao_expirada' }), { texto: 'Sessão expirada, cole o cURL de novo', alerta: true });
+    igualJson(textoSaldoInfinitepay({ estado: 'sessao_expirada' }), { texto: 'Sessão Expirada', alerta: true });
     igual(textoSaldoInfinitepay(null).alerta, true);
   });
   teste('Interface — pagamento do Fiado lembra de lançar o dinheiro na maquininha', () => {
@@ -3690,7 +3690,7 @@ function executarTestes() {
   });
   teste('InfinitePay — Vendas hoje fica no topo, junto do Saldo, no início e no desktop', () => {
     igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-vendas-hoje').length, 2);
-    igual(textoErroVendasInfinitepay({ estado: 'sessao_expirada' }), 'Sessão expirada, cole o cURL de novo');
+    igual(textoErroVendasInfinitepay({ estado: 'sessao_expirada' }), 'Sessão Expirada');
     igual(textoErroVendasInfinitepay(null), 'Erro ao consultar');
   });
   teste('Interface — A receber fica ao lado do Saldo no início e no desktop', () => {

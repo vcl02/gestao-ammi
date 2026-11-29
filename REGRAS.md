@@ -379,8 +379,8 @@ Não há como alterar pela interface — mudar exige editar o código.
 - **Linha abaixo:** *Pago hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum pagamento hoje*.
 - **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
-  mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão expirada,
-  cole o cURL de novo*), sem repetir quando o Pix e as vendas falham pelo
+  mensagem curta e a mesma cor do Saldo e do A receber (ex.: *Sessão
+  Expirada*), sem repetir quando o Pix e as vendas falham pelo
   mesmo motivo. Nesse caso o valor grande mostra o que
   já está gravado.
 - **Aba única *Pagamento*** acima do formulário, só para manter o padrão
