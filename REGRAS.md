@@ -208,6 +208,12 @@ na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página
 
   `primeiro_card` já tem o aluguel sem o Caixa Casa; a sobra do Caixa Casa não
   entra. Sem o check, o segundo número fica cheio e a etiqueta some.
+- **Pagamento da gerente na projeção:** o que está devido à gerente agora (o
+  valor grande do painel [Pagamento](#painel-pagamento), só se positivo) sai do
+  Saldo **antes** das contas, como uma conta de hoje. Entra no check de
+  cobertas (primeira da fila, data de hoje), na etiqueta *−R$ X do Saldo*
+  (`saldo − devido`) e na sobra (`primeiro_card + devido`). Ele não aparece
+  somado nos números dos cards. Adiantamento (devido negativo) não conta.
 - **Validade da sessão:** abaixo do saldo, só aparece quando a sessão vence em
   até 3 dias (amarelo) ou já venceu (vermelho); usa a data que vence primeiro
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as
