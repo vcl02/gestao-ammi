@@ -19,7 +19,7 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
@@ -49,6 +49,9 @@ const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinit
 // antes já foi lançado à mão (o último lançamento manual é de 29/11/2026 às 11:57).
 const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
 const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
+// Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
+// o valor do líquido do dia antes de calcular o salário.
+const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
 const TABELA_SALARIO = 'salario_lancamentos';
 // Pagamentos do empréstimo da InfinitePay aparecem no extrato com este tipo, saindo da conta.
 const EMPRESTIMO_TIPO_EXTRATO = 'Emprestimo Inteligente';
@@ -572,6 +575,22 @@ function extrairPixDaGerente(corpo: Record<string, any>) {
     }));
 }
 
+// Pix recebidos dos pagadores de PIX_FORA_DAS_VENDAS, somados por dia: { 'AAAA-MM-DD': valor }.
+// Só cobre os dias da 1ª página do extrato (os 100 movimentos mais recentes).
+function pixForaDasVendasPorDia(itens: any[]) {
+  const titulos = new Set(PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome}`)));
+  const porDia: Record<string, number> = {};
+  for (const item of itens) {
+    if (item?.direction !== 'in' || item?.type !== 'Pix' || item?.striked) continue;
+    if (!titulos.has(normalizarNome(item?.title))) continue;
+    const centavos = Number(item?.rawAmount);
+    if (!Number.isFinite(centavos) || centavos <= 0) continue;
+    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
+    porDia[dia] = Math.round(((porDia[dia] ?? 0) + centavos / 100) * 100) / 100;
+  }
+  return porDia;
+}
+
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
 async function sincronizarPixDaGerente() {
@@ -594,7 +613,7 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fora_das_vendas: pixForaDasVendasPorDia(corpo.data) };
 }
 
 // Abate do Empréstimo cada pagamento "Empréstimo Inteligente" do extrato feito depois do último

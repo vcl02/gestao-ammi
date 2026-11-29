@@ -162,6 +162,12 @@ function calcularSaldoSalario(lancamentos) {
   }, 0));
 }
 
+// Líquido do dia que conta como venda da loja: tira os Pix recebidos de quem não é venda
+// (AMMI PLASTICOS LTDA, lidos no extrato). Nunca negativo.
+function liquidoContadoDoDia(liquido, foraDasVendas, data) {
+  return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
+}
+
 // Venda automática de um dia: uma linha só por data (origem 'vendas:AAAA-MM-DD'), com o líquido
 // da InfinitePay menos o que já foi lançado à mão nesse dia. Null quando não há nada a gravar.
 // Dia passado sem venda nenhuma vira "Loja fechada"; hoje sem venda ainda espera.
@@ -1176,7 +1182,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // A mesma leitura do extrato pode ter abatido pagamentos do Empréstimo.
     if (pix?.emprestimo > 0) carregarContasPagar();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
-    const parar = infinitepayDeveParar(pix?.estado);
+    // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
+    const parar = pix?.estado !== 'ok';
     if (parar) {
       salarioVendasHoje = pix;
       exibirVendasHojeNoTopo();
@@ -1185,7 +1192,10 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
     const comissaoPorMes = somarComissoesPorMes(vendas);
     for (const data of parar ? [] : diasParaSincronizarVendas(vendas, hoje)) {
-      const resposta = await chamarInfinitepay({ acao: 'vendas', data });
+      const lida = await chamarInfinitepay({ acao: 'vendas', data });
+      const resposta = lida?.estado === 'ok'
+        ? { ...lida, liquido: liquidoContadoDoDia(lida.liquido, pix.fora_das_vendas, data) }
+        : lida;
       if (data === hoje) {
         salarioVendasHoje = resposta;
         exibirVendasHojeNoTopo();
@@ -3304,6 +3314,10 @@ function executarTestes() {
     igual(totalAtrasadasNoResumoSemanal(pendencias, '2026-11-28'), 200);
   });
   teste('Salário — venda automática do dia grava uma linha só e atualiza quando vende mais', () => {
+    igual(liquidoContadoDoDia(407.23, { '2026-11-28': 209 }, '2026-11-28'), 198.23);
+    igual(liquidoContadoDoDia(407.23, { '2026-11-28': 209 }, '2026-11-29'), 407.23);
+    igual(liquidoContadoDoDia(100, { '2026-11-28': 209 }, '2026-11-28'), 0);
+    igual(liquidoContadoDoDia(100, undefined, '2026-11-28'), 100);
     const primeira = vendaAutomaticaDoDia(407.23, [], 0, '2026-12-01', '2026-12-01');
     igualJson(primeira, {
       tipo: 'venda', valor: 61.08, venda_base: 407.23, descricao: 'Vendas do dia', data: '2026-12-01', origem: 'vendas:2026-12-01',

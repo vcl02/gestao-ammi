@@ -441,6 +441,15 @@ Salário com a InfinitePay (uma sincronização por vez):
   com venda automática (refeito, pode ter vendido mais) ou do dia seguinte à
   última venda manual até hoje, no máximo os últimos 14 dias. Dia passado sem
   venda vira `Loja fechada` (R$ 0,00); hoje sem venda ainda não grava nada.
+- **Pix que não são venda:** Pix recebidos de **AMMI PLASTICOS LTDA**
+  (`PIX_FORA_DAS_VENDAS`, título *Pix AMMI PLASTICOS LTDA* no extrato,
+  `direction = in`) não contam (decisão de 29/11/2026). A mesma leitura do
+  extrato devolve o total deles por dia (`fora_das_vendas`), e o app tira esse
+  valor do líquido antes do `venda_base` e do *Vendas hoje*, nunca abaixo de
+  zero. **Suposição:** esses Pix entram no líquido do `sales-index`. Venda para
+  a AMMI paga de outro jeito (cartão) não é reconhecida. Sem o extrato (falhou),
+  as vendas não são gravadas nessa sincronização. Dias que já não são
+  sincronizados (antes do último dia automático) não são recalculados sozinhos.
 - **Limite do extrato:** só a 1ª página é lida (o parâmetro da página seguinte
   não é conhecido). Se o app ficar sem abrir por mais tempo do que esses 100
   movimentos cobrem (uns 12 dias em nov/2026), um Pix mais antigo fica de fora.
