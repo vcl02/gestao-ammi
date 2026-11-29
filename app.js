@@ -726,6 +726,16 @@ function abrirTelaInicialAposLogin() {
   showView('home');
 }
 
+// A InfinitePay só é consultada uma vez ao abrir o app (primeira tela depois do login) e no botão
+// de atualizar, para não ser bloqueado por excesso de chamadas. Trocar de tela usa o que já foi lido.
+let infinitepayJaConsultada = false;
+function consultarInfinitepayAoAbrir() {
+  if (infinitepayJaConsultada) return;
+  infinitepayJaConsultada = true;
+  carregarSaldoInfinitepay();
+  sincronizarSalarioComInfinitepay();
+}
+
 function showView(name) {
   Object.entries(views).forEach(([key, el]) => {
     el.hidden = key !== name;
@@ -734,14 +744,14 @@ function showView(name) {
   const logado = name !== 'login' && name !== 'testes';
   gradeDesktopElemento.hidden = !logado;
   if (!logado) limparSelecaoContasPagar();
+  // Depois de sair, o próximo login consulta de novo.
+  if (name === 'login') infinitepayJaConsultada = false;
 
   if (name === 'caixa-casa' || name === 'home') carregarCaixaCasa();
   if (name === 'salario' || name === 'home') carregarSalario();
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
-  if (name === 'home' || name === 'contas-pagar') carregarSaldoInfinitepay();
-  if (name === 'home') carregarVendasHojeInfinitepay();
-  if (name === 'salario') sincronizarSalarioComInfinitepay();
+  if (logado) consultarInfinitepayAoAbrir();
 }
 
 document.querySelectorAll('[data-nav]').forEach((el) => {

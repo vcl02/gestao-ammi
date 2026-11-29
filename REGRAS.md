@@ -143,9 +143,17 @@ seguem um só padrão visual:
 ## Saldo da InfinitePay
 
 A Home (mobile) e o topo do desktop mostram o **Saldo InfinitePay** (saldo da conta)
-num bloco em destaque. Ele é consultado ao abrir a Home ou Contas a Pagar e
-pelo botão de atualizar, que fica ao lado esquerdo do Sair, no mesmo estilo e
-na cor da marca. Esse botão busca só o saldo de novo, sem recarregar a página.
+num bloco em destaque. O botão de atualizar fica ao lado esquerdo do Sair, no
+mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
+
+- **Quando a InfinitePay é consultada:** só **uma vez ao abrir o app** (a
+  primeira tela depois do login ou de recarregar a página) e no **botão de
+  atualizar**, para não ser bloqueado por excesso de chamadas. Trocar de tela
+  usa o que já foi lido. Cada consulta busca o saldo (com A receber e Cartão) e
+  sincroniza o Salário (Pix da gerente e vendas). Fora disso, só chamam a
+  InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
+  pagamentos não registrados (que busca as vendas do dia mostrado). Não há
+  consulta por tempo, cron nem ao voltar para a aba.
 
 - **Desconto em Contas a Pagar:** do mesmo jeito que o Caixa Casa abate o
   primeiro aluguel aberto, o Saldo é descontado do **primeiro número** do card
@@ -372,7 +380,8 @@ Não há como alterar pela interface — mudar exige editar o código.
 
 ### Pagamentos e vendas automáticos
 
-Ao abrir a Home, o Pagamento ou ao tocar em atualizar, o app sincroniza o
+Ao abrir o app ou ao tocar em atualizar (veja *Quando a InfinitePay é
+consultada* em [Saldo da InfinitePay](#saldo-da-infinitepay)), o app sincroniza o
 Salário com a InfinitePay (uma sincronização por vez):
 
 - **Pix para a gerente:** a Edge Function (ação `pagamentos_pix`) lê a 1ª página
