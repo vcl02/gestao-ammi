@@ -471,6 +471,32 @@ function vencimentoMaisRecente(lancamentos, campo) {
   return lancamento ? lancamento[campo] : null;
 }
 
+// Juros diários estimados do Empréstimo: a InfinitePay não expõe o valor em aberto no painel web.
+// Tirado de R$ 403,16 em 29/11 → R$ 326,78 em 08/12/2026 (valor do app da InfinitePay). É estimativa.
+const EMPRESTIMO_JUROS_DIA = 0.0041;
+
+// Saldo do Empréstimo com juros estimados: parte da âncora (movimento manual mais recente), soma os
+// movimentos do extrato de cada dia e aplica EMPRESTIMO_JUROS_DIA ao fim de cada dia até hoje.
+// Devolve { saldo, juros }, com juros = quanto a estimativa somou ao saldo sem juros.
+function calcularSaldoEmprestimo(lancamentos, hoje = hojeISO()) {
+  const semJuros = calcularSaldoDivida(lancamentos);
+  const ancora = lancamentos.filter((lancamento) => !lancamento.origem)
+    .reduce((maisRecente, lancamento) => (!maisRecente || lancamento.created_at > maisRecente.created_at ? lancamento : maisRecente), null);
+  if (!ancora) return { saldo: semJuros, juros: 0 };
+  const depois = lancamentos.filter((lancamento) => lancamento.created_at > ancora.created_at);
+  const movimentoDoDia = (filtro) => calcularSaldoDivida(depois.filter((lancamento) => filtro(lancamento.data)));
+  let saldo = calcularSaldoDivida(lancamentos.filter((lancamento) => lancamento.created_at <= ancora.created_at))
+    + movimentoDoDia((data) => data <= ancora.data);
+  for (let dia = ancora.data; dia < hoje;) {
+    const proximo = new Date(`${dia}T12:00:00Z`);
+    proximo.setUTCDate(proximo.getUTCDate() + 1);
+    dia = proximo.toISOString().slice(0, 10);
+    saldo += movimentoDoDia((data) => data === dia);
+    if (saldo > 0) saldo *= 1 + EMPRESTIMO_JUROS_DIA;
+  }
+  return { saldo: round2(saldo), juros: round2(saldo - semJuros) };
+}
+
 // Empréstimo novo lido do extrato que ainda espera a data de finalização: a dívida mais recente
 // veio do extrato ('extrato:<id>') sem data_vencimento. Enquanto pendente, o valor pode ser ajustado.
 function emprestimoPendente(lancamentos) {
@@ -495,7 +521,7 @@ function pendenciasDividasNoResumoSemanal({ emprestimoLancamentos, emprestimoSal
 
 // Bloco do Empréstimo ou da Roberta. Com somenteLeitura (Empréstimo), não há botões nem lixeira:
 // o saldo só muda pelos movimentos lidos do extrato da InfinitePay.
-function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, saldo, somenteLeitura = false }) {
+function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, saldo, somenteLeitura = false, juros = 0 }) {
   const aberto = contasPagarGruposAlteradosManualmente.get(grupo) ?? false;
   const movimentos = lancamentos.map((lancamento) => {
     const divida = lancamento.tipo === 'divida';
@@ -541,7 +567,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           <li class="lancamento-item cartao-credito-resumo">
             <div class="lancamento-info">
               <span class="lancamento-desc">Saldo devedor</span>
-              <span class="lancamento-data">${pendente ? '<span class="tag-atrasada">Data Pendente</span> Informe Data E Valor' : somenteLeitura ? 'Pelo Extrato Da InfinitePay' : '+ Aumenta · − Abate'}</span>
+              <span class="lancamento-data">${pendente ? '<span class="tag-atrasada">Data Pendente</span> Informe Data E Valor' : somenteLeitura ? (juros > 0 ? `Extrato + ${formatMoney(juros)} De Juros Estimados` : 'Pelo Extrato Da InfinitePay') : '+ Aumenta · − Abate'}</span>
             </div>
             <span class="lancamento-valor negativo">${formatMoney(saldo)}</span>
             ${botoes}
@@ -597,10 +623,10 @@ function renderizarCartaoCredito(cartao) {
     </li>`;
 }
 
-function renderizarEmprestimo(lancamentos, saldo) {
+function renderizarEmprestimo(lancamentos, saldo, juros = 0) {
   return renderizarDividaEspecial({
     grupo: 'emprestimo', classe: 'emprestimo-grupo', titulo: 'Empréstimo',
-    tabela: EMPRESTIMO_TABLE, lancamentos, saldo, somenteLeitura: true,
+    tabela: EMPRESTIMO_TABLE, lancamentos, saldo, somenteLeitura: true, juros,
   });
 }
 
@@ -2162,11 +2188,12 @@ async function carregarContasPagar() {
   contasPagarDadosCarregados = { contas, exdatesRows, parcelasRows, remarcacoesRows };
 
   const pagamentosMap = new Map(pagos.map((p) => [`${p.conta_id}|${p.data}`, p]));
-  emprestimoSaldoAtual = calcularSaldoDivida(emprestimoRows);
+  const emprestimo = calcularSaldoEmprestimo(emprestimoRows);
+  emprestimoSaldoAtual = emprestimo.saldo;
   // Cartão: só leitura, vem da InfinitePay (leitura nova ou a última guardada).
   const cartaoInfinitepay = typeof infinitepayCartaoAtual?.valor === 'number' ? infinitepayCartaoAtual : null;
   robertaSaldoAtual = calcularSaldoDivida(robertaRows);
-  const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual);
+  const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual, emprestimo.juros);
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
   contasPagarListaDividasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml;
@@ -4046,6 +4073,19 @@ function executarTestes() {
     fixture.remove();
     igual(emprestimoPendente([{ ...lancamentos[0], data_vencimento: '2027-06-01' }]), null);
     igual(emprestimoPendente(lancamentos.slice(1)), null);
+  });
+  teste('Empréstimo — juros estimados por dia desde a âncora, com os pagamentos do extrato', () => {
+    const lancamentos = [
+      { tipo: 'abatimento', valor: 12.75, data: '2026-12-08', origem: 'extrato:3', created_at: '2026-12-08T14:34:00Z' },
+      { tipo: 'abatimento', valor: 75.73, data: '2026-11-30', origem: 'extrato:2', created_at: '2026-12-01T14:46:00Z' },
+      { tipo: 'divida', valor: 1.59, data: '2026-11-29', origem: null, created_at: '2026-11-29T16:29:00Z' },
+      { tipo: 'divida', valor: 401.57, data: '2026-10-09', origem: null, created_at: '2026-10-09T22:21:00Z' },
+    ];
+    // Sem dia passado não há juros; em 08/12 a estimativa bate com os R$ 326,78 da InfinitePay.
+    igualJson(calcularSaldoEmprestimo(lancamentos.slice(2), '2026-11-29'), { saldo: 403.16, juros: 0 });
+    igual(Math.abs(calcularSaldoEmprestimo(lancamentos, '2026-12-08').saldo - 326.78) < 0.5, true);
+    igual(calcularSaldoEmprestimo(lancamentos, '2026-12-08').juros > 0, true);
+    igualJson(calcularSaldoEmprestimo([{ tipo: 'divida', valor: 10, data: '2026-11-01', origem: 'extrato:1', created_at: '2026-11-01T00:00:00Z' }], '2026-12-08'), { saldo: 10, juros: 0 });
   });
   teste('Interface — movimentos lidos do extrato aparecem como crédito ou pagamento da InfinitePay', () => {
     const fixture = document.createElement('ul');

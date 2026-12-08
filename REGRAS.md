@@ -1096,8 +1096,19 @@ um tipo que define o sinal:
 | `abatimento` | reduz o saldo devedor |
 
 ```
-saldo do empréstimo = Σ(dívidas) − Σ(abatimentos)
+saldo do empréstimo = Σ(dívidas) − Σ(abatimentos) + juros estimados
 ```
+
+**Juros estimados** (desde 08/12/2026, `calcularSaldoEmprestimo`): a
+InfinitePay não mostra o valor em aberto no painel web (a página do Empréstimo
+Inteligente só aponta para o app do celular), então o app estima os juros. A
+partir da âncora (abaixo), soma os movimentos de cada dia e multiplica o saldo
+por `1 + EMPRESTIMO_JUROS_DIA` (0,41%) ao fim de cada dia, até hoje. A taxa foi
+tirada de R$ 403,16 em 29/11 para R$ 326,78 em 08/12/2026 (valor do app da
+InfinitePay) e é só uma estimativa: o saldo pode se afastar do real. O
+subtítulo do bloco mostra quanto a estimativa somou (*Extrato + R$ X De Juros
+Estimados*). Esse saldo com juros é o usado nos cards semanais e no lápis do
+empréstimo pendente. Sem âncora, não há juros.
 
 **O Empréstimo é só leitura no app** (desde 29/11/2026): o bloco não tem
 botões nem lixeira (exceto o lápis do empréstimo novo com data pendente, veja
@@ -1127,7 +1138,8 @@ São Paulo:
   extrato:<id do extrato>`, com índice único (migration 026).
 - **Juros e taxas não aparecem no extrato.** O crédito de um empréstimo novo
   entra pelo valor creditado, não pelo total a pagar, e os pagamentos não
-  separam juros. Então o saldo pode se afastar do valor real.
+  separam juros. Por isso o app soma os juros estimados (acima). Um movimento
+  manual no banco (nova âncora) reinicia a estimativa a partir do valor real.
 - **Empréstimo novo fica com a data pendente:** a dívida criada pelo extrato
   entra com `data_vencimento` nula (`emprestimoPendente`). Enquanto a dívida
   mais recente for essa, o bloco mostra a tag *Data Pendente* e um lápis que
