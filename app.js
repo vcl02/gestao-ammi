@@ -175,6 +175,15 @@ function liquidoContadoDoDia(liquido, foraDasVendas, data) {
   return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
 }
 
+// Pix da gerente só pode alternar entre Troca e Devolução até 7 dias depois da data (decisão
+// do Victor, 08/12/2026): depois disso a escolha fica travada.
+function podeAlternarTroca(lancamento, hoje) {
+  if (!(lancamento.tipo === 'devolucao' || lancamento.tipo === 'troca') || !lancamento.origem?.startsWith('pix:')) return false;
+  let limite = hoje;
+  for (let i = 0; i < 7; i += 1) limite = dataAnteriorISO(limite);
+  return lancamento.data >= limite;
+}
+
 // Venda automática de um dia: uma linha só por data (origem 'vendas:AAAA-MM-DD'), com o líquido
 // da InfinitePay menos o que já foi lançado à mão nesse dia. Null quando não há nada a gravar.
 // Dia passado sem venda nenhuma vira "Loja fechada"; hoje sem venda ainda espera.
@@ -1551,7 +1560,7 @@ function exibirListaSalario(lancamentos) {
         ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
         : (l.descricao || (l.tipo === 'devolucao' ? 'Devolução' : 'Pagamento'));
     // Pix recebido da gerente: alterna entre Devolução (soma ao devido) e Troca (não mexe).
-    const alternar = (l.tipo === 'devolucao' || troca) && l.origem?.startsWith('pix:')
+    const alternar = podeAlternarTroca(l, hojeISO())
       ? `<button type="button" class="salario-troca-botao" data-id="${l.id}" data-tipo="${troca ? 'devolucao' : 'troca'}">${troca ? 'É Devolução' : 'É Troca'}</button>`
       : '';
     return `
@@ -3606,6 +3615,10 @@ function executarTestes() {
     // Devolução da gerente zera o adiantamento; troca não mexe no devido.
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }, { tipo: 'devolucao', valor: 20 }]), 0);
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'troca', valor: 300 }]), 15);
+    // Troca/Devolução só alterna em Pix da gerente de até 7 dias.
+    igual(podeAlternarTroca({ tipo: 'troca', origem: 'pix:1', data: '2026-12-01' }, '2026-12-08'), true);
+    igual(podeAlternarTroca({ tipo: 'devolucao', origem: 'pix:1', data: '2026-11-30' }, '2026-12-08'), false);
+    igual(podeAlternarTroca({ tipo: 'devolucao', origem: null, data: '2026-12-08' }, '2026-12-08'), false);
     igual(totalPagoNoDia([
       { tipo: 'pagamento', valor: 12.38, data: '2026-11-29' },
       { tipo: 'pagamento', valor: 5, data: '2026-11-29' },
