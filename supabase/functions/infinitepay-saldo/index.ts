@@ -281,12 +281,8 @@ function lerCurlsColados(texto: string) {
 
   const readToken = resultado.readToken;
   if (readToken) {
+    // Desde 08/12 o painel manda o read-token sem corpo (antes era { user_id }); os dois valem.
     if (!readToken.headers.cookie) erros.push('O cURL do read-token está sem cookie.');
-    try {
-      if (!('user_id' in JSON.parse(readToken.corpo ?? ''))) erros.push('O corpo do read-token está sem user_id.');
-    } catch {
-      erros.push('O corpo do read-token não é JSON.');
-    }
   }
   const bearer = resultado.balance?.headers.authorization;
   if (resultado.balance && !/^Bearer\s+\S+/i.test(bearer ?? '')) erros.push('O cURL do balance está sem Bearer.');

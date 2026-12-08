@@ -6,6 +6,8 @@
 const ENDERECO_APP = 'https://vcl02.github.io/gestao-ammi/';
 const ENDERECO_INFINITEPAY = 'https://app.infinitepay.io/';
 
+// Precisa da permissão em *.infinitepay.io: sem ela o Chrome esconde os cookies do domínio pai
+// (ifp_session, ifp_token_exp, __cf_bm), e a InfinitePay recusa o read-token.
 // Monta o cabeçalho "a=1; b=2" com os cookies que o navegador mandaria ao read-token.
 async function cookieDaInfinitepay() {
   const cookies = await chrome.cookies.getAll({ url: `${ENDERECO_INFINITEPAY}api/session/read-token` });
@@ -19,5 +21,13 @@ chrome.action.onClicked.addListener(async () => {
     chrome.tabs.create({ url: ENDERECO_INFINITEPAY });
     return;
   }
-  chrome.tabs.create({ url: `${ENDERECO_APP}#infinitepay-cookie=${encodeURIComponent(cookie)}` });
+  const url = `${ENDERECO_APP}#infinitepay-cookie=${encodeURIComponent(cookie)}`;
+  // Reaproveita a aba do app se já estiver aberta (só o endereço muda; o app percebe e salva).
+  const [aba] = await chrome.tabs.query({ url: `${ENDERECO_APP}*` });
+  if (!aba) {
+    chrome.tabs.create({ url });
+    return;
+  }
+  await chrome.tabs.update(aba.id, { url, active: true });
+  chrome.windows.update(aba.windowId, { focused: true });
 });

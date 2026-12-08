@@ -750,15 +750,27 @@ const views = {
 const gradeDesktopElemento = document.getElementById('grade-desktop');
 
 function abrirTelaInicialAposLogin() {
-  const cookie = cookieInfinitepayDoEndereco(window.location.hash);
-  if (cookie) {
-    // Tira o cookie do endereço (e do histórico) e segura a consulta automática até o salvar.
-    history.replaceState(null, '', window.location.pathname + window.location.search);
-    infinitepayUltimaConsultaMs = Date.now();
-  }
+  const cookie = tirarCookieInfinitepayDoEndereco();
   showView('home');
   if (cookie) salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
 }
+
+// Tira o cookie da extensão do endereço (e do histórico) e segura a consulta automática até o salvar.
+function tirarCookieInfinitepayDoEndereco() {
+  const cookie = cookieInfinitepayDoEndereco(window.location.hash);
+  if (!cookie) return null;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  infinitepayUltimaConsultaMs = Date.now();
+  return cookie;
+}
+
+// Com o app já aberto, a extensão só troca o endereço da aba: salva o cookie novo se estiver logado.
+window.addEventListener('hashchange', async () => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return;
+  const cookie = tirarCookieInfinitepayDoEndereco();
+  if (cookie) salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+});
 
 // Cookie da sessão InfinitePay que a extensão do Chrome manda no endereço (#infinitepay-cookie=…).
 function cookieInfinitepayDoEndereco(hash) {
