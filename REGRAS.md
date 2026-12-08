@@ -304,7 +304,7 @@ a API devolve em centavos e a função converte para reais.
   enxergam; a permissão cobre `*.infinitepay.io`, senão os cookies do domínio
   pai, como `ifp_session` e `ifp_token_exp`, ficam de fora) e abre o app com `#infinitepay-cookie=…` no endereço, reaproveitando
   a aba do app se ela já estiver aberta. Ao entrar (ou, já logado, quando o
-  endereço muda), o app tira o cookie do endereço, segura a consulta automática e manda a ação
+  endereço muda), o app tira o cookie do endereço, segura a consulta automática, trava a tela (blur e *Atualizando Sessão*) e manda a ação
   `salvar_cookie`, que troca só o cookie do read-token guardado (corpo,
   user-agent e demais cabeçalhos ficam). Sem `ipdashboard_session`, a extensão
   abre a InfinitePay para entrar; sem read-token guardado, é preciso colar o
