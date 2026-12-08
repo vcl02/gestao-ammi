@@ -482,7 +482,8 @@ Salário com a InfinitePay (uma sincronização por vez):
   troca de dinheiro vivo, ou repassa algo recebido na conta dela), o botão
   *É Troca* da lista muda o lançamento para `tipo = troca` (migration 034):
   aparece como *Troca*, sem sinal, e não entra no devido. *É Devolução* volta
-  atrás. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
+  atrás. O botão só aparece até 7 dias depois da data do Pix; depois a escolha
+  fica travada. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
   a escolha, porque só grava Pix que ainda não estão na tabela (decisão de
   08/12/2026).
 - **Pix dela não é venda:** todo Pix recebido da gerente, devolução ou troca,
