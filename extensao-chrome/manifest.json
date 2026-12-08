@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Sessão InfinitePay",
+  "version": "1.0",
+  "description": "Manda a sessão da InfinitePay para o Gestão Ammi com um clique.",
+  "permissions": ["cookies"],
+  "host_permissions": ["https://app.infinitepay.io/*"],
+  "background": { "service_worker": "fundo.js" },
+  "action": { "default_title": "Atualizar Sessão", "default_icon": "icone.png" },
+  "icons": { "128": "icone.png" }
+}

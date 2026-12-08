@@ -12,6 +12,7 @@ código, documentação e commits).
 - `REGRAS.md` — regras de negócio, fonte de verdade
 - `migrations/` — SQL do banco, numerado em sequência
 - `manifest.webmanifest`, `sw.js`, `pwa-icon-*.png` — PWA e logo (os ícones também são a logo da tela de login)
+- `extensao-chrome/` — extensão do Chrome que manda a sessão da InfinitePay ao app (não é servida pelo app)
 
 ## Leia isto antes de mexer em qualquer lógica
 

@@ -26,6 +26,7 @@
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
+//   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
 //
 // Resposta: { estado, saldo?, a_receber?, cartao?, validades?, erros?, chaves? }, com estado em
 //   ok | sem_sessao | curl_invalido | sessao_expirada | bloqueado_cloudflare | limite | formato_desconhecido | erro
@@ -917,6 +918,29 @@ async function salvarSessao(corpo: Record<string, unknown>) {
   return buscarSaldo();
 }
 
+// Troca só o cookie do read-token guardado, mantendo user_id, user-agent e demais cabeçalhos.
+// Vem da extensão do Chrome, que lê o cookie HttpOnly da sessão sem DevTools.
+async function salvarCookie(corpo: Record<string, unknown>) {
+  const cookie = typeof corpo.cookie === 'string' ? corpo.cookie.trim() : '';
+  if (!valorCookie(cookie, 'ipdashboard_session')) return { estado: 'curl_invalido', erros: ['Entre Na InfinitePay E Clique De Novo.'] };
+
+  const { data: sessao } = await admin.from(TABELA).select('requisicao_read_token').eq('id', 1).maybeSingle();
+  const readToken: Requisicao | null = sessao?.requisicao_read_token ?? null;
+  if (!readToken) return { estado: 'curl_invalido', erros: ['Na primeira vez, cole o cURL do read-token.'] };
+
+  const { error } = await admin.from(TABELA).update({
+    requisicao_read_token: { ...readToken, headers: { ...readToken.headers, cookie } },
+    jwt: null,
+    jwt_expira_em: null,
+    atualizado_em: new Date().toISOString(),
+  }).eq('id', 1);
+  if (error) {
+    console.error(error);
+    return { estado: 'erro' };
+  }
+  return buscarSaldo();
+}
+
 Deno.serve(async (requisicao) => {
   if (requisicao.method === 'OPTIONS') return new Response('ok', { headers: cabecalhosCors });
 
@@ -930,7 +954,9 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
     if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
-    const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo) : await buscarSaldo();
+    const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
+      : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
+      : await buscarSaldo();
     // cURL inválido não consultou nada: não há o que completar com o cache.
     return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));
   } catch (erro) {
