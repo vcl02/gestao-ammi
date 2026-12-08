@@ -478,6 +478,16 @@ Salário com a InfinitePay (uma sincronização por vez):
   029): somam ao devido, como a venda, mas não são comissão. É assim que um
   pagamento a mais (saldo negativo) volta a zero quando ela devolve. Os
   recebidos antes disso continuam ignorados.
+- **Troca:** quando o Pix dela é troca de dinheiro (ela passa um Pix à loja em
+  troca de dinheiro vivo, ou repassa algo recebido na conta dela), o botão
+  *É Troca* da lista muda o lançamento para `tipo = troca` (migration 034):
+  aparece como *Troca*, sem sinal, e não entra no devido. *É Devolução* volta
+  atrás. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
+  a escolha, porque só grava Pix que ainda não estão na tabela (decisão de
+  08/12/2026).
+- **Pix dela não é venda:** todo Pix recebido da gerente, devolução ou troca,
+  sai do líquido do dia como os da AMMI (ver abaixo), porque a InfinitePay
+  conta Pix recebido nas vendas (08/12/2026).
 - **Só Pix a partir de 29/11/2026 11:58** (`PIX_GERENTE_DESDE`): os anteriores
   já tinham sido lançados à mão, nem sempre com o mesmo valor ou data do Pix,
   então não são comparados um a um.
@@ -490,7 +500,7 @@ Salário com a InfinitePay (uma sincronização por vez):
   com venda automática (refeito, pode ter vendido mais) ou do dia seguinte à
   última venda manual até hoje, no máximo os últimos 14 dias. Dia passado sem
   venda vira `Loja fechada` (R$ 0,00); hoje sem venda ainda não grava nada.
-- **Pix que não são venda:** Pix recebidos de **AMMI PLASTICOS LTDA**
+- **Pix que não são venda:** Pix recebidos de **AMMI PLASTICOS LTDA** e da gerente
   (`PIX_FORA_DAS_VENDAS`, título *Pix AMMI PLASTICOS LTDA* no extrato,
   `direction = in`; também aceita *Pix AMMI PLASTICOS* e o nome com sufixo,
   como *… LTDA ME*) não contam (decisão de 29/11/2026, reforçada em

@@ -58,9 +58,10 @@ const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
 // Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
 // continuam ignorados (decisão do Victor, 29/11/2026).
 const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
-// Pix recebidos deste pagador não são venda da loja (decisão do Victor, 29/11/2026): o app tira
-// o valor do líquido do dia antes de calcular o salário.
-const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA'];
+// Pix recebidos destes pagadores não são venda da loja: o app tira o valor do líquido do dia
+// antes de calcular o salário. AMMI PLASTICOS LTDA (decisão do Victor, 29/11/2026) e a própria
+// gerente, cujo Pix é devolução ou troca, nunca venda (08/12/2026).
+const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA', PIX_GERENTE_NOME];
 // Pix enviados a este nome são pagamento do Aluguel com o Saldo (decisão do Victor, 29/11/2026).
 // O título pode trazer o sobrenome completo, então basta começar com "Pix Fernando Silva".
 // Conta desde o começo de 29/11/2026, para pegar o Pix do aluguel daquela manhã (teste do Victor).

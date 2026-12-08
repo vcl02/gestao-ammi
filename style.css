@@ -1019,6 +1019,25 @@ input[readonly] {
   color: var(--perigo);
 }
 
+/* Salário: alterna um Pix da gerente entre Devolução e Troca */
+.salario-troca-botao {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: var(--fonte-pequena);
+  color: var(--primaria-clara);
+  background: none;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pequeno);
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.salario-troca-botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Etiquetas "Atrasada" e "Parcial" */
 .tag-atrasada,
 .tag-parcial {
