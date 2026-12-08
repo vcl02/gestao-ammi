@@ -798,8 +798,10 @@ tudo isto:
 
 - O **nome da conta** aparece como palavra inteira no título da saída,
   ignorando maiúsculas, acentos e pontuação (ex.: conta "Junco" casa com
-  "JUNCO-INDUSTRIA E COMERCIO LTDA"). O Aluguel fica de fora (tem o Pix
-  próprio, acima).
+  "JUNCO-INDUSTRIA E COMERCIO LTDA"). Quando o extrato usa outro nome, vale
+  também o **De/Para** da conta (`contas_pagar.extrato_nome`, como o
+  `pix_nome` do Fiado): sem tela, o Victor informa o nome e ele é gravado
+  direto no banco. O Aluguel fica de fora (tem o Pix próprio, acima).
 - O valor da saída difere do que falta pagar em **até R$ 3** (para mais ou
   para menos). Havendo diferença, o valor da ocorrência é **ajustado** para
   ficar quitado com o valor pago (como no [Ajuste de valor](#ajuste-de-valor)).
@@ -807,8 +809,11 @@ tudo isto:
 
 O pagamento entra com origem **Saldo**, e a ocorrência paga assim ganha o
 mesmo **✓ verde** do Fiado ao lado do nome ("Pago Pelo Extrato"). Cada saída é
-tratada uma vez só (tabela `contas_pagar_extrato`), mesmo quando não casa com
-nenhuma conta: desmarcar o pagamento depois não faz a saída voltar.
+tratada uma vez só (tabela `contas_pagar_extrato`, que guarda também o título
+como veio no extrato), mesmo quando não casa com nenhuma conta: desmarcar o
+pagamento depois não faz a saída voltar. Uma saída que não casou porque faltava
+o De/Para não é repaga sozinha depois de preenchê-lo; a ocorrência é marcada à
+mão.
 
 Ocorrências pagas ficam misturadas no mesmo bloco de semana das não pagas,
 ordenadas por data como as demais — não há seção separada. A única

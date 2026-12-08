@@ -2032,7 +2032,7 @@ function gerarOcorrenciasRecorrenteParaExibir(conta, exdates, qtdeFuturas, hoje 
 }
 
 // Ocorrências ainda em aberto das contas dadas, da mais antiga à mais nova: { contaId, tipo,
-// descricao, data, valorOcorrencia, valor } (valor = o que falta pagar).
+// descricao, extratoNome, data, valorOcorrencia, valor } (valor = o que falta pagar).
 function ocorrenciasAbertasContas(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
   const pagamentosMap = new Map(pagos.map((pagamento) => [`${pagamento.conta_id}|${pagamento.data}`, pagamento]));
   const ajustesMap = new Map(ajustesRows.map((ajuste) => [`${ajuste.conta_id}|${ajuste.data}`, Number(ajuste.valor)]));
@@ -2061,7 +2061,7 @@ function ocorrenciasAbertasContas(contas, exdatesRows, parcelasRows, pagos, ajus
       const valorRestante = calcularSaldoConta(ocorrencia.valor, pagamento?.valor_pago);
       if (valorRestante > 0) {
         abertas.push({
-          contaId: conta.id, tipo: conta.tipo, descricao: conta.descricao,
+          contaId: conta.id, tipo: conta.tipo, descricao: conta.descricao, extratoNome: conta.extrato_nome,
           data: ocorrencia.data, valorOcorrencia: ocorrencia.valor, valor: valorRestante,
         });
       }
@@ -2169,11 +2169,13 @@ function contaApareceNoTituloExtrato(descricao, titulo) {
   return Boolean(nome) && ` ${normalizarNomeContaExtrato(titulo)} `.includes(` ${nome} `);
 }
 
-// Primeira ocorrência em aberto que a saída paga (nome no título, valor dentro da tolerância,
-// data até 10 dias depois da saída), ou null. O Aluguel fica de fora: ele tem o Pix próprio.
+// Primeira ocorrência em aberto que a saída paga (nome da conta ou do De/Para no título, valor
+// dentro da tolerância, data até 10 dias depois da saída), ou null. O Aluguel fica de fora: ele
+// tem o Pix próprio.
 function ocorrenciaPagaPelaSaida(abertas, saida) {
   return abertas.find((ocorrencia) => !ehAluguel(ocorrencia)
-    && contaApareceNoTituloExtrato(ocorrencia.descricao, saida.titulo)
+    && (contaApareceNoTituloExtrato(ocorrencia.descricao, saida.titulo)
+      || contaApareceNoTituloExtrato(ocorrencia.extratoNome, saida.titulo))
     && Math.abs(round2(saida.valor - ocorrencia.valor)) <= CONTAS_PAGAR_EXTRATO_TOLERANCIA
     && (Date.parse(ocorrencia.data) - Date.parse(saida.data)) / 86_400_000 <= CONTAS_PAGAR_EXTRATO_DIAS_ANTES) ?? null;
 }
@@ -2221,7 +2223,7 @@ async function pagarContasComExtrato(saidas) {
     const ocorrencia = ocorrenciaPagaPelaSaida(abertas, saida);
     // Marca a saída antes de pagar: se outro aparelho já marcou, não volta nenhuma linha e ela é pulada.
     const { data: marcada, error: erroMarcar } = await supabase.from(CONTAS_PAGAR_EXTRATO_TABELA)
-      .upsert({ id: saida.id, conta_id: ocorrencia?.contaId ?? null, data: ocorrencia?.data ?? null, valor: saida.valor }, { onConflict: 'id', ignoreDuplicates: true })
+      .upsert({ id: saida.id, conta_id: ocorrencia?.contaId ?? null, data: ocorrencia?.data ?? null, valor: saida.valor, titulo: saida.titulo }, { onConflict: 'id', ignoreDuplicates: true })
       .select('id');
     if (erroMarcar) return pagas;
     if (!marcada.length || !ocorrencia) continue;
@@ -3986,6 +3988,9 @@ function executarTestes() {
     igual(ocorrenciaPagaPelaSaida(abertas, { ...saida, valor: 343.23 }), null);
     igual(ocorrenciaPagaPelaSaida(abertas, { ...saida, titulo: 'Aluguel', valor: 340 }), null);
     igual(ocorrenciaPagaPelaSaida(abertas.slice(2), { ...saida, data: '2026-12-01' }), null);
+    // De/Para: nome do extrato diferente da descrição da conta.
+    const das = [{ contaId: 'd', descricao: 'DAS', extratoNome: 'Receita Federal', data: '2026-12-20', valorOcorrencia: 200, valor: 200 }];
+    igual(ocorrenciaPagaPelaSaida(das, { titulo: 'RECEITA FEDERAL', valor: 201.5, data: '2026-12-19' })?.contaId, 'd');
   });
   teste('Contas a Pagar — saída do extrato paga com o Saldo e ajusta o valor da ocorrência à diferença', () => {
     const ocorrencia = { contaId: 'j', data: '2026-12-08', valorOcorrencia: 340.22, valor: 340.22 };
