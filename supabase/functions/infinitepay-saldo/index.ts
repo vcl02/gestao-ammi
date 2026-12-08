@@ -596,13 +596,15 @@ function extrairPixDaGerente(corpo: Record<string, any>) {
 }
 
 // Pix recebidos dos pagadores de PIX_FORA_DAS_VENDAS, somados por dia: { 'AAAA-MM-DD': valor }.
+// Aceita o nome com sufixo (ex.: "AMMI PLASTICOS LTDA ME") e sem o "LTDA", caso o extrato varie.
 // Só cobre os dias da 1ª página do extrato (os 100 movimentos mais recentes).
 function pixForaDasVendasPorDia(itens: any[]) {
-  const titulos = new Set(PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome}`)));
+  const titulos = PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome.replace(/\s+ltda$/i, '')}`));
   const porDia: Record<string, number> = {};
   for (const item of itens) {
     if (item?.direction !== 'in' || item?.type !== 'Pix' || item?.striked) continue;
-    if (!titulos.has(normalizarNome(item?.title))) continue;
+    const titulo = normalizarNome(item?.title);
+    if (!titulos.some((inicio) => titulo === inicio || titulo.startsWith(`${inicio} `))) continue;
     const centavos = Number(item?.rawAmount);
     if (!Number.isFinite(centavos) || centavos <= 0) continue;
     const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
