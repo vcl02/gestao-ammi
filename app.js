@@ -161,15 +161,16 @@ function lancamentosPagamentoDoDia(vendaBase, data, comissaoJaNoMes, valorPago, 
 }
 
 // Saldo devido à gerente: comissões (vendas) e devoluções (Pix que ela devolveu) menos pagamentos.
-// Negativo = pago adiantado.
+// Troca (Pix dela em troca de dinheiro vivo) não entra. Negativo = pago adiantado.
 function calcularSaldoSalario(lancamentos) {
   return round2(lancamentos.reduce((acc, item) => {
+    if (item.tipo === 'troca') return acc;
     return acc + (item.tipo === 'pagamento' ? -Number(item.valor) : Number(item.valor));
   }, 0));
 }
 
 // Líquido do dia que conta como venda da loja: tira os Pix recebidos de quem não é venda
-// (AMMI PLASTICOS LTDA, lidos no extrato). Nunca negativo.
+// (AMMI PLASTICOS LTDA e a gerente, lidos no extrato). Nunca negativo.
 function liquidoContadoDoDia(liquido, foraDasVendas, data) {
   return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
 }
@@ -1541,19 +1542,26 @@ function exibirListaSalario(lancamentos) {
     return;
   }
   salarioListaLancamentosElemento.innerHTML = lancamentos.map((l) => {
-    // Venda e devolução somam ao devido; pagamento tira.
+    // Venda e devolução somam ao devido; pagamento tira; troca não mexe.
     const positivo = l.tipo !== 'pagamento';
-    const sinal = positivo ? '+' : '-';
-    const desc = l.tipo === 'venda'
-      ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
-      : (l.descricao || (l.tipo === 'devolucao' ? 'Devolução' : 'Pagamento'));
+    const troca = l.tipo === 'troca';
+    const sinal = troca ? '' : (positivo ? '+ ' : '- ');
+    const desc = troca ? 'Troca'
+      : l.tipo === 'venda'
+        ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
+        : (l.descricao || (l.tipo === 'devolucao' ? 'Devolução' : 'Pagamento'));
+    // Pix recebido da gerente: alterna entre Devolução (soma ao devido) e Troca (não mexe).
+    const alternar = (l.tipo === 'devolucao' || troca) && l.origem?.startsWith('pix:')
+      ? `<button type="button" class="salario-troca-botao" data-id="${l.id}" data-tipo="${troca ? 'devolucao' : 'troca'}">${troca ? 'É Devolução' : 'É Troca'}</button>`
+      : '';
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
           <span class="lancamento-desc">${desc}</span>
           <span class="lancamento-data">${formatDataBR(l.data)}</span>
         </div>
-        <span class="lancamento-valor ${positivo ? 'positivo' : 'negativo'}">${sinal} ${formatMoney(l.valor)}</span>
+        ${alternar}
+        <span class="lancamento-valor ${troca ? '' : (positivo ? 'positivo' : 'negativo')}">${sinal}${formatMoney(l.valor)}</span>
         <button type="button" class="botao-icone salario-excluir-lancamento" data-id="${l.id}" aria-label="Excluir lançamento" title="Excluir lançamento">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline>
@@ -1586,6 +1594,20 @@ async function carregarSalario() {
 }
 
 salarioListaLancamentosElemento.addEventListener('click', async (e) => {
+  // Marca um Pix recebido da gerente como Troca ou Devolução. A sincronização não desfaz:
+  // o extrato só grava Pix que ainda não estão na tabela.
+  const alternar = e.target.closest('.salario-troca-botao');
+  if (alternar) {
+    alternar.disabled = true;
+    const { error } = await supabase.from(SALARIO_TABELA).update({ tipo: alternar.dataset.tipo }).eq('id', alternar.dataset.id);
+    if (error) {
+      alert('Não foi possível alterar o lançamento.');
+      alternar.disabled = false;
+      return;
+    }
+    await carregarSalario();
+    return;
+  }
   const botao = e.target.closest('.salario-excluir-lancamento');
   if (!botao) return;
   // Lançamentos do Salário não têm vínculo com contas: excluir apaga só a linha.
@@ -3581,8 +3603,9 @@ function executarTestes() {
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 13.2 }, { tipo: 'pagamento', valor: 13 }]), 0.2);
     // Pagou 20 a mais: fica negativo e desconta do próximo salário.
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }]), -20);
-    // Devolução da gerente zera o adiantamento.
+    // Devolução da gerente zera o adiantamento; troca não mexe no devido.
     igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'pagamento', valor: 35 }, { tipo: 'devolucao', valor: 20 }]), 0);
+    igual(calcularSaldoSalario([{ tipo: 'venda', valor: 15 }, { tipo: 'troca', valor: 300 }]), 15);
     igual(totalPagoNoDia([
       { tipo: 'pagamento', valor: 12.38, data: '2026-11-29' },
       { tipo: 'pagamento', valor: 5, data: '2026-11-29' },
