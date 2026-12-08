@@ -14,6 +14,7 @@
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
+// grava como desconto no Salário as saídas do De/Para salario_descontos_extrato (ex.: PRODATA → Metrô); a mesma leitura
 // lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
 // A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel,
 // e as outras saídas (boletos pagos), que o app casa com as Contas a Pagar pelo nome.
@@ -59,6 +60,8 @@ const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
 // Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
 // continuam ignorados (decisão do Victor, 29/11/2026).
 const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
+// De/Para das saídas do extrato que viram desconto no Salário (ex.: PRODATA → Metrô).
+const TABELA_SALARIO_DESCONTOS = 'salario_descontos_extrato';
 // Pix recebidos destes pagadores não são venda da loja: o app tira o valor do líquido do dia
 // antes de calcular o salário. AMMI PLASTICOS LTDA (decisão do Victor, 29/11/2026) e a própria
 // gerente, cujo Pix é devolução ou troca, nunca venda (08/12/2026).
@@ -655,6 +658,36 @@ function saidasDoExtrato(itens: any[]) {
     }));
 }
 
+// Linhas do Salário (pagamento com a descrição do De/Para, origem 'extrato:<id>') para as saídas
+// cujo título está em salario_descontos_extrato, feitas a partir do 'desde' de cada linha.
+async function linhasDeDescontos(itens: any[]) {
+  const { data: descontos, error } = await admin.from(TABELA_SALARIO_DESCONTOS).select('titulo, descricao, desde');
+  if (error) {
+    console.error('salario descontos', error.message);
+    return [];
+  }
+  const linhas = [];
+  for (const item of itens) {
+    if (item?.direction !== 'out' || item?.striked) continue;
+    const centavos = Number(item?.rawAmount);
+    if (!Number.isFinite(centavos) || centavos <= 0) continue;
+    const titulo = normalizarNome(item?.title);
+    const desconto = (descontos ?? []).find((linha: any) => {
+      const nome = normalizarNome(linha.titulo);
+      return (titulo === nome || titulo.startsWith(`${nome} `)) && Date.parse(item?.dateTime) >= Date.parse(linha.desde);
+    });
+    if (!desconto) continue;
+    linhas.push({
+      tipo: 'pagamento',
+      valor: Math.round(centavos) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+      descricao: desconto.descricao,
+      origem: `extrato:${item.id}`,
+    });
+  }
+  return linhas;
+}
+
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
 async function sincronizarPixDaGerente() {
@@ -668,14 +701,17 @@ async function sincronizarPixDaGerente() {
   }
   const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
   const fiado = await lancarPixDoFiado(corpo.data);
-  if (pix.length) {
-    const linhas = pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
+  const linhas = [
+    ...pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
       tipo: item.tipo,
       valor: item.valor,
       data: item.data,
       descricao: item.tipo === 'pagamento' ? 'Pagamento' : 'Devolução',
       origem: `pix:${item.id}`,
-    }));
+    })),
+    ...await linhasDeDescontos(corpo.data),
+  ];
+  if (linhas.length) {
     const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
     if (error) {
       console.error('salario pix', error.message);
