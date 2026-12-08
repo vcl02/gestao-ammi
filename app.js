@@ -1239,6 +1239,9 @@ let salarioDevolvidoHoje = 0;
 let salarioAvisoSincronizacao = '';
 // Sincronização em andamento, para não rodar duas ao mesmo tempo.
 let salarioSincronizacaoAtual = null;
+// Pix que não são venda (AMMI), por dia, da última leitura do extrato: o aviso de dia esquecido
+// também os desconta, sem ler o extrato de novo.
+let salarioForaDasVendas = {};
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1328,6 +1331,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
+    if (!parar) salarioForaDasVendas = pix.fora_das_vendas || {};
     if (parar) {
       salarioVendasHoje = pix;
       exibirVendasHojeNoTopo();
@@ -1423,14 +1427,15 @@ async function buscarVendasDoDiaEsquecido() {
     return;
   }
 
-  vendaEsquecidaAtual = { data, liquido: resposta.liquido };
-  if (resposta.liquido <= 0) {
+  const liquido = liquidoContadoDoDia(resposta.liquido, salarioForaDasVendas, data);
+  vendaEsquecidaAtual = { data, liquido };
+  if (liquido <= 0) {
     salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem Vendas Na InfinitePay';
     salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Registrar Loja Fechada';
     return;
   }
-  const salario = calcularComissao(resposta.liquido, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
-  salarioAvisoDiasSemVendaVendasElemento.textContent = `Vendas ${formatMoney(resposta.liquido)} · Salário ${formatMoney(salario)}`;
+  const salario = calcularComissao(liquido, salarioComissaoPorMes.get(data.slice(0, 7)) || 0, data);
+  salarioAvisoDiasSemVendaVendasElemento.textContent = `Vendas ${formatMoney(liquido)} · Salário ${formatMoney(salario)}`;
   salarioAvisoDiasSemVendaValorCampo.value = formatarValorCampo(salario);
   salarioAvisoDiasSemVendaPagamentoElemento.hidden = false;
   atualizarRotuloBotaoSalvarVendaEsquecida();

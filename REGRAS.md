@@ -492,10 +492,13 @@ Salário com a InfinitePay (uma sincronização por vez):
   venda vira `Loja fechada` (R$ 0,00); hoje sem venda ainda não grava nada.
 - **Pix que não são venda:** Pix recebidos de **AMMI PLASTICOS LTDA**
   (`PIX_FORA_DAS_VENDAS`, título *Pix AMMI PLASTICOS LTDA* no extrato,
-  `direction = in`) não contam (decisão de 29/11/2026). A mesma leitura do
-  extrato devolve o total deles por dia (`fora_das_vendas`), e o app tira esse
-  valor do líquido antes do `venda_base` e do *Vendas hoje*, nunca abaixo de
-  zero. **Suposição:** esses Pix entram no líquido do `sales-index`. Venda para
+  `direction = in`; também aceita *Pix AMMI PLASTICOS* e o nome com sufixo,
+  como *… LTDA ME*) não contam (decisão de 29/11/2026, reforçada em
+  08/12/2026: é troca de dinheiro vivo por Pix, só mexe no Saldo). A mesma
+  leitura do extrato devolve o total deles por dia (`fora_das_vendas`), e o app
+  tira esse valor do líquido antes do `venda_base`, do *Vendas hoje* e das
+  vendas do aviso de dia esquecido (com a última leitura do extrato), nunca
+  abaixo de zero. **Suposição:** esses Pix entram no líquido do `sales-index`. Venda para
   a AMMI paga de outro jeito (cartão) não é reconhecida. Sem o extrato (falhou),
   as vendas não são gravadas nessa sincronização. Dias que já não são
   sincronizados (antes do último dia automático) não são recalculados sozinhos.
