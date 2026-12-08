@@ -830,10 +830,22 @@ function partesInfinitepaySemDados(saldo, sincronizacao) {
 // Id fixo da extensão do Chrome (extensao-chrome/, campo "key" do manifest).
 const INFINITEPAY_EXTENSAO_ID = 'lncbjkokpogaadlkecmlmoclbdmjjlnj';
 let infinitepayRenovacaoAutomaticaTentada = false;
+// Último estado do Saldo e hora do último pedido à extensão, para o botão de atualizar.
+let infinitepayUltimoEstadoSaldo = null;
+let infinitepayUltimaRenovacaoMs = null;
+const INFINITEPAY_INTERVALO_RENOVACAO_MS = 30 * 1000;
+
+// O botão de atualizar só pede o cookie à extensão com a sessão caída, fora da pausa do 429
+// e com 30 s desde o último pedido, para não insistir no read-token.
+function infinitepayPodeRenovarPelaExtensao(estado, ultimaRenovacaoMs, agoraMs, pausaAteMs) {
+  if (estado !== 'sessao_expirada' || agoraMs < pausaAteMs) return false;
+  return ultimaRenovacaoMs === null || agoraMs - ultimaRenovacaoMs >= INFINITEPAY_INTERVALO_RENOVACAO_MS;
+}
 
 // Pede à extensão o cookie da sessão InfinitePay; null se ela não estiver instalada ou não houver sessão.
 async function pedirCookieAExtensaoInfinitepay() {
   if (!window.chrome?.runtime?.sendMessage) return null;
+  infinitepayUltimaRenovacaoMs = Date.now();
   try {
     const resposta = await chrome.runtime.sendMessage(INFINITEPAY_EXTENSAO_ID, { tipo: 'cookie-infinitepay' });
     return resposta?.cookie || null;
@@ -1290,6 +1302,11 @@ function exibirSalarioHoje() {
 function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
   salarioSincronizacaoAtual ||= (async () => {
     const hoje = hojeISO();
+    // Sessão já caída no saldo: Vendas fica vermelho na hora, sem esperar os lançamentos.
+    if (falhaDoSaldo) {
+      salarioVendasHoje = falhaDoSaldo;
+      exibirVendasHojeNoTopo();
+    }
     const [pix, lidos] = await Promise.all([
       falhaDoSaldo ?? chamarInfinitepay({ acao: 'pagamentos_pix' }),
       carregarLancamentosSalario(),
@@ -3210,6 +3227,7 @@ async function chamarInfinitepay(corpo) {
 // Busca o saldo atual ao abrir a Home.
 async function carregarSaldoInfinitepay() {
   const resposta = await chamarInfinitepay({ acao: 'saldo' });
+  infinitepayUltimoEstadoSaldo = resposta?.estado ?? null;
   exibirSaldoInfinitepay(resposta);
   return resposta;
 }
@@ -3228,6 +3246,14 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
     infinitepayReceberBlocos.forEach((bloco) => { bloco.querySelector('.infinitepay-receber-valor').textContent = '…'; });
     try {
       infinitepayUltimaConsultaMs = Date.now();
+      // Sessão caída: em vez de repetir o saldo (que daria o mesmo 401), tenta a extensão.
+      if (infinitepayPodeRenovarPelaExtensao(infinitepayUltimoEstadoSaldo, infinitepayUltimaRenovacaoMs, Date.now(), infinitepayPausaAteMs)) {
+        const cookie = await pedirCookieAExtensaoInfinitepay();
+        if (cookie) {
+          await salvarCookieInfinitepay(cookie);
+          return;
+        }
+      }
       await consultarInfinitepayComNovaTentativa();
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
@@ -4036,6 +4062,13 @@ function executarTestes() {
     const expirada = INFINITEPAY_MENSAGENS.sessao_expirada;
     igual(avisoSincronizacaoSalario([expirada, expirada]), expirada);
     igual(avisoSincronizacaoSalario([]), '');
+  });
+  teste('InfinitePay — botão de atualizar só pede à extensão com sessão expirada, fora da pausa e a cada 30 s', () => {
+    igual(infinitepayPodeRenovarPelaExtensao('sessao_expirada', null, 100000, 0), true);
+    igual(infinitepayPodeRenovarPelaExtensao('ok', null, 100000, 0), false);
+    igual(infinitepayPodeRenovarPelaExtensao('sessao_expirada', 80000, 100000, 0), false);
+    igual(infinitepayPodeRenovarPelaExtensao('sessao_expirada', 70000, 100000, 0), true);
+    igual(infinitepayPodeRenovarPelaExtensao('sessao_expirada', null, 100000, 200000), false);
   });
   teste('InfinitePay — lê o cookie da extensão no endereço, sem ele fica null', () => {
     igual(cookieInfinitepayDoEndereco('#infinitepay-cookie=ipdashboard_session%3DFe26.2*a%2Bb%3B%20ifp_token_exp%3D1'), 'ipdashboard_session=Fe26.2*a+b; ifp_token_exp=1');

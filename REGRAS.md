@@ -315,6 +315,10 @@ a API devolve em centavos e a função converte para reais.
   `key` do manifest; a extensão só responde a páginas sob o endereço do app) e salva como no clique, com a tela travada. Uma tentativa
   só por carregamento da página, para não arriscar bloqueio. Sem a extensão ou
   sem login na InfinitePay no Chrome, fica a janela de sempre.
+  O botão roxo de atualizar, com o Saldo em *Sessão Expirada*, pede o cookie à
+  extensão em vez de repetir o saldo (que daria o mesmo 401): no máximo uma vez
+  a cada 30 s e nunca durante a pausa do 429. Sem cookie, consulta como sempre.
+  Com a sessão caída no Saldo, o bloco Vendas fica vermelho na mesma hora.
 - **Sigilo:** as requisições e o token ficam só na tabela `infinitepay_sessao`,
   que o app não consegue ler (RLS sem policy e sem permissões para os
   usuários) e que fica fora da auditoria. A função devolve só o saldo e as
