@@ -294,15 +294,18 @@ a API devolve em centavos e a função converte para reais.
   aceito (sozinho ou junto) e traz o primeiro token pronto e o user-agent do
   navegador; sem ele, vale o último balance guardado. O
   servidor valida o básico: só endereços `https://app.infinitepay.io`, o
-  read-token precisa de cookie e de `user_id` no corpo, e o balance de Bearer.
+  read-token precisa de cookie (o corpo com `user_id` é opcional: desde
+  08/12 o painel o manda vazio), e o balance de Bearer.
   O que não for colado mantém o que já estava guardado; na primeira vez o
   read-token é obrigatório.
 - **Extensão do Chrome (`extensao-chrome/`):** atalho para não usar o DevTools.
   Clicar no ícone lê os cookies de `app.infinitepay.io` pela API do Chrome (o
   `ipdashboard_session` é HttpOnly: favorito ou script na página não o
-  enxergam) e abre o app com `#infinitepay-cookie=…` no endereço. Ao entrar, o
-  app tira o cookie do endereço, segura a consulta automática e manda a ação
-  `salvar_cookie`, que troca só o cookie do read-token guardado (user_id,
+  enxergam; a permissão cobre `*.infinitepay.io`, senão os cookies do domínio
+  pai, como `ifp_session` e `ifp_token_exp`, ficam de fora) e abre o app com `#infinitepay-cookie=…` no endereço, reaproveitando
+  a aba do app se ela já estiver aberta. Ao entrar (ou, já logado, quando o
+  endereço muda), o app tira o cookie do endereço, segura a consulta automática e manda a ação
+  `salvar_cookie`, que troca só o cookie do read-token guardado (corpo,
   user-agent e demais cabeçalhos ficam). Sem `ipdashboard_session`, a extensão
   abre a InfinitePay para entrar; sem read-token guardado, é preciso colar o
   cURL na primeira vez. A extensão não chama a InfinitePay. Se der errado, a
