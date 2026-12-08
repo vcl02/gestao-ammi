@@ -310,6 +310,11 @@ a API devolve em centavos e a função converte para reais.
   abre a InfinitePay para entrar; sem read-token guardado, é preciso colar o
   cURL na primeira vez. A extensão não chama a InfinitePay. Se der errado, a
   janela *Sessão InfinitePay* abre com o motivo.
+- **Renovação automática:** quando a consulta do saldo volta *Sessão Expirada*,
+  o app pede o cookie direto à extensão (`externally_connectable`, id fixo pela
+  `key` do manifest; a extensão só responde a páginas sob o endereço do app) e salva como no clique, com a tela travada. Uma tentativa
+  só por carregamento da página, para não arriscar bloqueio. Sem a extensão ou
+  sem login na InfinitePay no Chrome, fica a janela de sempre.
 - **Sigilo:** as requisições e o token ficam só na tabela `infinitepay_sessao`,
   que o app não consegue ler (RLS sem policy e sem permissões para os
   usuários) e que fica fora da auditoria. A função devolve só o saldo e as

@@ -827,6 +827,21 @@ function partesInfinitepaySemDados(saldo, sincronizacao) {
   return partes;
 }
 
+// Id fixo da extensão do Chrome (extensao-chrome/, campo "key" do manifest).
+const INFINITEPAY_EXTENSAO_ID = 'lncbjkokpogaadlkecmlmoclbdmjjlnj';
+let infinitepayRenovacaoAutomaticaTentada = false;
+
+// Pede à extensão o cookie da sessão InfinitePay; null se ela não estiver instalada ou não houver sessão.
+async function pedirCookieAExtensaoInfinitepay() {
+  if (!window.chrome?.runtime?.sendMessage) return null;
+  try {
+    const resposta = await chrome.runtime.sendMessage(INFINITEPAY_EXTENSAO_ID, { tipo: 'cookie-infinitepay' });
+    return resposta?.cookie || null;
+  } catch {
+    return null;
+  }
+}
+
 // Consulta as partes pedidas uma depois da outra (nunca em rajada) e repete uma vez, 3 s depois,
 // as que falharam por rede ou servidor. Se o saldo já mostrou a sessão caída, as vendas nem são pedidas.
 async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']) {
@@ -837,6 +852,15 @@ async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']
     return [saldo, sincronizacao];
   };
   const [saldo, sincronizacao] = await consultar(partes);
+  // Sessão caída: pede o cookie à extensão do Chrome, uma vez por carregamento da página.
+  if (saldo?.estado === 'sessao_expirada' && !infinitepayRenovacaoAutomaticaTentada) {
+    infinitepayRenovacaoAutomaticaTentada = true;
+    const cookie = await pedirCookieAExtensaoInfinitepay();
+    if (cookie) {
+      await salvarCookieInfinitepay(cookie);
+      return;
+    }
+  }
   await sincronizarClientesFiadoSePrecisar(saldo);
   const faltando = partesInfinitepaySemDados(saldo, sincronizacao);
   if (!faltando.length) return;
