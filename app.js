@@ -19,6 +19,7 @@ const CONTAS_PAGAR_PAGAMENTOS_TABELA = 'contas_pagar_pagamentos';
 const CONTAS_PAGAR_AJUSTES_TABELA = 'contas_pagar_ajustes';
 const CONTAS_PAGAR_REMARCACOES_TABELA = 'contas_pagar_remarcacoes';
 const CONTAS_PAGAR_PIX_ALUGUEL_TABELA = 'contas_pagar_pix_aluguel';
+const CONTAS_PAGAR_EXTRATO_TABELA = 'contas_pagar_extrato';
 const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 // Marca a linha do Cartão (vem da InfinitePay, não de uma tabela do app).
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
@@ -1338,6 +1339,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       carregarContasPagar();
       carregarCaixaCasa();
     }
+    // E as outras saídas (boletos pagos), que pagam as Contas a Pagar com o mesmo nome.
+    if (pix?.estado === 'ok' && await pagarContasComExtrato(pix.saidas) > 0) carregarContasPagar();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -2028,12 +2031,14 @@ function gerarOcorrenciasRecorrenteParaExibir(conta, exdates, qtdeFuturas, hoje 
   return [...vencidas, ...futuras];
 }
 
-function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
+// Ocorrências ainda em aberto das contas dadas, da mais antiga à mais nova: { contaId, tipo,
+// descricao, data, valorOcorrencia, valor } (valor = o que falta pagar).
+function ocorrenciasAbertasContas(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
   const pagamentosMap = new Map(pagos.map((pagamento) => [`${pagamento.conta_id}|${pagamento.data}`, pagamento]));
   const ajustesMap = new Map(ajustesRows.map((ajuste) => [`${ajuste.conta_id}|${ajuste.data}`, Number(ajuste.valor)]));
-  const alugueisAbertos = [];
+  const abertas = [];
 
-  contas.filter(ehAluguel).forEach((conta) => {
+  contas.forEach((conta) => {
     let ocorrencias;
     if (conta.tipo === 'parcelado') {
       ocorrencias = parcelasRows
@@ -2054,12 +2059,21 @@ function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos
     ocorrencias.forEach((ocorrencia) => {
       const pagamento = pagamentosMap.get(`${conta.id}|${ocorrencia.data}`);
       const valorRestante = calcularSaldoConta(ocorrencia.valor, pagamento?.valor_pago);
-      if (valorRestante > 0) alugueisAbertos.push({ ...ocorrencia, valor: valorRestante, contaId: conta.id });
+      if (valorRestante > 0) {
+        abertas.push({
+          contaId: conta.id, tipo: conta.tipo, descricao: conta.descricao,
+          data: ocorrencia.data, valorOcorrencia: ocorrencia.valor, valor: valorRestante,
+        });
+      }
     });
   });
 
-  alugueisAbertos.sort((a, b) => a.data.localeCompare(b.data));
-  return alugueisAbertos[0] || null;
+  return abertas.sort((a, b) => a.data.localeCompare(b.data));
+}
+
+function encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
+  const [primeiro] = ocorrenciasAbertasContas(contas.filter(ehAluguel), exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
+  return primeiro ? { data: primeiro.data, valor: primeiro.valor, contaId: primeiro.contaId } : null;
 }
 
 // De onde saiu o que já foi pago numa ocorrência, ex.: "R$ 500,00 Caixa + R$ 350,00 Saldo".
@@ -2134,6 +2148,99 @@ async function pagarAluguelComPix(pixAluguel) {
   return usados;
 }
 
+// Uma saída do extrato (boleto pago etc.) paga a conta cujo nome aparece no título, se o valor
+// bater com o que falta com até R$ 3 de diferença (pedido do Victor, 08/12/2026). Como no
+// Aluguel, só vale para ocorrência vencida ou que vence até 10 dias depois da saída.
+const CONTAS_PAGAR_EXTRATO_TOLERANCIA = 3;
+// Mesmo ✓ verde do Fiado, na ocorrência que o extrato pagou sozinho.
+const MARCA_CONCILIADO_CONTAS_PAGAR = ' <span class="contas-pagar-conciliado" title="Pago Pelo Extrato" aria-label="Pago Pelo Extrato">✓</span>';
+const CONTAS_PAGAR_EXTRATO_DIAS_ANTES = 10;
+
+// Texto sem acento, em minúsculas, só com letras e números separados por espaço simples.
+function normalizarNomeContaExtrato(texto) {
+  return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// Diz se o nome da conta aparece como palavra inteira no título do extrato.
+// Ex.: "Junco" casa com "JUNCO-INDUSTRIA E COMERCIO LTDA".
+function contaApareceNoTituloExtrato(descricao, titulo) {
+  const nome = normalizarNomeContaExtrato(descricao);
+  return Boolean(nome) && ` ${normalizarNomeContaExtrato(titulo)} `.includes(` ${nome} `);
+}
+
+// Primeira ocorrência em aberto que a saída paga (nome no título, valor dentro da tolerância,
+// data até 10 dias depois da saída), ou null. O Aluguel fica de fora: ele tem o Pix próprio.
+function ocorrenciaPagaPelaSaida(abertas, saida) {
+  return abertas.find((ocorrencia) => !ehAluguel(ocorrencia)
+    && contaApareceNoTituloExtrato(ocorrencia.descricao, saida.titulo)
+    && Math.abs(round2(saida.valor - ocorrencia.valor)) <= CONTAS_PAGAR_EXTRATO_TOLERANCIA
+    && (Date.parse(ocorrencia.data) - Date.parse(saida.data)) / 86_400_000 <= CONTAS_PAGAR_EXTRATO_DIAS_ANTES) ?? null;
+}
+
+// Pagamento (com o Saldo) da ocorrência pela saída do extrato. Se o valor pago diferiu do que
+// faltava, valorOcorrencia traz o novo valor da ocorrência, para ela ficar quitada; senão é null.
+function pagamentoContaPelaSaida(ocorrencia, pagamentoAnterior, valorSaida) {
+  const anterior = {
+    valorPago: Number(pagamentoAnterior?.valor_pago || 0),
+    valorCaixa: Number(pagamentoAnterior?.valor_caixa || 0),
+    valorRoberta: Number(pagamentoAnterior?.valor_roberta || 0),
+  };
+  const novo = calcularNovoPagamentoConta(anterior, round2(valorSaida), 'proprio');
+  return {
+    pagamento: dadosPagamentoConta(ocorrencia.contaId, ocorrencia.data, novo.valorPago, novo.valorCaixa, novo.valorRoberta),
+    valorOcorrencia: round2(valorSaida) === ocorrencia.valor ? null : round2(ocorrencia.valorOcorrencia - ocorrencia.valor + valorSaida),
+  };
+}
+
+// Paga as Contas a Pagar com as saídas novas do extrato (lidas pela Edge Function). Cada saída
+// entra uma vez só: o id fica em contas_pagar_extrato, mesmo sem conta que case (conta nula) ou
+// se o pagamento for desmarcado depois. Devolve quantas contas foram pagas.
+async function pagarContasComExtrato(saidas) {
+  if (!saidas?.length) return 0;
+  const { data: vistas, error: erroVistas } = await supabase.from(CONTAS_PAGAR_EXTRATO_TABELA)
+    .select('id').in('id', saidas.map((saida) => saida.id));
+  if (erroVistas) return 0;
+  const idsVistos = new Set(vistas.map((linha) => linha.id));
+  const novas = saidas.filter((saida) => !idsVistos.has(saida.id));
+  if (!novas.length) return 0;
+
+  const leituras = await Promise.all([
+    supabase.from(CONTAS_PAGAR_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_EXDATES_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_PARCELAS_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_AJUSTES_TABELA).select('*'),
+    supabase.from(CONTAS_PAGAR_REMARCACOES_TABELA).select('*'),
+  ]);
+  if (leituras.some((leitura) => leitura.error)) return 0;
+  const [contas, exdates, parcelas, pagos, ajustes, remarcacoes] = leituras.map((leitura) => leitura.data);
+  let abertas = ocorrenciasAbertasContas(contas, exdates, parcelas, pagos, ajustes, remarcacoes);
+  let pagas = 0;
+  for (const saida of novas) {
+    const ocorrencia = ocorrenciaPagaPelaSaida(abertas, saida);
+    // Marca a saída antes de pagar: se outro aparelho já marcou, não volta nenhuma linha e ela é pulada.
+    const { data: marcada, error: erroMarcar } = await supabase.from(CONTAS_PAGAR_EXTRATO_TABELA)
+      .upsert({ id: saida.id, conta_id: ocorrencia?.contaId ?? null, data: ocorrencia?.data ?? null, valor: saida.valor }, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    if (erroMarcar) return pagas;
+    if (!marcada.length || !ocorrencia) continue;
+    const anterior = pagos.find((pagamento) => pagamento.conta_id === ocorrencia.contaId && pagamento.data === ocorrencia.data);
+    const { pagamento, valorOcorrencia } = pagamentoContaPelaSaida(ocorrencia, anterior, saida.valor);
+    const erroValor = valorOcorrencia === null ? null
+      : (await gravarValorOcorrencia(ocorrencia.contaId, ocorrencia.data, ocorrencia.tipo, valorOcorrencia)).error;
+    const erroPagar = erroValor ?? (await supabase.from(CONTAS_PAGAR_PAGAMENTOS_TABELA).upsert(pagamento)).error;
+    if (erroPagar) {
+      await supabase.from(CONTAS_PAGAR_EXTRATO_TABELA).delete().eq('id', saida.id);
+      return pagas;
+    }
+    // A ocorrência paga sai da lista, para a próxima saída igual pagar a seguinte.
+    abertas = abertas.filter((aberta) => aberta !== ocorrencia);
+    pagas += 1;
+  }
+  return pagas;
+}
+
 async function carregarContasPagar() {
   contasPagarDataInicioCampo.value = contasPagarDataInicioCampo.value || hojeISO();
 
@@ -2147,6 +2254,7 @@ async function carregarContasPagar() {
     { data: caixaRows, error: errCaixa },
     { data: emprestimoRows, error: errEmprestimo },
     { data: robertaRows, error: errRoberta },
+    { data: extratoRows },
   ] = await Promise.all([
     supabase.from(CONTAS_PAGAR_TABELA).select('*').order('data_inicio', { ascending: true }),
     supabase.from(CONTAS_PAGAR_EXDATES_TABELA).select('*'),
@@ -2157,7 +2265,10 @@ async function carregarContasPagar() {
     supabase.from(CAIXA_CASA_TABELA).select('tipo, valor'),
     supabase.from(EMPRESTIMO_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from(ROBERTA_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
+    // Ocorrências pagas sozinhas pelo extrato (ganham o ✓). Sem a migration 035, só não aparece o ✓.
+    supabase.from(CONTAS_PAGAR_EXTRATO_TABELA).select('conta_id, data').not('conta_id', 'is', null),
   ]);
+  const pagasPeloExtrato = new Set((extratoRows ?? []).map((linha) => `${linha.conta_id}|${linha.data}`));
 
   if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
     contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : errRemarcacoes ? 'Aplique a migration 024 para habilitar a mudança de data.' : 'Erro ao carregar contas a pagar.'}</li>`;
@@ -2368,7 +2479,7 @@ async function carregarContasPagar() {
         <div class="lancamento-checkbox">
           <input type="checkbox" data-conta-id="${conta.id}" data-data="${data}" data-valor="${valorOriginal}" data-valor-pago="${valorPago}" data-valor-caixa="${valorCaixaPago}" data-valor-roberta="${valorRobertaPago}" data-descricao="${conta.descricao}" data-tipo="${conta.tipo}" data-aluguel="${ehAluguel(conta) ? 'true' : 'false'}" data-parcial="${parcial ? 'true' : 'false'}" class="contas-pagar-pago-checkbox" aria-label="${parcial ? 'Adicionar pagamento em' : 'Marcar'} ${conta.descricao}" ${paga ? 'checked' : ''}>
           <div class="lancamento-info">
-            <div class="lancamento-nome-tags"><button type="button" class="contas-pagar-selecionar-botao" data-conta-id="${conta.id}" data-data="${data}" data-nome="${conta.descricao}" data-valor="${valorExibido}">${conta.descricao}</button>${parcial ? ' <span class="tag-parcial">Parcial</span>' : ''}${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}</div>
+            <div class="lancamento-nome-tags"><button type="button" class="contas-pagar-selecionar-botao" data-conta-id="${conta.id}" data-data="${data}" data-nome="${conta.descricao}" data-valor="${valorExibido}">${conta.descricao}</button>${parcial ? ' <span class="tag-parcial">Parcial</span>' : ''}${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}${valorPago > 0 && pagasPeloExtrato.has(chaveSelecao) ? MARCA_CONCILIADO_CONTAS_PAGAR : ''}</div>
             <span class="lancamento-data">${formatDataBR(data)}${valorPago > 0 ? ` · ${parcial ? 'Pago ' : ''}${textoOrigensPagamentoConta(valorPago, valorCaixaPago, valorRobertaPago)}` : ''}${etiquetaAbatimentoCaixaOcorrencia(ocorrencia)}</span>
           </div>
         </div>
@@ -3858,6 +3969,35 @@ function executarTestes() {
     });
     igualJson(pagamentoAluguelComPix(aberto, undefined, 400), {
       conta_id: 'a', data: '2026-11-29', valor_pago: 350, valor_caixa: 0, valor_roberta: 0,
+    });
+  });
+  teste('Contas a Pagar — saída do extrato paga a conta com o nome no título, até R$ 3 de diferença', () => {
+    igual(contaApareceNoTituloExtrato('Junco', 'JUNCO-INDUSTRIA E COMERCIO LTDA'), true);
+    igual(contaApareceNoTituloExtrato('Bello Festas', 'BELLO FESTAS LTDA'), true);
+    igual(contaApareceNoTituloExtrato('Luz', 'Pix Luzia Souza'), false);
+    const abertas = [
+      { contaId: 'a', tipo: 'recorrente', descricao: 'Aluguel', data: '2026-12-01', valorOcorrencia: 340, valor: 340 },
+      { contaId: 'j', tipo: 'parcelado', descricao: 'Junco', data: '2026-12-08', valorOcorrencia: 340.22, valor: 340.22 },
+      { contaId: 'j', tipo: 'parcelado', descricao: 'Junco', data: '2026-12-23', valorOcorrencia: 340.22, valor: 340.22 },
+    ];
+    const saida = { titulo: 'JUNCO-INDUSTRIA E COMERCIO LTDA', valor: 340.22, data: '2026-12-08' };
+    igual(ocorrenciaPagaPelaSaida(abertas, saida).data, '2026-12-08');
+    igual(ocorrenciaPagaPelaSaida(abertas, { ...saida, valor: 343.22 })?.data, '2026-12-08');
+    igual(ocorrenciaPagaPelaSaida(abertas, { ...saida, valor: 343.23 }), null);
+    igual(ocorrenciaPagaPelaSaida(abertas, { ...saida, titulo: 'Aluguel', valor: 340 }), null);
+    igual(ocorrenciaPagaPelaSaida(abertas.slice(2), { ...saida, data: '2026-12-01' }), null);
+  });
+  teste('Contas a Pagar — saída do extrato paga com o Saldo e ajusta o valor da ocorrência à diferença', () => {
+    const ocorrencia = { contaId: 'j', data: '2026-12-08', valorOcorrencia: 340.22, valor: 340.22 };
+    igualJson(pagamentoContaPelaSaida(ocorrencia, undefined, 340.22), {
+      pagamento: { conta_id: 'j', data: '2026-12-08', valor_pago: 340.22, valor_caixa: 0, valor_roberta: 0 },
+      valorOcorrencia: null,
+    });
+    igual(pagamentoContaPelaSaida(ocorrencia, undefined, 342.5).valorOcorrencia, 342.5);
+    const parcial = { contaId: 'j', data: '2026-12-08', valorOcorrencia: 340.22, valor: 140.22 };
+    igualJson(pagamentoContaPelaSaida(parcial, { valor_pago: 200, valor_caixa: 200, valor_roberta: 0 }, 139), {
+      pagamento: { conta_id: 'j', data: '2026-12-08', valor_pago: 339, valor_caixa: 200, valor_roberta: 0 },
+      valorOcorrencia: 339,
     });
   });
 

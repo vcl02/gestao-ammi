@@ -15,7 +15,8 @@
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
 // lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
-// A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel.
+// A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel,
+// e as outras saídas (boletos pagos), que o app casa com as Contas a Pagar pelo nome.
 // A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
@@ -23,7 +24,7 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
@@ -67,6 +68,9 @@ const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA', PIX_GERENTE_NOME];
 // Conta desde o começo de 29/11/2026, para pegar o Pix do aluguel daquela manhã (teste do Victor).
 const PIX_ALUGUEL_NOME = 'Fernando Silva';
 const PIX_ALUGUEL_DESDE = '2026-11-29T00:00:00-03:00';
+// Saídas do extrato (boletos pagos etc.) a partir daqui pagam sozinhas as Contas a Pagar
+// (pedido do Victor, 08/12/2026, começando pelo boleto da Junco daquele dia).
+const SAIDAS_CONTAS_DESDE = '2026-12-08T00:00:00-03:00';
 // Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
 // (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
 const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
@@ -632,6 +636,25 @@ function pixDoAluguel(itens: any[]) {
     }));
 }
 
+// Saídas do extrato a partir de SAIDAS_CONTAS_DESDE, do mais antigo ao mais novo: [{ id, titulo, valor, data }].
+// Não filtra pelo tipo (o tipo do boleto no extrato não foi conferido); o app só usa as que trazem
+// no título o nome de uma conta. Pagamentos do Empréstimo ficam de fora (já abatem o Empréstimo).
+function saidasDoExtrato(itens: any[]) {
+  const desde = Date.parse(SAIDAS_CONTAS_DESDE);
+  return itens
+    .filter((item: any) => item?.direction === 'out' && !item?.striked
+      && normalizarNome(item?.type) !== normalizarNome(EMPRESTIMO_TIPO_EXTRATO)
+      && Date.parse(item?.dateTime) >= desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
+    .map((item: any) => ({
+      id: String(item.id),
+      titulo: String(item.title ?? ''),
+      valor: Math.round(Number(item.rawAmount)) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+    }));
+}
+
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
 async function sincronizarPixDaGerente() {
@@ -659,7 +682,7 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):

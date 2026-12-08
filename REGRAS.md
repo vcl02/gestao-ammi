@@ -789,6 +789,27 @@ que já foi pago (ex.: R$ 500 do Caixa Casa à mão + R$ 350 do Pix = quitado).
   desmarcar o aluguel depois não faz o Pix voltar.
 - A parte do Caixa Casa continua sendo marcada à mão.
 
+#### Contas pagas pelo extrato
+
+A mesma leitura do extrato traz as **saídas** feitas a partir de 08/12/2026
+(boletos pagos, Pix enviados etc.; ficam de fora os pagamentos do Empréstimo).
+Cada saída nova paga sozinha a **primeira ocorrência em aberto** que atenda a
+tudo isto:
+
+- O **nome da conta** aparece como palavra inteira no título da saída,
+  ignorando maiúsculas, acentos e pontuação (ex.: conta "Junco" casa com
+  "JUNCO-INDUSTRIA E COMERCIO LTDA"). O Aluguel fica de fora (tem o Pix
+  próprio, acima).
+- O valor da saída difere do que falta pagar em **até R$ 3** (para mais ou
+  para menos). Havendo diferença, o valor da ocorrência é **ajustado** para
+  ficar quitado com o valor pago (como no [Ajuste de valor](#ajuste-de-valor)).
+- A ocorrência já venceu ou vence **até 10 dias depois** da saída.
+
+O pagamento entra com origem **Saldo**, e a ocorrência paga assim ganha o
+mesmo **✓ verde** do Fiado ao lado do nome ("Pago Pelo Extrato"). Cada saída é
+tratada uma vez só (tabela `contas_pagar_extrato`), mesmo quando não casa com
+nenhuma conta: desmarcar o pagamento depois não faz a saída voltar.
+
 Ocorrências pagas ficam misturadas no mesmo bloco de semana das não pagas,
 ordenadas por data como as demais — não há seção separada. A única
 diferença visual é o checkbox já vir marcado, e os botões de editar valor
