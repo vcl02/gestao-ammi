@@ -61,6 +61,15 @@ palavra** (ex.: *Pagos De*, *Próxima Semana*, *3 Devedores*) e o texto mais cur
 possível. Valores, datas, nomes e descrições digitados não mudam. Mensagens de
 erro e confirmações continuam como frases normais.
 
+### Sinal de automático
+
+Tudo que entra sozinho pela InfinitePay mostra o mesmo **✓ verde** ao lado da
+descrição (dica *Automático*), em todos os módulos: no Salário, os lançamentos
+com `origem` preenchida (Pix para a gerente, Devolução/Troca, venda do dia,
+descontos do extrato como o Metrô); no Fiado, pagamentos que vieram de Pix; nas
+Contas a Pagar, ocorrências pagas por saída do extrato ou pelo Pix do Aluguel;
+no Empréstimo, os movimentos lidos do extrato. Lançamentos à mão não têm o ✓.
+
 ### Integrações entre os módulos
 
 Caixa Casa e Contas a Pagar se comunicam na exibição do primeiro aluguel
@@ -814,7 +823,8 @@ tudo isto:
 - A ocorrência já venceu ou vence **até 10 dias depois** da saída.
 
 O pagamento entra com origem **Saldo**, e a ocorrência paga assim ganha o
-mesmo **✓ verde** do Fiado ao lado do nome ("Pago Pelo Extrato"). Cada saída é
+[✓ de automático](#sinal-de-automático) ao lado do nome; o Aluguel pago pelo Pix
+ao Fernando também. Cada saída é
 tratada uma vez só (tabela `contas_pagar_extrato`, que guarda também o título
 como veio no extrato), mesmo quando não casa com nenhuma conta: desmarcar o
 pagamento depois não faz a saída voltar. Uma saída que não casou porque faltava
@@ -1327,8 +1337,8 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
   aparecer).
 
 O pagamento que veio de Pix guarda `origem = 'pix:<id do extrato>'` (índice
-único: o mesmo Pix nunca entra duas vezes) e mostra um **✓ verde** de
-conciliado na linha. Todo Pix tratado fica registrado em `fiado_pix_pendentes`:
+único: o mesmo Pix nunca entra duas vezes) e mostra o [✓ de automático](#sinal-de-automático)
+na linha. Todo Pix tratado fica registrado em `fiado_pix_pendentes`:
 apagar um pagamento que veio de Pix não o faz voltar. Pagamento de fiado por Pix **não deve mais ser lançado à
 mão**, senão fica duplicado. Só a 1ª página do extrato (100 movimentos) é lida.
 O tipo `venda` aumenta a dívida e `pagamento` a reduz; ambos mantêm valor
