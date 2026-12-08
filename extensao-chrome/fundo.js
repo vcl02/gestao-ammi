@@ -1,6 +1,8 @@
 // Extensão do Chrome: ao clicar no ícone, lê os cookies da InfinitePay (inclusive o HttpOnly da
 // sessão, que a página não enxerga) e abre o Gestão Ammi com eles no endereço. O app manda para a
 // Edge Function, que troca só o cookie do read-token guardado. Não faz nenhuma chamada à InfinitePay.
+// O app também pede o cookie sozinho quando a sessão cai (externally_connectable no manifest).
+// A "key" do manifest fixa o id da extensão (lncbjkokpogaadlkecmlmoclbdmjjlnj), que o app usa.
 
 // Endereço do Gestão Ammi aberto no Chrome.
 const ENDERECO_APP = 'https://vcl02.github.io/gestao-ammi/';
@@ -30,4 +32,11 @@ chrome.action.onClicked.addListener(async () => {
   }
   await chrome.tabs.update(aba.id, { url, active: true });
   chrome.windows.update(aba.windowId, { focused: true });
+});
+
+// Pedido do app (sessão expirada): responde com o cookie, ou null se não houver sessão na InfinitePay.
+chrome.runtime.onMessageExternal.addListener((mensagem, _remetente, responder) => {
+  if (mensagem?.tipo !== 'cookie-infinitepay') return false;
+  cookieDaInfinitepay().then((cookie) => responder({ cookie: cookie.includes('ipdashboard_session=') ? cookie : null }));
+  return true;
 });
