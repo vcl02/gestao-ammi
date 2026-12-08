@@ -486,10 +486,12 @@ Salário com a InfinitePay (uma sincronização por vez):
   fica travada. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
   a escolha, porque só grava Pix que ainda não estão na tabela (decisão de
   08/12/2026).
-- **Metrô:** a mesma leitura grava como **pagamento** com descrição *Metrô*
-  cada saída com título *PRODATA* (recarga do metrô da gerente) a partir de
-  08/12/2026, com origem `extrato:<id do extrato>`. Não precisa mais lançar o
-  metrô à mão (decisão do Victor, 08/12/2026).
+- **Descontos pelo extrato (De/Para):** a mesma leitura grava como
+  **pagamento** cada saída cujo título está na tabela
+  `salario_descontos_extrato` (migration 036), com a descrição de lá e origem
+  `extrato:<id do extrato>`, só para saídas a partir do `desde` da linha. Hoje:
+  *PRODATA* → *Metrô* (recarga do metrô da gerente), desde 08/12/2026. Sem tela:
+  o Victor informa e o nome é gravado direto no banco.
 - **Pix dela não é venda:** todo Pix recebido da gerente, devolução ou troca,
   sai do líquido do dia como os da AMMI (ver abaixo), porque a InfinitePay
   conta Pix recebido nas vendas (08/12/2026).
