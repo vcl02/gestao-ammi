@@ -334,8 +334,9 @@ button[type="submit"]:disabled {
   font-weight: 600;
 }
 
-/* Fiado: ✓ do pagamento conciliado com um Pix do extrato */
-.fiado-conciliado {
+/* Fiado e Contas a Pagar: ✓ do pagamento conciliado com o extrato */
+.fiado-conciliado,
+.contas-pagar-conciliado {
   margin-left: 6px;
   color: var(--sucesso);
   font-weight: 700;
