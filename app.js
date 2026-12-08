@@ -752,8 +752,22 @@ const gradeDesktopElemento = document.getElementById('grade-desktop');
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView('home');
-  if (cookie) salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+  if (cookie) salvarCookieInfinitepay(cookie);
 }
+
+// Salva o cookie da extensão com a tela travada (blur e "Atualizando Sessão") até a resposta.
+async function salvarCookieInfinitepay(cookie) {
+  const carregandoElemento = document.getElementById('infinitepay-carregando');
+  carregandoElemento.showModal();
+  try {
+    await salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+  } finally {
+    carregandoElemento.close();
+  }
+}
+
+// O Esc não fecha a tela de carregamento.
+document.getElementById('infinitepay-carregando').addEventListener('cancel', (evento) => evento.preventDefault());
 
 // Tira o cookie da extensão do endereço (e do histórico) e segura a consulta automática até o salvar.
 function tirarCookieInfinitepayDoEndereco() {
@@ -769,7 +783,7 @@ window.addEventListener('hashchange', async () => {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return;
   const cookie = tirarCookieInfinitepayDoEndereco();
-  if (cookie) salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+  if (cookie) salvarCookieInfinitepay(cookie);
 });
 
 // Cookie da sessão InfinitePay que a extensão do Chrome manda no endereço (#infinitepay-cookie=…).

@@ -1474,3 +1474,37 @@ input[readonly] {
     justify-content: flex-start;
   }
 }
+
+/* Tela de carregamento enquanto a extensão renova a sessão InfinitePay */
+.infinitepay-carregando {
+  border: none;
+  border-radius: var(--raio-grande);
+  background: var(--fundo-bloco);
+  color: var(--texto);
+  padding: 24px 32px;
+  text-align: center;
+  box-shadow: var(--sombra-flutuante);
+}
+
+.infinitepay-carregando::backdrop {
+  background: var(--fundo-sobreposicao);
+  backdrop-filter: blur(6px);
+}
+
+.infinitepay-carregando p {
+  margin: 12px 0 0;
+}
+
+.infinitepay-carregando-giro {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--borda);
+  border-top-color: var(--primaria);
+  border-radius: 50%;
+  animation: infinitepay-carregando-girar 0.8s linear infinite;
+}
+
+@keyframes infinitepay-carregando-girar {
+  to { transform: rotate(360deg); }
+}
