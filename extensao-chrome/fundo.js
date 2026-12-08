@@ -3,7 +3,7 @@
 // Edge Function, que troca só o cookie do read-token guardado. Não faz nenhuma chamada à InfinitePay.
 
 // Endereço do Gestão Ammi aberto no Chrome.
-const ENDERECO_APP = 'PREENCHER';
+const ENDERECO_APP = 'https://vcl02.github.io/gestao-ammi/';
 const ENDERECO_INFINITEPAY = 'https://app.infinitepay.io/';
 
 // Monta o cabeçalho "a=1; b=2" com os cookies que o navegador mandaria ao read-token.
