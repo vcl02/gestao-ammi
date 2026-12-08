@@ -334,9 +334,8 @@ button[type="submit"]:disabled {
   font-weight: 600;
 }
 
-/* Fiado e Contas a Pagar: ✓ do pagamento conciliado com o extrato */
-.fiado-conciliado,
-.contas-pagar-conciliado {
+/* ✓ verde do que entrou sozinho pela InfinitePay (Fiado, Contas, Salário, Empréstimo) */
+.marca-automatico {
   margin-left: 6px;
   color: var(--sucesso);
   font-weight: 700;

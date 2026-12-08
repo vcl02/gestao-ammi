@@ -444,10 +444,10 @@ function sugestoesPessoaFiado(lancamentos, clientes) {
   return nomesDistintosFiado([...lancamentos, ...nomesClientes]);
 }
 
-// Ícone de conciliado na linha do pagamento que veio de um Pix do extrato (origem preenchida).
-function marcaConciliadoFiado(lancamento) {
-  return lancamento.origem
-    ? '<span class="fiado-conciliado" title="Conciliado com o Pix do extrato" aria-label="Conciliado com o Pix do extrato">✓</span>'
+// ✓ verde ao lado do que entrou sozinho pela InfinitePay (extrato ou vendas), o mesmo em todo o app.
+function marcaAutomatico(automatico) {
+  return automatico
+    ? '<span class="marca-automatico" title="Automático" aria-label="Automático">✓</span>'
     : '';
 }
 
@@ -543,7 +543,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
-          <span class="lancamento-desc">${lancamento.descricao ? `${rotulo} · ${lancamento.descricao}` : rotulo}</span>
+          <span class="lancamento-desc">${lancamento.descricao ? `${rotulo} · ${lancamento.descricao}` : rotulo}${marcaAutomatico(doExtrato)}</span>
           <span class="lancamento-data">${formatDataBR(lancamento.data)}${lancamento.data_vencimento ? ` · vence ${formatDataBR(lancamento.data_vencimento)}` : ''}</span>
         </div>
         <span class="lancamento-valor ${divida ? 'negativo' : 'positivo'}">${divida ? '+' : '−'} ${formatMoney(lancamento.valor)}</span>
@@ -1595,7 +1595,7 @@ function exibirListaSalario(lancamentos) {
     return `
       <li class="lancamento-item">
         <div class="lancamento-info">
-          <span class="lancamento-desc">${desc}</span>
+          <span class="lancamento-desc">${desc}${marcaAutomatico(Boolean(l.origem))}</span>
           <span class="lancamento-data">${formatDataBR(l.data)}</span>
         </div>
         ${alternar}
@@ -2178,8 +2178,6 @@ async function pagarAluguelComPix(pixAluguel) {
 // bater com o que falta com até R$ 3 de diferença (pedido do Victor, 08/12/2026). Como no
 // Aluguel, só vale para ocorrência vencida ou que vence até 10 dias depois da saída.
 const CONTAS_PAGAR_EXTRATO_TOLERANCIA = 3;
-// Mesmo ✓ verde do Fiado, na ocorrência que o extrato pagou sozinho.
-const MARCA_CONCILIADO_CONTAS_PAGAR = ' <span class="contas-pagar-conciliado" title="Pago Pelo Extrato" aria-label="Pago Pelo Extrato">✓</span>';
 const CONTAS_PAGAR_EXTRATO_DIAS_ANTES = 10;
 
 // Texto sem acento, em minúsculas, só com letras e números separados por espaço simples.
@@ -2283,6 +2281,7 @@ async function carregarContasPagar() {
     { data: emprestimoRows, error: errEmprestimo },
     { data: robertaRows, error: errRoberta },
     { data: extratoRows },
+    { data: pixAluguelRows },
   ] = await Promise.all([
     supabase.from(CONTAS_PAGAR_TABELA).select('*').order('data_inicio', { ascending: true }),
     supabase.from(CONTAS_PAGAR_EXDATES_TABELA).select('*'),
@@ -2295,8 +2294,10 @@ async function carregarContasPagar() {
     supabase.from(ROBERTA_TABLE).select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     // Ocorrências pagas sozinhas pelo extrato (ganham o ✓). Sem a migration 035, só não aparece o ✓.
     supabase.from(CONTAS_PAGAR_EXTRATO_TABELA).select('conta_id, data').not('conta_id', 'is', null),
+    // Aluguel pago pelo Pix ao dono do imóvel também ganha o ✓.
+    supabase.from(CONTAS_PAGAR_PIX_ALUGUEL_TABELA).select('conta_id, data').not('conta_id', 'is', null),
   ]);
-  const pagasPeloExtrato = new Set((extratoRows ?? []).map((linha) => `${linha.conta_id}|${linha.data}`));
+  const pagasPeloExtrato = new Set([...(extratoRows ?? []), ...(pixAluguelRows ?? [])].map((linha) => `${linha.conta_id}|${linha.data}`));
 
   if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
     contasPagarListaOcorrenciasElemento.innerHTML = `<li class="estado-vazio">${errEmprestimo ? 'Aplique a migration 012 para habilitar o Empréstimo.' : errRoberta ? 'Aplique a migration 014 para habilitar o Dinheiro Roberta.' : errRemarcacoes ? 'Aplique a migration 024 para habilitar a mudança de data.' : 'Erro ao carregar contas a pagar.'}</li>`;
@@ -2508,7 +2509,7 @@ async function carregarContasPagar() {
         <div class="lancamento-checkbox">
           <input type="checkbox" data-conta-id="${conta.id}" data-data="${data}" data-valor="${valorOriginal}" data-valor-pago="${valorPago}" data-valor-caixa="${valorCaixaPago}" data-valor-roberta="${valorRobertaPago}" data-descricao="${conta.descricao}" data-tipo="${conta.tipo}" data-aluguel="${ehAluguel(conta) ? 'true' : 'false'}" data-parcial="${parcial ? 'true' : 'false'}" class="contas-pagar-pago-checkbox" aria-label="${parcial ? 'Adicionar pagamento em' : 'Marcar'} ${conta.descricao}" ${paga ? 'checked' : ''}>
           <div class="lancamento-info">
-            <div class="lancamento-nome-tags"><button type="button" class="contas-pagar-selecionar-botao" data-conta-id="${conta.id}" data-data="${data}" data-nome="${conta.descricao}" data-valor="${valorExibido}">${conta.descricao}</button>${parcial ? ' <span class="tag-parcial">Parcial</span>' : ''}${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}${valorPago > 0 && pagasPeloExtrato.has(chaveSelecao) ? MARCA_CONCILIADO_CONTAS_PAGAR : ''}</div>
+            <div class="lancamento-nome-tags"><button type="button" class="contas-pagar-selecionar-botao" data-conta-id="${conta.id}" data-data="${data}" data-nome="${conta.descricao}" data-valor="${valorExibido}">${conta.descricao}</button>${parcial ? ' <span class="tag-parcial">Parcial</span>' : ''}${atrasada ? ' <span class="tag-atrasada">Atrasada</span>' : ''}${marcaAutomatico(valorPago > 0 && pagasPeloExtrato.has(chaveSelecao))}</div>
             <span class="lancamento-data">${formatDataBR(data)}${valorPago > 0 ? ` · ${parcial ? 'Pago ' : ''}${textoOrigensPagamentoConta(valorPago, valorCaixaPago, valorRobertaPago)}` : ''}${etiquetaAbatimentoCaixaOcorrencia(ocorrencia)}</span>
           </div>
         </div>
@@ -2997,7 +2998,7 @@ async function carregarFiado() {
         return `
         <li class="lancamento-item">
           <div class="lancamento-info">
-            <span class="lancamento-desc">${descricao}${marcaConciliadoFiado(lancamento)}</span>
+            <span class="lancamento-desc">${descricao}${marcaAutomatico(Boolean(lancamento.origem))}</span>
             <span class="lancamento-data">${formatDataBR(lancamento.data)}</span>
           </div>
           <span class="lancamento-valor ${pagamento ? 'positivo' : 'negativo'}">${pagamento ? '− ' : ''}${formatMoney(lancamento.valor)}</span>
@@ -3825,9 +3826,9 @@ function executarTestes() {
       { nome: 'Bruna Frameschi', ativo: true }, { nome: 'Rose', ativo: true }, { nome: 'Inativa', ativo: false },
     ]), ['bruna frameschi', 'Rose']);
   });
-  teste('Fiado — só o pagamento que veio de um Pix leva o ícone de conciliado', () => {
-    igual(marcaConciliadoFiado({ origem: 'pix:123' }).includes('fiado-conciliado'), true);
-    igual(marcaConciliadoFiado({ origem: null }), '');
+  teste('Interface — só o que entrou sozinho leva o ✓ de automático', () => {
+    igual(marcaAutomatico(true).includes('marca-automatico'), true);
+    igual(marcaAutomatico(false), '');
   });
   teste('Fiado — normaliza a chave do nome sem alterar a grafia exibida', () => {
     igual(chavePessoaFiado('  Darnel  '), 'darnel');
