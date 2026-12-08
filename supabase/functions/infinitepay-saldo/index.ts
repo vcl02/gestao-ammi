@@ -14,6 +14,7 @@
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
 // (sales-index), que o Salário usa para registrar a comissão do dia. A ação
 // 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
+// grava as recargas do metrô da gerente (PRODATA) como desconto "Metrô" no Salário; a mesma leitura
 // lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
 // A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel,
 // e as outras saídas (boletos pagos), que o app casa com as Contas a Pagar pelo nome.
@@ -59,6 +60,10 @@ const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
 // Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
 // continuam ignorados (decisão do Victor, 29/11/2026).
 const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
+// Saídas com este título são a recarga do metrô da gerente: viram desconto "Metrô" no Salário
+// (decisão do Victor, 08/12/2026), a partir de METRO_DESDE (o de 08/12 inclusive).
+const METRO_TITULO = 'PRODATA';
+const METRO_DESDE = '2026-12-08T00:00:00-03:00';
 // Pix recebidos destes pagadores não são venda da loja: o app tira o valor do líquido do dia
 // antes de calcular o salário. AMMI PLASTICOS LTDA (decisão do Victor, 29/11/2026) e a própria
 // gerente, cujo Pix é devolução ou troca, nunca venda (08/12/2026).
@@ -655,6 +660,24 @@ function saidasDoExtrato(itens: any[]) {
     }));
 }
 
+// Linhas do Salário (pagamento "Metrô", origem 'extrato:<id>') para as saídas METRO_TITULO a partir de METRO_DESDE.
+function linhasDoMetro(itens: any[]) {
+  const titulo = normalizarNome(METRO_TITULO);
+  const desde = Date.parse(METRO_DESDE);
+  return itens
+    .filter((item: any) => item?.direction === 'out' && !item?.striked
+      && (normalizarNome(item?.title) === titulo || normalizarNome(item?.title).startsWith(`${titulo} `))
+      && Date.parse(item?.dateTime) >= desde
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .map((item: any) => ({
+      tipo: 'pagamento',
+      valor: Math.round(Number(item.rawAmount)) / 100,
+      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
+      descricao: 'Metrô',
+      origem: `extrato:${item.id}`,
+    }));
+}
+
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
 async function sincronizarPixDaGerente() {
@@ -668,14 +691,17 @@ async function sincronizarPixDaGerente() {
   }
   const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
   const fiado = await lancarPixDoFiado(corpo.data);
-  if (pix.length) {
-    const linhas = pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
+  const linhas = [
+    ...pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
       tipo: item.tipo,
       valor: item.valor,
       data: item.data,
       descricao: item.tipo === 'pagamento' ? 'Pagamento' : 'Devolução',
       origem: `pix:${item.id}`,
-    }));
+    })),
+    ...linhasDoMetro(corpo.data),
+  ];
+  if (linhas.length) {
     const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
     if (error) {
       console.error('salario pix', error.message);

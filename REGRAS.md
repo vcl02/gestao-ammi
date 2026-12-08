@@ -486,6 +486,10 @@ Salário com a InfinitePay (uma sincronização por vez):
   fica travada. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
   a escolha, porque só grava Pix que ainda não estão na tabela (decisão de
   08/12/2026).
+- **Metrô:** a mesma leitura grava como **pagamento** com descrição *Metrô*
+  cada saída com título *PRODATA* (recarga do metrô da gerente) a partir de
+  08/12/2026, com origem `extrato:<id do extrato>`. Não precisa mais lançar o
+  metrô à mão (decisão do Victor, 08/12/2026).
 - **Pix dela não é venda:** todo Pix recebido da gerente, devolução ou troca,
   sai do líquido do dia como os da AMMI (ver abaixo), porque a InfinitePay
   conta Pix recebido nas vendas (08/12/2026).
@@ -493,7 +497,7 @@ Salário com a InfinitePay (uma sincronização por vez):
   já tinham sido lançados à mão, nem sempre com o mesmo valor ou data do Pix,
   então não são comparados um a um.
 - **Sem duplicar:** cada linha automática guarda a origem em `origem`
-  (`pix:<id do extrato>` ou `vendas:AAAA-MM-DD`), com índice único (migration
+  (`pix:<id do extrato>`, `extrato:<id do extrato>` ou `vendas:AAAA-MM-DD`), com índice único (migration
   025). Lançamentos manuais ficam com `origem` nula.
 - **Venda do dia:** uma linha só por dia (`vendas:AAAA-MM-DD`), atualizada a
   cada sincronização: `venda_base` = líquido do dia − vendas lançadas à mão
