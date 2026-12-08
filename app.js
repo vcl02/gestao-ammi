@@ -750,7 +750,19 @@ const views = {
 const gradeDesktopElemento = document.getElementById('grade-desktop');
 
 function abrirTelaInicialAposLogin() {
+  const cookie = cookieInfinitepayDoEndereco(window.location.hash);
+  if (cookie) {
+    // Tira o cookie do endereço (e do histórico) e segura a consulta automática até o salvar.
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    infinitepayUltimaConsultaMs = Date.now();
+  }
   showView('home');
+  if (cookie) salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+}
+
+// Cookie da sessão InfinitePay que a extensão do Chrome manda no endereço (#infinitepay-cookie=…).
+function cookieInfinitepayDoEndereco(hash) {
+  return new URLSearchParams(hash.replace(/^#/, '')).get('infinitepay-cookie')?.trim() || null;
 }
 
 // A InfinitePay é consultada ao abrir o app, ao trocar de tela e ao voltar para a aba, mas no máximo
@@ -3193,17 +3205,25 @@ bloquearDuranteSubmit(infinitepayFormularioElemento, async (e) => {
     return;
   }
 
-  const resposta = await chamarInfinitepay({ acao: 'salvar', curl });
   // Limpa sempre: o texto colado não fica na tela.
   infinitepayFormularioElemento.reset();
+  await salvarSessaoInfinitepay({ acao: 'salvar', curl });
+});
+
+// Grava a sessão nova (cURL colado ou cookie da extensão); se der errado, mostra o motivo na janela.
+async function salvarSessaoInfinitepay(corpo) {
+  const resposta = await chamarInfinitepay(corpo);
   if (resposta?.estado !== 'curl_invalido') exibirSaldoInfinitepay(resposta);
   if (resposta?.estado === 'ok') {
     infinitepayJanelaElemento.close();
     // O salvar já trouxe o saldo; as vendas e os Pix vêm agora (com a nova tentativa, se faltar).
     infinitepayUltimaConsultaMs = Date.now();
     consultarInfinitepayComNovaTentativa(resposta.a_receber?.estado === 'ok' ? ['vendas'] : ['saldo', 'vendas']);
-  } else exibirErrosInfinitepay(resposta?.erros || [textoSaldoInfinitepay(resposta).texto]);
-});
+    return;
+  }
+  exibirErrosInfinitepay(resposta?.erros || [textoSaldoInfinitepay(resposta).texto]);
+  if (!infinitepayJanelaElemento.open) infinitepayJanelaElemento.showModal();
+}
 
 // ===================== INIT =====================
 
@@ -3966,6 +3986,11 @@ function executarTestes() {
     const expirada = INFINITEPAY_MENSAGENS.sessao_expirada;
     igual(avisoSincronizacaoSalario([expirada, expirada]), expirada);
     igual(avisoSincronizacaoSalario([]), '');
+  });
+  teste('InfinitePay — lê o cookie da extensão no endereço, sem ele fica null', () => {
+    igual(cookieInfinitepayDoEndereco('#infinitepay-cookie=ipdashboard_session%3DFe26.2*a%2Bb%3B%20ifp_token_exp%3D1'), 'ipdashboard_session=Fe26.2*a+b; ifp_token_exp=1');
+    igual(cookieInfinitepayDoEndereco(''), null);
+    igual(cookieInfinitepayDoEndereco('#outra=1'), null);
   });
   teste('InfinitePay — A receber mostra só o valor', () => {
     const ok = textoAReceberInfinitepay({ estado: 'ok', valor: 1234.5, periodo: { since: '2026-11-29', until: '2026-12-02' } });
