@@ -35,8 +35,9 @@ chrome.action.onClicked.addListener(async () => {
 });
 
 // Pedido do app (sessão expirada): responde com o cookie, ou null se não houver sessão na InfinitePay.
-chrome.runtime.onMessageExternal.addListener((mensagem, _remetente, responder) => {
-  if (mensagem?.tipo !== 'cookie-infinitepay') return false;
+// O manifest libera o domínio vcl02.github.io; aqui só o Gestão Ammi recebe o cookie.
+chrome.runtime.onMessageExternal.addListener((mensagem, remetente, responder) => {
+  if (mensagem?.tipo !== 'cookie-infinitepay' || !remetente.url?.startsWith(ENDERECO_APP)) return false;
   cookieDaInfinitepay().then((cookie) => responder({ cookie: cookie.includes('ipdashboard_session=') ? cookie : null }));
   return true;
 });
