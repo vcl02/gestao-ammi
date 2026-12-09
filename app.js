@@ -3274,6 +3274,15 @@ function calcularSobraContasPagar(totalPrimeiroCard, saldo, acumuladoAReceber) {
   return round2(Math.max(Math.max(saldo || 0, 0) + aReceber - totalPrimeiroCard, 0));
 }
 
+// Sobra da tela inicial: Saldo + todo o A receber − devido à gerente − primeiro card de Contas a Pagar
+// (o aluguel já com o Caixa Casa descontado). Pode ser negativa; null sem saldo ou A receber lidos.
+function calcularSobraTelaInicial(totalPrimeiroCard, saldo, acumuladoAReceber, devidoGerente) {
+  if (saldo === null || saldo === undefined || !acumuladoAReceber) return null;
+  const ultimoDia = Object.keys(acumuladoAReceber).sort().pop();
+  const aReceber = ultimoDia ? acumuladoAReceber[ultimoDia] : 0;
+  return round2(saldo + aReceber - Math.max(devidoGerente || 0, 0) - totalPrimeiroCard);
+}
+
 // Projeção de Contas a Pagar com o pagamento da gerente: o que está devido a ela hoje (valor grande
 // do painel Pagamento) entra como uma conta de hoje, paga antes das outras. Adiantamento não conta.
 function pendenciasComPagamentoGerente(pendencias, devidoGerente, hoje) {
@@ -3324,6 +3333,15 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
   sobraElemento.hidden = abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
+  exibirSobraTelaInicial(calcularSobraTelaInicial(contasPagarTotalPrimeiroCard, infinitepaySaldoAtual, infinitepayAReceberAcumulado, devidoGerente));
+}
+
+// Mostra a Sobra no topo (mobile e desktop), em vermelho quando falta dinheiro.
+function exibirSobraTelaInicial(sobra) {
+  document.querySelectorAll('.infinitepay-sobra').forEach((bloco) => {
+    bloco.querySelector('.infinitepay-receber-valor').textContent = sobra === null ? '—' : formatMoney(sobra);
+    bloco.classList.toggle('infinitepay-sobra-negativa', sobra !== null && sobra < 0);
+  });
 }
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
@@ -4365,6 +4383,15 @@ function executarTestes() {
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 300.1), { restante: 699.9, abatimento: 300.1 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, 1500), { restante: 0, abatimento: 1000 });
     igualJson(calcularContasPagarAposSaldoInfinitepay(1000, -20), { restante: 1000, abatimento: 0 });
+  });
+  teste('Tela inicial — Sobra tira gerente e contas do Saldo + A receber, pode ficar negativa', () => {
+    const acumulado = { '2026-12-10': 0, '2026-12-11': 97.31, '2026-12-13': 97.31 };
+    // Caso de 08/12: R$ 16,11 + R$ 97,31 − R$ 123,72 (gerente) − R$ 50,00 (Internet).
+    igual(calcularSobraTelaInicial(50, 16.11, acumulado, 123.72), -60.3);
+    igual(calcularSobraTelaInicial(50, 16.11, acumulado, -10), 63.42); // adiantamento não soma
+    igual(calcularSobraTelaInicial(50, null, acumulado, 0), null);
+    igual(calcularSobraTelaInicial(50, 16.11, null, 0), null);
+    igual(document.querySelectorAll('.infinitepay-blocos .infinitepay-sobra').length, 2);
   });
   teste('Contas a Pagar — sobra do Saldo e do A receber depois do primeiro card, nunca negativa', () => {
     const acumulado = { '2026-11-29': 0, '2026-11-30': 138.77, '2026-12-02': 138.77 };

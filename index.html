@@ -64,7 +64,7 @@
       </button>
     </header>
 
-    <!-- Saldo, A receber e Vendas hoje da InfinitePay. Com a sessão quebrada (ou perto de vencer),
+    <!-- Saldo, A receber, Vendas hoje e Sobra da InfinitePay. Com a sessão quebrada (ou perto de vencer),
          o toque em qualquer um abre a janela para colar a sessão -->
     <div class="infinitepay-blocos">
       <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
@@ -82,6 +82,11 @@
         <span class="infinitepay-saldo-rotulo">Vendas</span>
         <span class="infinitepay-receber-valor">…</span>
       </button>
+      <!-- Sobra: Saldo + A receber − devido à gerente − primeiro card de Contas a Pagar -->
+      <div class="infinitepay-sobra" title="Saldo + A Receber − Gerente − Contas">
+        <span class="infinitepay-saldo-rotulo">Sobra</span>
+        <span class="infinitepay-receber-valor">…</span>
+      </div>
     </div>
 
     <nav class="menu">
@@ -135,6 +140,10 @@
           <span class="infinitepay-saldo-rotulo">Vendas</span>
           <span class="infinitepay-receber-valor">…</span>
         </button>
+        <div class="infinitepay-sobra" title="Saldo + A Receber − Gerente − Contas">
+          <span class="infinitepay-saldo-rotulo">Sobra</span>
+          <span class="infinitepay-receber-valor">…</span>
+        </div>
       </div>
 
       <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
