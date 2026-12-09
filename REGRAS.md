@@ -269,12 +269,14 @@ de Saldo InfinitePay, A receber e Vendas hoje.
 
   `primeiro_card` já tem o aluguel sem o Caixa Casa; a sobra do Caixa Casa não
   entra. Sem o check, o segundo número fica cheio e a etiqueta some.
-- **Pagamento da gerente na projeção:** o que está devido à gerente agora (o
-  valor grande do painel [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) sai do
-  Saldo **antes** das contas, como uma conta de hoje. Entra no check de
-  cobertas (primeira da fila, data de hoje), na etiqueta *−R$ X Do Saldo*
-  (`saldo − devido`) e na sobra (`primeiro_card + devido`). Ele não aparece
-  somado nos números dos cards. Adiantamento (devido negativo) não conta.
+- **Pagamento da gerente na projeção:** as contas têm prioridade sobre o
+  salário. O que está devido à gerente agora (o valor grande do painel
+  [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) **não** entra no
+  check de cobertas nem na etiqueta *−R$ X Do Saldo*; só sai da sobra, depois
+  do primeiro número (`primeiro_card + devido`), antes de descontar o segundo.
+  Ele não aparece somado nos números dos cards. Adiantamento (devido negativo)
+  não conta. Até 08/12 ele saía do Saldo antes das contas (pedido do Victor
+  para inverter).
 - **Validade da sessão:** abaixo do saldo, só aparece quando a sessão vence em
   até 3 dias (amarelo) ou já venceu (vermelho); usa a data que vence primeiro
   entre `ifp_token_exp` e o `ipdashboard_session`. A janela da sessão lista as
