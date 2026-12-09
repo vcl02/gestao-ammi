@@ -1225,8 +1225,7 @@ input[readonly] {
 
 .infinitepay-saldo-botao,
 .infinitepay-receber,
-.infinitepay-vendas-hoje,
-.infinitepay-sobra {
+.infinitepay-vendas-hoje {
   flex: 1 1 140px;
   min-width: 0;
   display: flex;
@@ -1272,11 +1271,6 @@ input[readonly] {
 .infinitepay-vendas-hoje-alerta .infinitepay-receber-valor {
   font-size: var(--fonte-rotulo);
   font-weight: 600;
-  color: var(--perigo);
-}
-
-/* Sobra negativa: falta dinheiro para a gerente e as contas */
-.infinitepay-sobra-negativa .infinitepay-receber-valor {
   color: var(--perigo);
 }
 

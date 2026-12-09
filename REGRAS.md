@@ -169,23 +169,10 @@ seguem um só padrão visual:
 A Home (mobile) e o topo do desktop mostram o **Saldo InfinitePay** (saldo da conta)
 num bloco em destaque. O botão de atualizar fica ao lado esquerdo do Sair, no
 mesmo estilo e na cor da marca, e busca de novo sem recarregar a página.
-Na tela, os quatro blocos do topo se chamam **Saldo**, o dia do A receber
+Na tela, os três blocos do topo se chamam **Saldo**, o dia do A receber
 (**Amanhã**, ou **Segunda** quando amanhã é sábado ou domingo, no fuso de São
-Paulo; feriados não contam), **Vendas** e **Sobra**. Nesta documentação seguem chamados
-de Saldo InfinitePay, A receber, Vendas hoje e Sobra.
-
-- **Sobra:** quanto fica depois de pagar a gerente e as contas com o dinheiro
-  que a loja tem e vai receber. Usa os mesmos números da projeção de Contas a
-  Pagar (abaixo), mas pode ficar negativa, em vermelho, quando falta dinheiro:
-
-  ```
-  sobra = saldo_infinitepay + a_receber_total − devido_gerente − primeiro_card
-  ```
-
-  `primeiro_card` é o valor bruto do primeiro número de Contas a Pagar
-  (atrasadas + semana mostrada, aluguel já sem o Caixa Casa); `devido_gerente`
-  só conta se positivo. Sem saldo ou sem o acumulado do A receber, mostra *—*.
-  Só leitura: não abre a janela da sessão.
+Paulo; feriados não contam) e **Vendas**. Nesta documentação seguem chamados
+de Saldo InfinitePay, A receber e Vendas hoje.
 
 - **Quando a InfinitePay é consultada:** ao abrir o app, ao trocar de tela e ao
   voltar para a aba (ou reabrir o app instalado), mas **no máximo uma vez a cada
