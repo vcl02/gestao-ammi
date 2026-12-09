@@ -27,7 +27,7 @@ const ROBERTA_TABLE = 'roberta_lancamentos';
 const FIADO_TABELA = 'fiado_lancamentos';
 // Clientes copiados da InfinitePay pela Edge Function; o app só lê, para sugerir nomes no Fiado.
 const FIADO_CLIENTES_TABELA = 'fiado_clientes';
-// Pix redondos de clientes que devem, gravados pela Edge Function para o Victor confirmar ou ignorar.
+// Pix de clientes que devem e não quitam, gravados pela Edge Function para o Victor confirmar ou ignorar.
 const FIADO_PIX_PENDENTES_TABELA = 'fiado_pix_pendentes';
 const PERCENTUAL_COMISSAO = 0.15;
 // Teto mensal de comissão: custos da Isabella (~R$ 593) mais uma folga para ela.
@@ -3030,7 +3030,7 @@ async function carregarFiado() {
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
 }
 
-// Lista os Pix redondos que esperam confirmação, com os botões Abater e Ignorar.
+// Lista os Pix que esperam confirmação, com os botões Abater e Ignorar.
 function exibirPixPendentesFiado(pendentes) {
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
   fiadoPixPendentesListaElemento.innerHTML = pendentes.map((pix) => `

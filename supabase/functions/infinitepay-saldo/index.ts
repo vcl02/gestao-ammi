@@ -722,12 +722,12 @@ async function sincronizarPixDaGerente() {
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
-// quem não deve fica de fora; quitou exato ou valor quebrado (com centavos, ex.: 15,43) abate
-// sozinho; valor redondo (10,00, 15,00...) que não quita espera o Victor confirmar ou ignorar.
+// quem não deve fica de fora; quitou exato abate sozinho; qualquer outro valor (redondo ou com
+// centavos) espera o Victor confirmar ou ignorar (09/12: valor quebrado deixou de abater sozinho).
 function destinoPixDoFiado(centavos: number, saldo: number) {
   const saldoCentavos = Math.round(saldo * 100);
   if (saldoCentavos <= 0) return null;
-  if (centavos === saldoCentavos || centavos % 100 !== 0) return 'abater';
+  if (centavos === saldoCentavos) return 'abater';
   return 'confirmar';
 }
 
