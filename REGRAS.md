@@ -131,9 +131,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e Pendências,
   Atualizar e Sair à direita. O **Início** tem um card clicável por módulo,
-  cada um na cor do módulo, com os mesmos números que o módulo mostra no topo
-  (Fiado: total e devedores; Caixa Casa: após aluguel e total; Contas: esta
-  semana e a próxima; Gastos Pessoais: devido e pago hoje), sem cálculo novo.
+  cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
+  novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
+  Contas: a primeira semana com valor, esta ou a próxima, com o rótulo
+  dela; Gastos Pessoais: devido). No módulo Contas do desktop o resumo mostra
+  só as semanas, sem o "Pagos De ... No Mês" (que segue no celular).
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à
   esquerda, a lista à esquerda (linhas separadas por traço, sem card em cada

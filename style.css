@@ -1697,6 +1697,11 @@ input[readonly] {
     box-shadow: none;
   }
 
+  /* Contas no desktop: só os valores das semanas, sem o "Pagos De ... No Mês" */
+  .grade-desktop #view-contas-pagar .saldo-subtitulo {
+    display: none;
+  }
+
   .grade-desktop .saldo-semanas {
     justify-content: flex-start;
     align-items: flex-end;
