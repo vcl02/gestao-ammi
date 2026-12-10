@@ -3468,16 +3468,19 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // coberta, já com o Saldo, o A Receber e a sobra descontados), com o rótulo dessa semana no título.
 // Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
 function atualizarContasInicio() {
-  const nomeElemento = document.getElementById('inicio-contas-nome');
-  const valorElemento = document.getElementById('inicio-contas-valor');
+  // Mesmo card no Início do desktop e na Home do celular.
+  const nomes = document.querySelectorAll('[data-contas-inicio="nome"]');
+  const valores = document.querySelectorAll('[data-contas-inicio="valor"]');
+  const definir = (nome, valor) => {
+    nomes.forEach((elemento) => { elemento.textContent = nome; });
+    valores.forEach((elemento) => { elemento.textContent = valor; });
+  };
   if (infinitepaySaldoAtual === null || infinitepaySaldoAtual === undefined) {
-    nomeElemento.textContent = 'Contas';
-    valorElemento.textContent = '…';
+    definir('Contas', '…');
     return;
   }
   const destaque = semanaEmDestaqueContasPagar();
-  nomeElemento.textContent = destaque ? `Contas ${destaque.rotulo}` : 'Contas';
-  valorElemento.textContent = destaque ? destaque.valor : 'Tudo Coberto';
+  definir(destaque ? `Contas ${destaque.rotulo}` : 'Contas', destaque ? destaque.valor : 'Tudo Coberto');
 }
 
 // Número grande do módulo Contas e o rótulo da semana dele (ou null se todas estão cobertas).

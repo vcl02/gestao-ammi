@@ -504,35 +504,74 @@ button[type="submit"]:disabled {
 
 /* ===================== MENU (HOME) ===================== */
 .menu {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
+/* Card de cada módulo na Home do celular, como o Início do desktop: ícone na cor do módulo,
+   nome e o número em destaque do módulo */
 .menu-opcao {
+  --cor-card: var(--primaria);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--espaco-minimo);
+  gap: var(--espaco-linha);
   width: 100%;
-  border: none;
+  min-width: 0;
+  min-height: 112px;
+  border: 1px solid var(--borda);
   border-radius: var(--raio-grande);
-  padding: var(--espaco-bloco);
+  padding: 14px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--cor-card) 16%, var(--fundo-bloco)), var(--fundo-bloco) 65%);
   text-decoration: none;
   cursor: pointer;
   font-family: inherit;
   text-align: left;
 }
 
+.menu-opcao-caixa-casa { --cor-card: var(--sucesso); }
+.menu-opcao-contas { --cor-card: var(--alerta); }
+.menu-opcao-gastos { --cor-card: var(--primaria-clara); }
+
+.menu-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: auto;
+}
+
+.menu-icone {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--raio-medio);
+  background: color-mix(in srgb, var(--cor-card) 20%, transparent);
+  color: var(--cor-card);
+}
+
 .menu-titulo {
-  font-size: var(--fonte-subtitulo);
+  min-width: 0;
+  font-size: var(--fonte-rotulo);
   font-weight: 600;
+  line-height: 1.2;
   color: var(--texto);
 }
 
-.menu-subtitulo {
-  font-size: var(--fonte-rotulo);
-  color: var(--texto-suave);
+.menu-valor {
+  font-size: clamp(17px, 5.6vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--texto);
+}
+
+.menu-valor.negativo {
+  color: var(--perigo);
 }
 
 /* ===================== SALDO ===================== */
@@ -1493,7 +1532,7 @@ input[readonly] {
 
 /* Olhinho: com os valores escondidos, o texto de cada valor em dinheiro some (fica transparente,
    guardando o lugar) e no lugar aparecem asteriscos, na mesma cor e alinhamento do valor. */
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
   .salario-hoje-situacao) {
@@ -1502,7 +1541,7 @@ input[readonly] {
   user-select: none;
 }
 
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total)::after {
   content: "R$ ****";
 }
@@ -1512,7 +1551,7 @@ input[readonly] {
   content: "****";
 }
 
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
   .salario-hoje-situacao)::after {
