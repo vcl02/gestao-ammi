@@ -3408,17 +3408,43 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // Card de Contas no Início: "A Partir De" e a data da primeira conta sem dinheiro.
 // Sem o saldo ainda, reticências; com tudo coberto (até onde as contas estão geradas), "Tudo Coberto".
 function atualizarContasInicio() {
+  const nomeElemento = document.getElementById('inicio-contas-nome');
   const valorElemento = document.getElementById('inicio-contas-valor');
-  const rotuloElemento = document.getElementById('inicio-contas-rotulo');
   if (infinitepaySaldoAtual === null || infinitepaySaldoAtual === undefined) {
-    rotuloElemento.textContent = 'A Partir De';
+    nomeElemento.textContent = 'Contas';
     valorElemento.textContent = '…';
     return;
   }
   const descoberta = primeiraContaSemDinheiro(contasPagarPendenciasTodas, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
-  rotuloElemento.textContent = descoberta ? 'A Partir De' : 'Sem Falta';
-  valorElemento.textContent = descoberta ? formatDataBR(descoberta.data) : 'Tudo Coberto';
+  nomeElemento.textContent = descoberta ? `Contas A Partir De ${formatDataBR(descoberta.data)}` : 'Contas';
+  valorElemento.textContent = descoberta
+    ? formatMoney(totalContasAPartirDe(contasPagarPendenciasTodas, descoberta.data))
+    : 'Tudo Coberto';
 }
+
+// Soma das contas em aberto com vencimento na data ou depois dela.
+function totalContasAPartirDe(pendencias, data) {
+  return round2(pendencias.filter((pendencia) => pendencia.data >= data).reduce((total, pendencia) => total + pendencia.valor, 0));
+}
+
+// Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
+const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
+function aplicarValoresOcultos(ocultos) {
+  document.body.classList.toggle('valores-ocultos', ocultos);
+  document.querySelectorAll('.olho-botao').forEach((botao) => {
+    const rotulo = ocultos ? 'Mostrar Valores' : 'Esconder Valores';
+    botao.setAttribute('aria-pressed', String(ocultos));
+    botao.setAttribute('aria-label', rotulo);
+    botao.title = rotulo;
+    botao.querySelector('use').setAttribute('href', ocultos ? '#icone-olho-fechado' : '#icone-olho');
+  });
+}
+aplicarValoresOcultos(localStorage.getItem(VALORES_OCULTOS_CHAVE) === '1');
+document.querySelectorAll('.olho-botao').forEach((botao) => botao.addEventListener('click', () => {
+  const ocultos = !document.body.classList.contains('valores-ocultos');
+  localStorage.setItem(VALORES_OCULTOS_CHAVE, ocultos ? '1' : '0');
+  aplicarValoresOcultos(ocultos);
+}));
 
 // Quanto sobra do Saldo InfinitePay + todo o A receber depois de pagar o primeiro card
 // (o aluguel já com o Caixa Casa descontado). Nunca negativo.
@@ -4253,6 +4279,14 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
   });
+  teste('Interface — olhinho no celular e no desktop esconde e mostra os valores', () => {
+    igual(document.querySelectorAll('#view-home .olho-botao, .desktop-acoes .olho-botao').length, 2);
+    const antes = document.body.classList.contains('valores-ocultos');
+    aplicarValoresOcultos(true);
+    igual(document.body.classList.contains('valores-ocultos'), true);
+    igual(document.querySelector('.olho-botao').getAttribute('aria-pressed'), 'true');
+    aplicarValoresOcultos(antes);
+  });
   teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
     ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
     document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
@@ -4591,6 +4625,8 @@ function executarTestes() {
     igual(primeiraContaSemDinheiro(contas, 600, null).data, '2027-01-01');
     igual(primeiraContaSemDinheiro(contas, 300, null).data, '2026-12-15');
     igual(primeiraContaSemDinheiro(contas, 600, { '2026-12-20': 300 }), null);
+    igual(totalContasAPartirDe(contas, '2026-12-15'), 900);
+    igual(totalContasAPartirDe(contas, '2027-01-01'), 500);
     igual(contasPagarCobertas([], null, null), true);
   });
   teste('InfinitePay — botão do saldo só abre a sessão quando precisa trocar os tokens', () => {

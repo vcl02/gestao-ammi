@@ -1395,6 +1395,15 @@ input[readonly] {
   text-align: left;
 }
 
+/* Olhinho: com os valores escondidos, todo valor em dinheiro fica borrado e não dá para selecionar */
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+  .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
+  .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
+  .salario-hoje-situacao) {
+  filter: blur(10px);
+  user-select: none;
+}
+
 /* ===================== DESKTOP (a partir de 900px) ===================== */
 /* No celular estes elementos ficam escondidos ou "transparentes" */
 .painel-titulo {
