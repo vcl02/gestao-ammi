@@ -131,7 +131,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
   Atualizar e Sair à direita. O **Início**, sem título, tem um card clicável
-  por módulo, em grade 2 × 2 que ocupa a altura da tela,
+  por módulo, em grade 2 × 2 que sempre preenche a tela abaixo do cabeçalho,
+  sem rolagem, em qualquer tamanho (fonte e espaços acompanham a tela),
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: "A Partir De" e a data da primeira conta sem dinheiro, isto é, a

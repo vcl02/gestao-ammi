@@ -1505,12 +1505,22 @@ input[readonly] {
     display: flex;
   }
 
-  /* Início: só os cards, ocupando a tela (2 × 2, cada linha com metade da altura útil) */
+  /* Início: só os cards, sempre preenchendo a tela inteira abaixo do cabeçalho, sem rolagem,
+     em qualquer tamanho de tela. Fonte e espaços crescem e encolhem com a tela (clamp). */
+  .grade-desktop:has(> .desktop-inicio:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: 0;
+  }
+
   .desktop-inicio:not([hidden]) {
-    display: block;
-    max-width: 1400px;
-    margin: 32px auto 0;
-    padding: 0 32px;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: clamp(16px, 2.2vw, 40px);
   }
 
   /* CNPJ no cabeçalho, antes do sino */
@@ -1522,10 +1532,11 @@ input[readonly] {
   }
 
   .inicio-cards {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(200px, calc((100vh - 200px) / 2));
-    gap: var(--espaco-secao);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, 1.6vw, 28px);
   }
 
   /* Cada card tem a cor do módulo (--cor-card) no ícone, no brilho do fundo e na borda ao passar o mouse */
@@ -1534,9 +1545,10 @@ input[readonly] {
     display: flex;
     flex-direction: column;
     gap: var(--espaco-linha);
-    padding: 32px;
+    min-height: 0;
+    padding: clamp(18px, 2.4vw, 44px);
     border: 1px solid var(--borda);
-    border-radius: 20px;
+    border-radius: clamp(14px, 1.4vw, 24px);
     background: linear-gradient(150deg, color-mix(in srgb, var(--cor-card) 16%, var(--fundo-bloco)), var(--fundo-bloco) 65%);
     box-shadow: var(--sombra);
     color: var(--texto);
@@ -1567,8 +1579,8 @@ input[readonly] {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: clamp(36px, 3.2vw, 56px);
+    height: clamp(36px, 3.2vw, 56px);
     border-radius: var(--raio-medio);
     background: color-mix(in srgb, var(--cor-card) 20%, transparent);
     color: var(--cor-card);
@@ -1576,7 +1588,7 @@ input[readonly] {
 
   .inicio-card-nome {
     flex: 1;
-    font-size: var(--fonte-base);
+    font-size: clamp(16px, 1.4vw, 24px);
     font-weight: 600;
   }
 
@@ -1591,7 +1603,7 @@ input[readonly] {
   }
 
   .inicio-card-valor {
-    font-size: 52px;
+    font-size: clamp(28px, min(4.4vw, 8vh), 88px);
     font-weight: 700;
     letter-spacing: -0.02em;
   }
@@ -1601,7 +1613,7 @@ input[readonly] {
   }
 
   .inicio-card-detalhe {
-    font-size: var(--fonte-rotulo);
+    font-size: clamp(13px, 1.1vw, 18px);
     color: var(--texto-suave);
   }
 
