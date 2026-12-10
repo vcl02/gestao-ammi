@@ -1493,6 +1493,9 @@ function exibirVendasHojeNoTopo() {
 // Painel Pagamento: o valor grande é o que está devido agora (negativo = pago adiantado), com
 // quanto já foi pago hoje e o aviso amarelo se a leitura da InfinitePay falhou.
 function exibirSalarioHoje() {
+  // Barrinha do card de Salário no Início: quanto do devido de hoje já foi pago.
+  const devidoComPagoHoje = salarioPagoHoje + Math.max(salarioSaldoAtual, 0);
+  definirProgressoInicio('salario', devidoComPagoHoje > 0 ? salarioPagoHoje / devidoComPagoHoje : null);
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
@@ -1881,6 +1884,9 @@ let contasPagarTotalSegundoCard = 0;
 // Desktop: semanas da projeção depois da próxima ({ total, rotulo }) e a sobra que passou da Próxima Semana.
 let contasPagarSemanasExtras = [];
 let contasPagarSobraAposSegundoCard = 0;
+// Total e quanto falta de Esta Semana e da Próxima (para a barrinha do card de Contas no Início).
+let contasPagarCoberturaDuasPrimeiras = [];
+let contasPagarCoberturaExtras = [];
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
@@ -3524,6 +3530,14 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // Card de Contas no Início: espelho do número em destaque do módulo (a primeira semana ainda não
 // coberta, já com o Saldo, o A Receber e a sobra descontados), com o rótulo dessa semana no título.
 // Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
+// Barrinha fina na cor do módulo nos cards do Início/Home (0 a 1; null esconde).
+function definirProgressoInicio(modulo, fracao) {
+  document.querySelectorAll(`[data-progresso="${modulo}"]`).forEach((barra) => {
+    barra.hidden = fracao === null || fracao === undefined || Number.isNaN(fracao);
+    barra.style.setProperty('--progresso', String(Math.min(Math.max(fracao || 0, 0), 1)));
+  });
+}
+
 function atualizarContasInicio() {
   // Mesmo card no Início do desktop e na Home do celular.
   const nomes = document.querySelectorAll('[data-contas-inicio="nome"]');
@@ -3686,6 +3700,10 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   sobraElemento.hidden = segundoCoberto || abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
   contasPagarSobraAposSegundoCard = round2(sobra - abatimentoSobra);
+  contasPagarCoberturaDuasPrimeiras = [
+    { total: contasPagarTotalPrimeiroCard, restante: cobertas ? 0 : restante },
+    { total: contasPagarTotalSegundoCard, restante: segundoCoberto ? 0 : round2(contasPagarTotalSegundoCard - abatimentoSobra) },
+  ];
   renderizarSemanasExtrasContasPagar();
 }
 
@@ -3711,6 +3729,7 @@ function marcarValorCoberto(elemento, coberto) {
 function renderizarSemanasExtrasContasPagar() {
   const faixa = document.getElementById('contas-pagar-semanas-extras');
   const distribuicao = distribuirSobraSemanas(contasPagarSemanasExtras.map((semana) => semana.total), contasPagarSobraAposSegundoCard);
+  contasPagarCoberturaExtras = contasPagarSemanasExtras.map((semana, indice) => ({ total: semana.total, restante: distribuicao[indice].restante }));
   faixa.innerHTML = copiaProximaSemanaParaFaixa() + contasPagarSemanasExtras.map((semana, indice) => {
     const { abatimento, restante } = distribuicao[indice];
     const coberta = restante <= 0;
@@ -3761,6 +3780,9 @@ function destacarPrimeiraSemanaPendente() {
   const visiveis = itensFaixa.filter((item) => (!item.classList.contains('copia-proxima-semana') || destaque === 0)
     && (destaque === -1 || !item.firstElementChild.classList.contains('valor-coberto')));
   itensFaixa.forEach((item) => item.classList.toggle('primeiro-da-faixa-celular', item === visiveis[0]));
+  // Barrinha do card de Contas no Início: quanto da semana em destaque já está coberto.
+  const cobertura = [...contasPagarCoberturaDuasPrimeiras, ...contasPagarCoberturaExtras][destaque];
+  definirProgressoInicio('contas', destaque === -1 ? 1 : (cobertura && cobertura.total > 0 ? (cobertura.total - cobertura.restante) / cobertura.total : null));
   // O card do Início copia esse número.
   atualizarContasInicio();
 }
