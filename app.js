@@ -806,6 +806,27 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
+// Card de Contas no Início: só um valor, o da primeira semana com valor (esta ou a próxima),
+// com o rótulo dela. Sem valor nas duas, mostra esta semana zerada.
+function destaqueContasInicio(atual, proxima) {
+  const zero = formatMoney(0);
+  return atual.valor === zero && proxima.valor !== zero ? proxima : atual;
+}
+
+const contasInicioOrigens = ['contas-pagar-total-semana-atual', 'contas-pagar-rotulo-semana-atual', 'contas-pagar-total-proxima-semana', 'contas-pagar-rotulo-proxima-semana']
+  .map((id) => document.getElementById(id));
+const atualizarContasInicio = () => {
+  const [valorAtual, rotuloAtual, valorProxima, rotuloProxima] = contasInicioOrigens;
+  const destaque = destaqueContasInicio(
+    { valor: valorAtual.textContent, rotulo: rotuloAtual.textContent },
+    { valor: valorProxima.textContent, rotulo: rotuloProxima.textContent },
+  );
+  document.getElementById('inicio-contas-valor').textContent = destaque.valor;
+  document.getElementById('inicio-contas-rotulo').textContent = destaque.rotulo;
+};
+atualizarContasInicio();
+contasInicioOrigens.forEach((origem) => new MutationObserver(atualizarContasInicio).observe(origem, { childList: true, characterData: true, subtree: true }));
+
 // Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
 const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
@@ -4226,6 +4247,22 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Início — card de Contas mostra a primeira semana com valor, com o rótulo dela', () => {
+    const atual = { valor: formatMoney(0), rotulo: 'Esta Semana' };
+    const proxima = { valor: formatMoney(120), rotulo: 'Próxima Semana' };
+    igualJson(destaqueContasInicio(atual, proxima), proxima);
+    igualJson(destaqueContasInicio({ valor: formatMoney(50), rotulo: 'Esta Semana' }, proxima).rotulo, 'Esta Semana');
+    igualJson(destaqueContasInicio(atual, { valor: formatMoney(0), rotulo: 'Próxima Semana' }), atual);
+  });
+  teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
+    ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
+    document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
+  });
+  teste('Início — cards sem subtítulo; Caixa Casa mostra o total', () => {
+    igual(document.querySelectorAll('#desktop-inicio .inicio-card').length, 4);
+    igual(document.querySelector('.inicio-card-caixa-casa .inicio-card-valor').dataset.espelho, 'caixa-casa-saldo-total');
+    ['fiado', 'caixa-casa', 'gastos'].forEach((modulo) => igual(document.querySelector(`.inicio-card-${modulo} .inicio-card-detalhe`), null));
   });
   teste('Interface — título de cada módulo no desktop usa o mesmo ícone do card do Início', () => {
     document.querySelectorAll('#desktop-inicio .inicio-card').forEach((card) => {
