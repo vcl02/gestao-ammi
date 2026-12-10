@@ -146,8 +146,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
-  (até 8, "Em N Semanas", com o total em aberto de cada uma, sem desconto de
-  Saldo) lado a lado, só as que couberem na linha; a página de Contas usa
+  (até 8, "Em N Semanas") lado a lado, só as que couberem na linha. A sobra
+  escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
+  resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
+  "−R$ X Da Sobra" e o ✅ quando fica toda coberta; a página de Contas usa
   mais da largura da tela para caber mais semanas.
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à

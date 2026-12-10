@@ -1754,8 +1754,6 @@ input[readonly] {
     align-items: flex-end;
     gap: 0 40px;
     min-width: 0;
-    height: 56px;
-    overflow: hidden;
   }
 
   .grade-desktop .contas-pagar-semanas-extras:empty {
