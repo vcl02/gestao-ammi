@@ -683,6 +683,56 @@ button[type="submit"]:disabled {
   color: var(--perigo);
 }
 
+/* Seletor Blocos / Lista, acima dos cards, à direita */
+.inicio-visao {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  width: fit-content;
+  margin: 0 0 8px auto;
+  padding: 3px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-medio);
+  background: var(--fundo-bloco);
+}
+
+.inicio-visao-botao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--raio-medio) - 3px);
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.inicio-visao-botao[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primaria) 22%, transparent);
+  color: var(--texto);
+}
+
+/* Lista no celular: um módulo por linha, nome à esquerda e valor à direita */
+.inicio-lista .menu {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.inicio-lista .menu-opcao {
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+  padding: 10px 14px;
+}
+
+.inicio-lista .menu-topo {
+  flex: 1;
+  margin-bottom: 0;
+}
+
 /* ===================== SALDO ===================== */
 /* Todos os cards do topo seguem o mesmo padrão: valor em cima, rótulo cinza
    embaixo, etiqueta (se houver) abaixo do rótulo, mesma altura mínima e
@@ -1950,6 +2000,37 @@ input[readonly] {
     width: auto;
     margin: 0 var(--espaco-item) 0 0;
     font-size: var(--fonte-texto);
+  }
+
+  .desktop-inicio .inicio-visao {
+    margin-bottom: 12px;
+  }
+
+  /* Lista no desktop: um módulo por linha, mais baixa, com o valor à direita */
+  .inicio-lista .inicio-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: 12px;
+  }
+
+  .inicio-lista .inicio-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+    padding: clamp(14px, 1.4vw, 24px) clamp(18px, 2vw, 36px);
+  }
+
+  .inicio-lista .inicio-card-topo {
+    flex: 1;
+    margin-bottom: 0;
+  }
+
+  .inicio-lista .inicio-card-valor {
+    font-size: clamp(24px, 2.4vw, 44px);
+  }
+
+  .inicio-lista .inicio-card-seta {
+    display: none;
   }
 
   .inicio-cards {

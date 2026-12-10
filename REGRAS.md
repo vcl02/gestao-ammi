@@ -129,6 +129,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   Início do desktop, um card por módulo (2×2, ícone na cor do módulo, nome e o
   mesmo número em destaque do módulo; Contas com o rótulo da semana). O toque no
   card abre o módulo numa tela própria.
+- **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
+  à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
+  escolha fica salva no aparelho (localStorage `inicioVisao`).
 - **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
