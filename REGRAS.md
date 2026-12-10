@@ -1213,7 +1213,7 @@ Os movimentos do Empréstimo anteriores à migration 020 ficam com
 
 ### Empréstimo
 
-O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio na seção Empréstimo, Cartão e Roberta, antes do Cartão, sem
+O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio na seção Empréstimo, Cartão e Roberta, logo após o Cartão, sem
 data de cadastro nem resumo mensal. Só a data de finalização o liga à lista de
 semanas e aos cards semanais.
 
@@ -1287,7 +1287,7 @@ São Paulo:
 ### Cartão de Crédito
 
 O Cartão de Crédito aparece **sempre** em um bloco próprio na seção
-Empréstimo, Cartão e Roberta, logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
+Empréstimo, Cartão e Roberta, em primeiro (antes do Empréstimo), e é **só leitura**: o valor e o vencimento vêm da
 InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
 O bloco **não abre nem fecha**: o título mostra o valor da fatura e a linha de
 baixo, o vencimento (ou o aviso de leitura antiga/erro).

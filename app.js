@@ -2440,7 +2440,7 @@ async function carregarContasPagar() {
   const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual, emprestimo.juros);
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
-  contasPagarListaDividasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml;
+  contasPagarListaDividasElemento.innerHTML = cartaoCreditoHtml + emprestimoHtml + robertaHtml;
   const saldoCaixa = calcularSaldoCaixa(caixaRows);
   const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldoCaixa, aluguelAbertoCaixa?.valor);
