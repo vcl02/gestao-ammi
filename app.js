@@ -3511,6 +3511,21 @@ function totalContasAPartirDe(pendencias, data) {
     .reduce((total, pendencia) => total + pendencia.valor, 0));
 }
 
+// Visão do Início (Home do celular e Início do desktop): Blocos (grade 2×2) ou Lista (uma linha por
+// módulo). A escolha fica salva no aparelho.
+const INICIO_VISAO_CHAVE = 'inicioVisao';
+function aplicarVisaoInicio(visao) {
+  document.body.classList.toggle('inicio-lista', visao === 'lista');
+  document.querySelectorAll('.inicio-visao-botao').forEach((botao) => {
+    botao.setAttribute('aria-pressed', String(botao.dataset.visao === visao));
+  });
+}
+aplicarVisaoInicio(localStorage.getItem(INICIO_VISAO_CHAVE) === 'lista' ? 'lista' : 'blocos');
+document.querySelectorAll('.inicio-visao-botao').forEach((botao) => botao.addEventListener('click', () => {
+  localStorage.setItem(INICIO_VISAO_CHAVE, botao.dataset.visao);
+  aplicarVisaoInicio(botao.dataset.visao);
+}));
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
