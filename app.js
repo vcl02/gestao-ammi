@@ -3549,7 +3549,27 @@ function renderizarSemanasExtrasContasPagar() {
     const etiqueta = !coberta && abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
     return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo">${semana.rotulo}</span>${etiqueta}</span>`;
   }).join('');
+  destacarPrimeiraSemanaPendente();
   esconderSemanasExtrasQueNaoCabem();
+}
+
+// O número grande vai para a primeira semana ainda não coberta (na ordem: esta, próxima e as seguintes);
+// as demais, pagas ou não, ficam no tamanho menor. Com tudo coberto, nenhuma fica grande.
+function indicePrimeiraSemanaPendente(cobertas) {
+  return cobertas.findIndex((coberta) => !coberta);
+}
+
+function destacarPrimeiraSemanaPendente() {
+  const valores = [
+    contasPagarTotalSemanaAtualElemento,
+    contasPagarTotalProximaSemanaElemento,
+    ...document.querySelectorAll('#contas-pagar-semanas-extras .saldo-semana-item > :first-child'),
+  ];
+  const destaque = indicePrimeiraSemanaPendente(valores.map((valor) => valor.classList.contains('valor-coberto')));
+  valores.forEach((valor, indice) => {
+    valor.classList.toggle('saldo-valor', indice === destaque);
+    valor.classList.toggle('saldo-valor-secundario', indice !== destaque);
+  });
 }
 
 function esconderSemanasExtrasQueNaoCabem() {
@@ -4349,6 +4369,12 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Contas — o número grande vai para a primeira semana não coberta', () => {
+    igual(indicePrimeiraSemanaPendente([false, false, false]), 0);
+    igual(indicePrimeiraSemanaPendente([true, false, false]), 1);
+    igual(indicePrimeiraSemanaPendente([true, true, false]), 2);
+    igual(indicePrimeiraSemanaPendente([true, true]), -1);
   });
   teste('Contas — semana coberta fica verde com check, sem emoji', () => {
     const elemento = document.createElement('span');
