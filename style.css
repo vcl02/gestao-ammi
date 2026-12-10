@@ -554,6 +554,16 @@ button[type="submit"]:disabled {
   gap: var(--espaco-minimo);
 }
 
+/* Linha de baixo do Fiado e do Salário: no lugar do rótulo, alinhada com os rótulos ao lado */
+.saldo-semana-item > .fiado-pessoas-devendo,
+.saldo-semana-item > .salario-hoje-situacao {
+  margin: 0;
+}
+
+.saldo-semana-item > .salario-hoje-situacao[hidden] {
+  display: none;
+}
+
 /* Semana de Contas coberta (pelo Saldo, A Receber ou sobra): o valor fica verde, com um check antes */
 .saldo-valor.valor-coberto,
 .saldo-valor-secundario.valor-coberto {
