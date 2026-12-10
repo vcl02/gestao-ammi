@@ -4328,9 +4328,9 @@ function executarTestes() {
       { tipo: 'venda', valor: 0, venda_base: 0, descricao: 'Loja fechada', data: '2026-11-02' },
     ]);
   });
-  teste('Interface — CNPJ aparece no início do mobile e no topo do desktop', () => {
+  teste('Interface — CNPJ aparece no início do mobile e no cabeçalho do desktop', () => {
     igual(document.querySelector('#view-home .empresa-cnpj').textContent, '47.154.673/0001-60');
-    igual(document.querySelector('#desktop-inicio .desktop-empresa').textContent, '47.154.673/0001-60');
+    igual(document.querySelector('.desktop-acoes > .desktop-empresa:first-child').textContent, '47.154.673/0001-60');
     igual(document.querySelector('.desktop-cabecalho > .infinitepay-blocos-desktop + .desktop-abas + .desktop-acoes') !== null, true);
   });
   teste('Valores — janela de valor aceita zero só quando permitido', () => {
