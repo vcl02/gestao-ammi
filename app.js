@@ -3642,7 +3642,7 @@ async function carregarFiado() {
       <li class="semana-grupo">
         <details class="fiado-pessoa-details">
           <summary class="fiado-pessoa-summary">
-            <span class="fiado-pessoa-nome">${nome}</span>
+            ${avatarFiado(nome)}<span class="fiado-pessoa-nome">${nome}</span>
             <span class="lancamento-valor ${saldoPessoa > 0 ? 'negativo' : 'positivo'}">${rotuloSaldoFiado(saldoPessoa)}</span>
           </summary>
           <ul class="lancamentos">${lancamentosHtml}</ul>
@@ -3681,6 +3681,29 @@ function devedoresFiadoOrdenados(pessoas) {
     .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+// Avatar do Fiado: iniciais (primeiro e último nome) num círculo com cor fixa por nome (mesma pessoa, mesma cor).
+function iniciaisFiado(nome) {
+  const partes = String(nome).trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  const primeira = partes[0][0];
+  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : (partes[0][1] ?? '');
+  return (primeira + ultima).toUpperCase();
+}
+
+function corAvatarFiado(nome) {
+  let soma = 0;
+  for (const letra of textoSemAcentoAvatar(nome)) soma = (soma * 31 + letra.charCodeAt(0)) % 360;
+  return soma;
+}
+
+function textoSemAcentoAvatar(texto) {
+  return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function avatarFiado(nome) {
+  return `<span class="avatar-fiado" style="--avatar-matiz: ${corAvatarFiado(nome)}" aria-hidden="true">${iniciaisFiado(nome)}</span>`;
+}
+
 // Desktop: ao lado do total, cada devedor com o valor, até onde couber na linha.
 function renderizarDevedoresFiado(pessoas) {
   const faixa = document.getElementById('fiado-devedores');
@@ -3688,7 +3711,7 @@ function renderizarDevedoresFiado(pessoas) {
   faixa.innerHTML = devedoresFiadoOrdenados(pessoas).map((pessoa) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(pessoa.saldo)}</span>
-      <span class="saldo-rotulo">${pessoa.nome}</span>
+      <span class="saldo-rotulo">${avatarFiado(pessoa.nome)}${pessoa.nome}</span>
     </span>`).join('');
   esconderItensQueNaoCabem('fiado-devedores');
 }
@@ -5331,6 +5354,12 @@ function executarTestes() {
     for (let dia = 1; dia <= 14; dia += 1) vendas.push({ data: `2026-12-${String(dia).padStart(2, '0')}`, venda_base: dia <= 7 ? 100 : 112 });
     igual(variacaoVendasSemana(vendas, '2026-12-15'), 12);
     igual(variacaoVendasSemana([], '2026-12-15'), null);
+  });
+
+  teste('Fiado — avatar com iniciais e cor fixa por nome', () => {
+    igual(iniciaisFiado('Samara Ligia'), 'SL');
+    igual(iniciaisFiado('Bruna'), 'BR');
+    igual(corAvatarFiado('Bruna'), corAvatarFiado(' bruna '));
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {

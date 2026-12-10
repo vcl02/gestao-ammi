@@ -246,6 +246,8 @@ ligados.
 
 **Variação das vendas:** no bloco Vendas, "+12% Vs Semana Passada" (verde) ou "−8%" (vermelho; no celular só o número) compara os 7 dias fechados até ontem com os 7 anteriores; hoje fica de fora por estar pela metade. Some sem venda na semana anterior e com o olhinho fechado.
 
+**Avatar do Fiado:** cada pessoa da lista e da faixa de devedores tem um círculo com as iniciais (primeiro e último nome; com um nome só, as duas primeiras letras), com cor fixa calculada pelo nome.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
