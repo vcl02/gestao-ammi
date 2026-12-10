@@ -3548,6 +3548,21 @@ document.querySelectorAll('.inicio-visao-botao').forEach((botao) => botao.addEve
   aplicarVisaoInicio(botao.dataset.visao);
 }));
 
+// Esqueleto: enquanto um número ainda está "…" (carregando), ele vira um bloco cinza pulsando do
+// tamanho de um valor, para a tela não pular quando o dado chega.
+const SELETOR_ESQUELETO = '.inicio-card-valor, .menu-valor, .infinitepay-saldo-valor, .infinitepay-receber-valor, .saldo-valor, .saldo-valor-secundario';
+function marcarEsqueleto(elemento) {
+  elemento.classList.toggle('esqueleto', elemento.textContent.trim() === '…');
+}
+document.querySelectorAll(SELETOR_ESQUELETO).forEach(marcarEsqueleto);
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const alvo = mudanca.target.nodeType === Node.TEXT_NODE ? mudanca.target.parentElement : mudanca.target;
+    const elemento = alvo?.closest?.(SELETOR_ESQUELETO);
+    if (elemento) marcarEsqueleto(elemento);
+  });
+}).observe(document.body, { childList: true, characterData: true, subtree: true });
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
