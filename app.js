@@ -176,6 +176,13 @@ function liquidoContadoDoDia(liquido, foraDasVendas, data) {
   return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
 }
 
+// Junta aos Pix fora das vendas do extrato ({ dia: valor }) os Pix marcados Não É Venda no Fiado.
+function somarPixNaoVenda(foraDasVendas, pixNaoVenda) {
+  const total = { ...foraDasVendas };
+  pixNaoVenda.forEach((pix) => { total[pix.data] = round2((total[pix.data] || 0) + Number(pix.valor)); });
+  return total;
+}
+
 // Pix da gerente só pode alternar entre Troca e Devolução até 7 dias depois da data (decisão
 // do Victor, 08/12/2026): depois disso a escolha fica travada.
 function podeAlternarTroca(lancamento, hoje) {
@@ -1418,9 +1425,10 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       salarioVendasHoje = falhaDoSaldo;
       exibirVendasHojeNoTopo();
     }
-    const [pix, lidos] = await Promise.all([
+    const [pix, lidos, { data: pixNaoVenda }] = await Promise.all([
       falhaDoSaldo ?? chamarInfinitepay({ acao: 'pagamentos_pix' }),
       carregarLancamentosSalario(),
+      supabase.from(FIADO_PIX_PENDENTES_TABELA).select('data, valor').eq('situacao', 'nao_venda'),
     ]);
     const avisos = [];
     // Primeira falha ({ estado, status }), para saber se vale a nova tentativa.
@@ -1441,7 +1449,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
-    if (!parar) salarioForaDasVendas = pix.fora_das_vendas || {};
+    if (!parar) salarioForaDasVendas = somarPixNaoVenda(pix.fora_das_vendas || {}, pixNaoVenda || []);
     if (parar) {
       salarioVendasHoje = pix;
       exibirVendasHojeNoTopo();
@@ -1452,7 +1460,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     for (const data of parar ? [] : diasParaSincronizarVendas(vendas, hoje)) {
       const lida = await chamarInfinitepay({ acao: 'vendas', data });
       const resposta = lida?.estado === 'ok'
-        ? { ...lida, liquido: liquidoContadoDoDia(lida.liquido, pix.fora_das_vendas, data) }
+        ? { ...lida, liquido: liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data) }
         : lida;
       if (data === hoje) {
         salarioVendasHoje = resposta;
@@ -3108,7 +3116,7 @@ async function carregarFiado() {
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
 }
 
-// Lista os Pix que esperam confirmação, com os botões Abater e Ignorar.
+// Lista os Pix que esperam confirmação, com os botões Abater, Ignorar e Não É Venda.
 function exibirPixPendentesFiado(pendentes) {
   atualizarPendencias('fiado', pendenciasFiado(pendentes));
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
@@ -3120,7 +3128,8 @@ function exibirPixPendentesFiado(pendentes) {
       </div>
       <span class="lancamento-valor positivo">${formatMoney(pix.valor)}</span>
       <div class="fiado-pix-pendente-botoes">
-        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}">Ignorar</button>
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="nao_venda">Não É Venda</button>
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="ignorado">Ignorar</button>
         <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
       </div>
     </li>
@@ -3128,7 +3137,8 @@ function exibirPixPendentesFiado(pendentes) {
 }
 
 // Abater grava o pagamento (com a origem do Pix, que dá o ✓) e marca o Pix como confirmado;
-// Ignorar só marca, para ele não voltar a aparecer.
+// Ignorar só marca, para ele não voltar a aparecer; Não É Venda marca e, na próxima leitura
+// da InfinitePay, tira o valor das vendas do dia.
 fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
   const botao = e.target.closest('.fiado-pix-abater-botao, .fiado-pix-ignorar-botao');
   if (!botao) return;
@@ -3142,10 +3152,11 @@ fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
     }));
   }
   if (!error) {
-    ({ error } = await supabase.from(FIADO_PIX_PENDENTES_TABELA).update({ situacao: abater ? 'confirmado' : 'ignorado' }).eq('id', pix.id));
+    ({ error } = await supabase.from(FIADO_PIX_PENDENTES_TABELA).update({ situacao: abater ? 'confirmado' : botao.dataset.situacao }).eq('id', pix.id));
   }
   if (error) alert('Erro ao salvar. Tente novamente.');
   await carregarFiado();
+  if (!error && botao.dataset.situacao === 'nao_venda') consultarInfinitepaySePrecisar();
 });
 
 fiadoListaPessoasElemento.addEventListener('click', async (e) => {
@@ -4140,6 +4151,11 @@ function executarTestes() {
     const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
+  });
+  teste('Salário — Pix marcado Não É Venda no Fiado sai das vendas do dia', () => {
+    const fora = somarPixNaoVenda({ '2026-12-10': 100 }, [{ data: '2026-12-10', valor: '50.00' }, { data: '2026-12-09', valor: 20 }]);
+    igualJson(fora, { '2026-12-10': 150, '2026-12-09': 20 });
+    igual(liquidoContadoDoDia(400, fora, '2026-12-10'), 250);
   });
   teste('Pendências — Pix do Fiado, contas atrasadas, Empréstimo sem data e dias sem pagamento somam no sininho', () => {
     igualJson(pendenciasFiado([]), []);
