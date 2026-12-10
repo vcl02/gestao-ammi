@@ -1505,22 +1505,12 @@ input[readonly] {
     display: flex;
   }
 
-  /* Início: só os cards, sempre preenchendo a tela inteira abaixo do cabeçalho, sem rolagem,
-     em qualquer tamanho de tela. Fonte e espaços crescem e encolhem com a tela (clamp). */
-  .grade-desktop:has(> .desktop-inicio:not([hidden])) {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    height: 100dvh;
-    padding-bottom: 0;
-  }
-
+  /* Início: só os cards, centralizados e ocupando boa parte da tela (sem encostar nas bordas).
+     Largura, altura, fonte e espaços acompanham o tamanho da tela (clamp). */
   .desktop-inicio:not([hidden]) {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    padding: clamp(16px, 2.2vw, 40px);
+    display: block;
+    width: min(1600px, 90vw);
+    margin: clamp(24px, 6vh, 72px) auto 0;
   }
 
   /* CNPJ no cabeçalho, antes do sino */
@@ -1532,10 +1522,9 @@ input[readonly] {
   }
 
   .inicio-cards {
-    flex: 1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(180px, 31vh, 420px);
     gap: clamp(12px, 1.6vw, 28px);
   }
 
