@@ -1668,8 +1668,8 @@ input[readonly] {
      pela borda em vez de sobrar espaço vazio à direita. */
   #view-contas-pagar .contas-pagar-semanas-extras {
     margin-top: var(--espaco-secao);
-    padding-left: 48px;
-    scroll-padding-left: 48px;
+    padding-left: 28px;
+    scroll-padding-left: 28px;
   }
 
   /* Igual a Fiado e Salário: só o número em destaque e a faixa embaixo. Semana já paga (verde com
@@ -2051,7 +2051,7 @@ input[readonly] {
   }
 
   .grade-desktop .saldo-semana-item + .saldo-semana-item {
-    padding-left: 48px;
+    padding-left: 28px;
     border-left: 1px solid var(--borda);
   }
 
