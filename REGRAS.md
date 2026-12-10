@@ -169,6 +169,11 @@ A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
 **Contas no celular:** a etiqueta *−R$ X Da Sobra* fica **acima** do valor (no
 desktop, ao lado do rótulo), e a faixa das semanas seguintes tem um pouco mais
 de espaço acima; os itens da faixa ficam alinhados pela base.
+Igual ao Fiado e ao Salário, o celular mostra só o número em destaque e a faixa
+embaixo: semanas já pagas (verde com check) e o *Pagos De ... No Mês* não
+aparecem. Com o destaque em *Esta Semana*, a *Próxima Semana* vira o primeiro
+item da faixa (nunca empilhada abaixo do destaque). Com tudo pago, as semanas
+pagas continuam aparecendo para o resumo não ficar vazio.
 
 **Faixa arrastável do resumo:** as semanas seguintes de Contas, os devedores
 do Fiado e os dias do Salário aparecem **todos**, numa faixa de uma linha que

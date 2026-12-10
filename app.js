@@ -3599,7 +3599,7 @@ function marcarValorCoberto(elemento, coberto) {
 function renderizarSemanasExtrasContasPagar() {
   const faixa = document.getElementById('contas-pagar-semanas-extras');
   const distribuicao = distribuirSobraSemanas(contasPagarSemanasExtras.map((semana) => semana.total), contasPagarSobraAposSegundoCard);
-  faixa.innerHTML = contasPagarSemanasExtras.map((semana, indice) => {
+  faixa.innerHTML = copiaProximaSemanaParaFaixa() + contasPagarSemanasExtras.map((semana, indice) => {
     const { abatimento, restante } = distribuicao[indice];
     const coberta = restante <= 0;
     const valor = coberta
@@ -3618,17 +3618,37 @@ function indicePrimeiraSemanaPendente(cobertas) {
   return cobertas.findIndex((coberta) => !coberta);
 }
 
+// Cópia da Próxima Semana no começo da faixa, usada só no celular quando o destaque é Esta Semana.
+function copiaProximaSemanaParaFaixa() {
+  const valor = contasPagarTotalProximaSemanaElemento;
+  const coberto = valor.classList.contains('valor-coberto') ? ' valor-coberto' : '';
+  const sobra = document.getElementById('contas-pagar-abatimento-sobra');
+  const etiqueta = sobra.hidden ? '' : `<span class="contas-pagar-abatimento-sobra">${sobra.textContent}</span>`;
+  const rotulo = document.getElementById('contas-pagar-rotulo-proxima-semana').textContent;
+  return `<span class="saldo-semana-item copia-proxima-semana"><span class="saldo-valor-secundario${coberto}">${valor.textContent}</span><span class="saldo-rotulo">${rotulo}</span>${etiqueta}</span>`;
+}
+
 function destacarPrimeiraSemanaPendente() {
   const valores = [
     contasPagarTotalSemanaAtualElemento,
     contasPagarTotalProximaSemanaElemento,
-    ...document.querySelectorAll('#contas-pagar-semanas-extras .saldo-semana-item > :first-child'),
+    ...document.querySelectorAll('#contas-pagar-semanas-extras .saldo-semana-item:not(.copia-proxima-semana) > :first-child'),
   ];
   const destaque = indicePrimeiraSemanaPendente(valores.map((valor) => valor.classList.contains('valor-coberto')));
   valores.forEach((valor, indice) => {
     valor.classList.toggle('saldo-valor', indice === destaque);
     valor.classList.toggle('saldo-valor-secundario', indice !== destaque);
   });
+  // Celular: com o destaque em Esta Semana, a Próxima vai para a faixa de baixo (cópia);
+  // com tudo coberto, as semanas pagas continuam aparecendo para o resumo não ficar vazio.
+  const view = document.getElementById('view-contas-pagar');
+  view.classList.toggle('contas-destaque-esta-semana', destaque === 0);
+  view.classList.toggle('contas-tudo-coberto', destaque === -1);
+  // Primeiro item que aparece na faixa do celular (sem as semanas pagas): sem traço e começa centralizado.
+  const itensFaixa = [...document.querySelectorAll('#contas-pagar-semanas-extras > .saldo-semana-item')];
+  const visiveis = itensFaixa.filter((item) => (!item.classList.contains('copia-proxima-semana') || destaque === 0)
+    && (destaque === -1 || !item.firstElementChild.classList.contains('valor-coberto')));
+  itensFaixa.forEach((item) => item.classList.toggle('primeiro-da-faixa-celular', item === visiveis[0]));
   // O card do Início copia esse número.
   atualizarContasInicio();
 }
