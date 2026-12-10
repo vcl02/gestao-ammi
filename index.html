@@ -168,10 +168,14 @@
       </button>
     </div>
 
-    <!-- Troca a visão dos cards entre Blocos e Lista (fica salva no aparelho) -->
-    <div class="inicio-visao" role="group" aria-label="Visão">
-      <button type="button" class="inicio-visao-botao" data-visao="blocos" aria-label="Blocos" title="Blocos"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#icone-blocos"></use></svg></button>
-      <button type="button" class="inicio-visao-botao" data-visao="lista" aria-label="Lista" title="Lista"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#icone-lista"></use></svg></button>
+    <!-- Saudação ("Boa Noite, Isabella" e a data, preenchidas no app.js) e o seletor Blocos/Lista na mesma linha -->
+    <div class="inicio-topo">
+      <span class="saudacao"><span class="saudacao-texto"></span><span class="saudacao-data"></span></span>
+      <!-- Troca a visão dos cards entre Blocos e Lista (fica salva no aparelho) -->
+      <div class="inicio-visao" role="group" aria-label="Visão">
+        <button type="button" class="inicio-visao-botao" data-visao="blocos" aria-label="Blocos" title="Blocos"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#icone-blocos"></use></svg></button>
+        <button type="button" class="inicio-visao-botao" data-visao="lista" aria-label="Lista" title="Lista"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#icone-lista"></use></svg></button>
+      </div>
     </div>
     <!-- Um card por módulo, como o Início do desktop: o número em destaque de cada módulo
          (data-espelho copia o texto; o de Contas é montado no app.js). O toque abre o módulo. -->
@@ -280,6 +284,7 @@
     <!-- Início do desktop: um card por módulo com os números que o próprio módulo mostra
          (data-espelho copia o texto do elemento com esse id; o de Contas é montado no app.js). O clique abre o módulo. -->
     <section id="desktop-inicio" class="desktop-inicio" aria-label="Início" hidden>
+      <span class="saudacao saudacao-desktop"><span class="saudacao-texto"></span><span class="saudacao-data"></span></span>
       <!-- Troca a visão dos cards entre Blocos e Lista (fica salva no aparelho) -->
       <div class="inicio-visao" role="group" aria-label="Visão">
         <button type="button" class="inicio-visao-botao" data-visao="blocos" aria-label="Blocos" title="Blocos"><svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#icone-blocos"></use></svg></button>

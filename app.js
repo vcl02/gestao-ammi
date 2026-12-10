@@ -54,6 +54,13 @@ function parseMoney(text) {
 
 // Desabilita o botão de submit do form enquanto o handler roda, evitando
 // clique duplo/duplo envio. Reabilita mesmo se o handler lançar erro.
+// Última fração de cada barrinha (só no aparelho): confete quando uma que estava incompleta enche.
+const progressoAnterior = new Map();
+const CORES_CONFETE = { contas: '--alerta', 'caixa-casa': '--sucesso', fiado: '--primaria', salario: '--primaria-clara' };
+
+// Saldos do Fiado da leitura anterior (confete quando alguém quita); null antes da primeira.
+let fiadoSaldosAnteriores = null;
+
 function bloquearDuranteSubmit(form, handler) {
   form.addEventListener('submit', async (e) => {
     const botao = form.querySelector('button[type="submit"]');
@@ -64,6 +71,41 @@ function bloquearDuranteSubmit(form, handler) {
       botao.disabled = false;
     }
   });
+}
+
+// Aviso flutuante (toast): balãozinho embaixo da tela que some sozinho. tipo 'ok' (verde) ou 'erro'
+// (vermelho); com desfazer, mostra o botão Desfazer e chama a função se tocado antes de sumir.
+let avisoTimer = null;
+const mostrarAvisoErro = (texto) => mostrarAviso(texto, { tipo: 'erro', duracaoMs: 5000 });
+function mostrarAviso(texto, { tipo = 'ok', desfazer = null, duracaoMs = desfazer ? 6000 : 2600 } = {}) {
+  let aviso = document.getElementById('aviso-flutuante');
+  if (!aviso) {
+    aviso = document.createElement('div');
+    aviso.id = 'aviso-flutuante';
+    aviso.className = 'aviso-flutuante';
+    aviso.setAttribute('role', 'status');
+    aviso.setAttribute('aria-live', 'polite');
+    document.body.appendChild(aviso);
+  }
+  clearTimeout(avisoTimer);
+  aviso.className = `aviso-flutuante aviso-${tipo}`;
+  aviso.innerHTML = '<span class="aviso-texto"></span>';
+  aviso.querySelector('.aviso-texto').textContent = texto;
+  const esconder = () => aviso.classList.remove('aviso-visivel');
+  if (desfazer) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'aviso-desfazer';
+    botao.textContent = 'Desfazer';
+    botao.addEventListener('click', async () => {
+      botao.disabled = true;
+      esconder();
+      await desfazer();
+    }, { once: true });
+    aviso.appendChild(botao);
+  }
+  requestAnimationFrame(() => aviso.classList.add('aviso-visivel'));
+  avisoTimer = setTimeout(esconder, duracaoMs);
 }
 
 // Aplica máscara de dinheiro (ex: "123456" -> "1.234,56") enquanto o usuário digita.
@@ -1382,7 +1424,7 @@ caixaCasaListaLancamentosElemento.addEventListener('click', async (e) => {
   botao.disabled = true;
   const { error } = await excluirLancamentoFinanceiro(CAIXA_CASA_TABELA, lancamento);
   if (error) {
-    alert('Não foi possível excluir o lançamento.');
+    mostrarAvisoErro('Não foi possível excluir o lançamento.');
     botao.disabled = false;
     return;
   }
@@ -1424,6 +1466,7 @@ bloquearDuranteSubmit(caixaCasaFormularioElemento, async (e) => {
   }
 
   caixaCasaFormularioElemento.reset();
+  mostrarAviso('Salvo');
   caixaCasaDataCampo.value = hojeISO();
   caixaCasaDescricaoCampo.value = CAIXA_CASA_DESCRICAO_PADRAO[tipo];
   atualizarObrigatoriedadeDescricaoCaixaCasa();
@@ -1695,6 +1738,7 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
     return;
   }
   salarioPagamentoValorCampo.value = '';
+  mostrarAviso('Salvo');
   salarioPagamentoDescricaoCampo.value = DESCRICAO_PADRAO_DESCONTO_SALARIO;
   await carregarSalario();
 });
@@ -1925,7 +1969,7 @@ salarioListaLancamentosElemento.addEventListener('click', async (e) => {
     alternar.disabled = true;
     const { error } = await supabase.from(SALARIO_TABELA).update({ tipo: alternar.dataset.tipo }).eq('id', alternar.dataset.id);
     if (error) {
-      alert('Não foi possível alterar o lançamento.');
+      mostrarAvisoErro('Não foi possível alterar o lançamento.');
       alternar.disabled = false;
       return;
     }
@@ -1936,16 +1980,24 @@ salarioListaLancamentosElemento.addEventListener('click', async (e) => {
   if (!botao) return;
   // Lançamentos do Salário não têm vínculo com contas: excluir apaga só a linha.
   const lancamento = { id: botao.dataset.id };
-  if (!confirm('Excluir este lançamento do Salário?')) return;
 
   botao.disabled = true;
+  // Sem pergunta: apaga e oferece Desfazer (recoloca a mesma linha, mesmo id).
+  const { data: linha } = await supabase.from(SALARIO_TABELA).select('*').eq('id', lancamento.id).maybeSingle();
   const { error } = await excluirLancamentoFinanceiro(SALARIO_TABELA, lancamento);
   if (error) {
-    alert('Não foi possível excluir o lançamento.');
+    mostrarAvisoErro('Não foi possível excluir o lançamento.');
     botao.disabled = false;
     return;
   }
   await Promise.all([carregarSalario(), carregarContasPagar(), carregarCaixaCasa()]);
+  mostrarAviso('Lançamento Excluído', {
+    desfazer: linha ? async () => {
+      const { error: erroDesfazer } = await supabase.from(SALARIO_TABELA).insert(linha);
+      if (erroDesfazer) mostrarAvisoErro('Não foi possível desfazer.');
+      await Promise.all([carregarSalario(), carregarContasPagar(), carregarCaixaCasa()]);
+    } : null,
+  });
 });
 
 // ===================== CONTAS A PAGAR =====================
@@ -2945,7 +2997,7 @@ async function alternarPagoContasPagar(e) {
     if (novoValorOcorrencia !== null) {
       const { error: erroValor } = await gravarValorOcorrencia(contaId, data, tipoConta, novoValorOcorrencia);
       if (erroValor) {
-        alert('Não foi possível atualizar o valor da conta. Nada foi pago.');
+        mostrarAvisoErro('Não foi possível atualizar o valor da conta. Nada foi pago.');
         await carregarContasPagar();
         return;
       }
@@ -2991,7 +3043,7 @@ async function alternarPagoContasPagar(e) {
 
     const falharEDesfazer = async (mensagem) => {
       const { error: erroDesfazerPagamento } = await restaurarPagamentoAnterior();
-      alert(erroDesfazerPagamento
+      mostrarAvisoErro(erroDesfazerPagamento
         ? 'O pagamento ficou incompleto. Ajuste os registros no banco.'
         : mensagem);
       await carregarContasPagar();
@@ -3002,7 +3054,7 @@ async function alternarPagoContasPagar(e) {
     );
     if (erroPagamento) {
       const { error: erroDesfazerValor } = await restaurarValorOcorrencia();
-      alert(erroDesfazerValor
+      mostrarAvisoErro(erroDesfazerValor
         ? 'O pagamento falhou e o valor da conta ficou alterado. Ajuste o valor pelo lápis.'
         : 'Não foi possível registrar o pagamento.');
       await carregarContasPagar();
@@ -3025,7 +3077,7 @@ async function alternarPagoContasPagar(e) {
       .delete()
       .eq('conta_id', contaId)
       .eq('data', data);
-    if (error) alert('Não foi possível desmarcar o pagamento.');
+    if (error) mostrarAvisoErro('Não foi possível desmarcar o pagamento.');
   }
   await Promise.all([carregarContasPagar(), carregarSalario(), carregarCaixaCasa()]);
 }
@@ -3053,7 +3105,7 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
     const { error: erroDiferenca } = !error && diferenca !== 0
       ? await supabase.from(EMPRESTIMO_TABLE).insert(dadosLancamentoDivida(diferenca > 0 ? 'divida' : 'abatimento', Math.abs(diferenca)))
       : {};
-    if (error || erroDiferenca) alert('Erro ao salvar o Empréstimo. Confira se a migration 027 foi aplicada.');
+    if (error || erroDiferenca) mostrarAvisoErro('Erro ao salvar o Empréstimo. Confira se a migration 027 foi aplicada.');
     await carregarContasPagar();
     return;
   }
@@ -3073,7 +3125,7 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
       : `Excluir este movimento ${doNome}?`;
     if (!confirm(mensagem)) return;
     const { error } = await excluirLancamentoFinanceiro(dividaExcluirBotao.dataset.tabela, lancamento);
-    if (error) alert(`Não foi possível excluir o movimento ${doNome}.`);
+    if (error) mostrarAvisoErro(`Não foi possível excluir o movimento ${doNome}.`);
     await Promise.all([carregarContasPagar(), carregarSalario(), carregarCaixaCasa()]);
     return;
   }
@@ -3094,7 +3146,7 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
       ? limitarAbatimentoDivida(valorInformado, saldoAtual)
       : valorInformado;
     if (!valor) {
-      alert('Não há saldo para abater.');
+      mostrarAvisoErro('Não há saldo para abater.');
       return;
     }
 
@@ -3102,7 +3154,7 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
       dadosLancamentoDivida(dividaMovimentoBotao.dataset.tipo, valor)
     );
     if (error) {
-      alert('Erro ao registrar o movimento. Confira se a migration 014 foi aplicada.');
+      mostrarAvisoErro('Erro ao registrar o movimento. Confira se a migration 014 foi aplicada.');
       return;
     }
     await carregarContasPagar();
@@ -3137,7 +3189,7 @@ contasPagarListasComOcorrenciasElementos.forEach((lista) => lista.addEventListen
     if (resposta === null) return;
 
     const { error } = await gravarEdicaoOcorrencia(conta, data, dataOriginal, resposta.data, resposta.valor, Number(valor));
-    if (error) alert('Não foi possível salvar a ocorrência.');
+    if (error) mostrarAvisoErro('Não foi possível salvar a ocorrência.');
     await carregarContasPagar();
   }
 }));
@@ -3223,6 +3275,7 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
   }
 
   contasPagarFormularioElemento.reset();
+  mostrarAviso('Salvo');
   contasPagarDataInicioCampo.value = hojeISO();
   document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
   atualizarCamposTipoContaPagar();
@@ -3337,6 +3390,13 @@ async function carregarFiado() {
     `;
   }).join('');
 
+  // Confete quando alguém que devia ficou quitado desde a última leitura (não na primeira).
+  const quitou = fiadoSaldosAnteriores && pessoas.some((nome) => {
+    const chave = chavePessoaFiado(nome);
+    return (fiadoSaldosAnteriores.get(chave) || 0) > 0 && saldosPorPessoa.get(chave) <= 0;
+  });
+  fiadoSaldosAnteriores = new Map(saldosPorPessoa);
+  if (quitou) soltarConfete('--primaria');
   // Barrinha do Fiado no Início: quanto do que está em aberto já voltou, desde a última quitação de cada um.
   let pagoNaRodada = 0;
   let devendo = 0;
@@ -3410,7 +3470,7 @@ fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
   if (!error) {
     ({ error } = await supabase.from(FIADO_PIX_PENDENTES_TABELA).update({ situacao: abater ? 'confirmado' : botao.dataset.situacao }).eq('id', pix.id));
   }
-  if (error) alert('Erro ao salvar. Tente novamente.');
+  if (error) mostrarAvisoErro('Erro ao salvar. Tente novamente.');
   await carregarFiado();
   if (!error && botao.dataset.situacao === 'nao_venda') consultarInfinitepaySePrecisar();
 });
@@ -3418,12 +3478,21 @@ fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
 fiadoListaPessoasElemento.addEventListener('click', async (e) => {
   const removerBotao = e.target.closest('.fiado-remover-lancamento-botao');
   if (removerBotao) {
+    // Guarda a linha antes de apagar, para o Desfazer recolocar igual (mesmo id).
+    const { data: linha } = await supabase.from(FIADO_TABELA).select('*').eq('id', removerBotao.dataset.id).maybeSingle();
     const { error } = await supabase.from(FIADO_TABELA).delete().eq('id', removerBotao.dataset.id);
     if (error) {
-      alert('Erro ao remover o lançamento. Tente novamente.');
+      mostrarAvisoErro('Erro ao remover o lançamento. Tente novamente.');
       return;
     }
     await carregarFiado();
+    mostrarAviso('Lançamento Removido', {
+      desfazer: linha ? async () => {
+        const { error: erroDesfazer } = await supabase.from(FIADO_TABELA).insert(linha);
+        if (erroDesfazer) mostrarAvisoErro('Não foi possível desfazer.');
+        await carregarFiado();
+      } : null,
+    });
   }
 });
 
@@ -3477,6 +3546,7 @@ bloquearDuranteSubmit(fiadoVendaFormularioElemento, async (e) => {
   }
 
   fiadoVendaFormularioElemento.reset();
+  mostrarAviso('Salvo');
   fiadoVendaDataCampo.value = hojeISO();
   await carregarFiado();
 });
@@ -3517,6 +3587,7 @@ bloquearDuranteSubmit(fiadoPagamentoFormularioElemento, async (e) => {
   }
 
   fiadoPagamentoFormularioElemento.reset();
+  mostrarAviso('Salvo');
   fiadoPagamentoDataCampo.value = hojeISO();
   fiadoPagamentoDescricaoCampo.value = 'Pagamento';
   await carregarFiado();
@@ -3623,6 +3694,10 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
 // Barrinha fina na cor do módulo nos cards do Início/Home (0 a 1; null esconde).
 function definirProgressoInicio(modulo, fracao) {
+  const valida = !(fracao === null || fracao === undefined || Number.isNaN(fracao));
+  const antes = progressoAnterior.get(modulo);
+  if (valida) progressoAnterior.set(modulo, fracao);
+  if (valida && antes !== undefined && antes < 0.999 && fracao >= 0.999) soltarConfete(CORES_CONFETE[modulo]);
   document.querySelectorAll(`[data-progresso="${modulo}"]`).forEach((barra) => {
     barra.hidden = fracao === null || fracao === undefined || Number.isNaN(fracao);
     barra.style.setProperty('--progresso', String(Math.min(Math.max(fracao || 0, 0), 1)));
@@ -3785,6 +3860,171 @@ function abrirPreviaModulo(modulo) {
     if (e.target.closest('.inicio-card[data-nav], .menu-opcao[data-nav]')) e.preventDefault();
   });
 }());
+
+// Confete: chuva curta de papeizinhos coloridos (cor do módulo + roxo e verde) quando algo zera:
+// semana de Contas toda coberta, Caixa Casa bate o aluguel, Salário do dia todo pago ou um devedor
+// quita o Fiado. Só a partir da segunda leitura (nunca ao abrir o app) e sem movimento reduzido.
+function soltarConfete(variavelCor = '--primaria') {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const estilo = getComputedStyle(document.documentElement);
+  const cores = [variavelCor, '--primaria', '--sucesso', '--alerta'].map((nome) => estilo.getPropertyValue(nome).trim());
+  const tela = document.createElement('canvas');
+  tela.className = 'confete';
+  const escala = window.devicePixelRatio || 1;
+  tela.width = innerWidth * escala;
+  tela.height = innerHeight * escala;
+  document.body.appendChild(tela);
+  const ctx = tela.getContext('2d');
+  ctx.scale(escala, escala);
+  const papeis = Array.from({ length: 110 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.3,
+    y: innerHeight * 0.35,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 14 - 4,
+    giro: Math.random() * Math.PI,
+    velGiro: (Math.random() - 0.5) * 0.4,
+    tamanho: 5 + Math.random() * 6,
+    cor: cores[Math.floor(Math.random() * cores.length)],
+  }));
+  const inicio = performance.now();
+  const quadro = (agora) => {
+    const t = agora - inicio;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1200) / 600);
+    papeis.forEach((papel) => {
+      papel.vy += 0.35;
+      papel.vx *= 0.99;
+      papel.x += papel.vx;
+      papel.y += papel.vy;
+      papel.giro += papel.velGiro;
+      ctx.save();
+      ctx.translate(papel.x, papel.y);
+      ctx.rotate(papel.giro);
+      ctx.fillStyle = papel.cor;
+      ctx.fillRect(-papel.tamanho / 2, -papel.tamanho / 4, papel.tamanho, papel.tamanho / 2);
+      ctx.restore();
+    });
+    if (t < 1800) requestAnimationFrame(quadro);
+    else tela.remove();
+  };
+  requestAnimationFrame(quadro);
+}
+
+// Vibração no celular (onde o navegador permite; o iPhone ignora): toque curto ao trocar de tela, nas
+// chavinhas e ao salvar; toque quando o puxar para atualizar passa do ponto; dois toques num erro.
+function vibrar(padrao) {
+  if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(padrao);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-nav], .inicio-visao-botao, .tema-botao, .olho-botao')) vibrar(8);
+});
+document.addEventListener('submit', () => vibrar(12), true);
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const alvo = mudanca.target;
+    if (alvo.matches('[id$="-erro"]') && !alvo.hidden) vibrar([30, 40, 30]);
+    if (alvo.classList.contains('puxar-atualizar') && alvo.classList.contains('puxar-pronto')
+      && !(mudanca.oldValue || '').includes('puxar-pronto')) vibrar(10);
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'], attributeOldValue: true });
+
+// Tremidinha no erro: quando a mensagem de erro de um formulário aparece, o formulário treme de leve;
+// campo obrigatório vazio (validação do navegador) treme e fica com a borda vermelha até ser editado.
+function tremer(elemento) {
+  elemento.classList.remove('tremendo');
+  void elemento.offsetWidth; // reinicia a animação se tremer de novo
+  elemento.classList.add('tremendo');
+}
+document.addEventListener('animationend', (e) => {
+  if (e.animationName === 'tremer') e.target.classList.remove('tremendo');
+});
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const erro = mudanca.target;
+    if (erro.hidden || !erro.matches('[id$="-erro"]')) return;
+    tremer(erro.closest('form, dialog') || erro);
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('invalid', (e) => {
+  const campo = e.target;
+  campo.classList.add('campo-com-erro');
+  tremer(campo);
+  campo.addEventListener('input', () => campo.classList.remove('campo-com-erro'), { once: true });
+}, true);
+
+// Deslizar para apagar (celular): arrastar um lançamento do Fiado, Caixa Casa ou Salário para a
+// esquerda mostra "Apagar" em vermelho; passou de ~35% da largura e soltou, o item sai e aperta o X
+// dele (o mesmo fluxo: Fiado e Salário com Desfazer, Caixa Casa com a pergunta). No celular o X some.
+const SELETOR_APAGAR_LANCAMENTO = '.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento';
+(function ligarDeslizarParaApagar() {
+  let item = null;
+  let inicio = null;
+  let horizontal = null;
+  let dx = 0;
+  const soltar = (animar) => {
+    if (!item) return;
+    const atual = item;
+    atual.classList.remove('deslizando');
+    atual.style.setProperty('--arrasto', animar ? '-110%' : '0px');
+    item = null;
+    return atual;
+  };
+  document.addEventListener('touchstart', (e) => {
+    const alvo = e.target.closest('.lancamento-item');
+    if (!alvo || !alvo.querySelector(SELETOR_APAGAR_LANCAMENTO) || e.touches.length !== 1) return;
+    item = alvo;
+    inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    horizontal = null;
+    dx = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!item) return;
+    const deltaX = e.touches[0].clientX - inicio.x;
+    const deltaY = e.touches[0].clientY - inicio.y;
+    if (horizontal === null && (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8)) horizontal = Math.abs(deltaX) > Math.abs(deltaY);
+    if (!horizontal) return;
+    dx = Math.min(0, deltaX);
+    item.classList.add('deslizando');
+    item.classList.toggle('deslizar-pronto', -dx > item.offsetWidth * 0.35);
+    item.style.setProperty('--arrasto', `${dx}px`);
+  }, { passive: true });
+  const terminar = () => {
+    if (!item) return;
+    const apagar = horizontal && -dx > item.offsetWidth * 0.35;
+    const atual = soltar(apagar);
+    atual.classList.remove('deslizar-pronto');
+    if (!apagar) return;
+    const botao = atual.querySelector(SELETOR_APAGAR_LANCAMENTO);
+    setTimeout(() => {
+      botao.click();
+      // Se a pergunta do Caixa Casa for cancelada, o item volta.
+      setTimeout(() => { if (atual.isConnected) atual.style.setProperty('--arrasto', '0px'); }, 300);
+    }, 220);
+  };
+  document.addEventListener('touchend', terminar);
+  document.addEventListener('touchcancel', () => { const atual = soltar(false); atual?.classList.remove('deslizar-pronto'); });
+}());
+
+// Saudação no topo (Home do celular e Início do desktop): Bom Dia / Boa Tarde / Boa Noite, Isabella, e a
+// data de hoje no horário de São Paulo. Atualiza a cada minuto (vira sozinha à meia-noite e ao meio-dia).
+const SAUDACAO_NOME = 'Isabella';
+function textoSaudacao(hora) {
+  if (hora >= 5 && hora < 12) return 'Bom Dia';
+  if (hora >= 12 && hora < 18) return 'Boa Tarde';
+  return 'Boa Noite';
+}
+function emTitleCase(texto) {
+  return texto.replace(/(^|\s)(\p{L})/gu, (_, espaco, letra) => espaco + letra.toUpperCase());
+}
+function atualizarSaudacao() {
+  const agora = new Date();
+  const hora = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(agora));
+  const data = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(agora);
+  document.querySelectorAll('.saudacao-texto').forEach((elemento) => { elemento.textContent = `${textoSaudacao(hora)}, ${SAUDACAO_NOME}`; });
+  document.querySelectorAll('.saudacao-data').forEach((elemento) => { elemento.textContent = emTitleCase(data.replace('-feira', '')); });
+}
+atualizarSaudacao();
+setInterval(atualizarSaudacao, 60 * 1000);
 
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
