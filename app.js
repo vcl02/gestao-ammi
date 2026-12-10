@@ -1827,9 +1827,20 @@ function vendasUltimosDias(vendas, hoje, liquidoHoje, dias = 7) {
   return lista;
 }
 
+// Variação das vendas: 7 dias fechados até ontem contra os 7 anteriores (hoje fica de fora por estar pela metade).
+// null sem venda na semana anterior.
+function variacaoVendasSemana(vendas, hoje) {
+  const quatorze = vendasUltimosDias(vendas, hoje, null, 15).slice(0, 14);
+  const anterior = quatorze.slice(0, 7).reduce((total, valor) => total + valor, 0);
+  const ultima = quatorze.slice(7).reduce((total, valor) => total + valor, 0);
+  if (anterior <= 0) return null;
+  return Math.round(((ultima - anterior) / anterior) * 100);
+}
+
 function desenharGraficoVendas() {
   const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
   const valores = vendasUltimosDias(salarioVendasHistoricas, hojeISO(), liquidoHoje);
+  const percentual = variacaoVendasSemana(salarioVendasHistoricas, hojeISO());
   const maximo = Math.max(...valores);
   const largura = 100;
   const altura = 30;
@@ -1847,6 +1858,14 @@ function desenharGraficoVendas() {
       grafico = bloco.querySelector('.vendas-grafico');
     }
     grafico.hidden = maximo <= 0;
+    let variacao = bloco.querySelector('.vendas-variacao');
+    if (!variacao) {
+      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-variacao" title="Últimos 7 dias até ontem contra os 7 anteriores"></span>');
+      variacao = bloco.querySelector('.vendas-variacao');
+    }
+    variacao.hidden = percentual === null;
+    variacao.classList.toggle('vendas-variacao-baixa', percentual < 0);
+    variacao.innerHTML = percentual === null ? '' : `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%<span class="vendas-variacao-sufixo"> Vs Semana Passada</span>`;
     grafico.querySelector('.vendas-grafico-area').setAttribute('points', area);
     grafico.querySelector('.vendas-grafico-linha').setAttribute('points', linha);
   });
@@ -5307,6 +5326,13 @@ function executarTestes() {
     atualizarPendencias('contas-pagar', []);
     igual(document.querySelector('.pendencias-numero').hidden, true);
   });
+  teste('Vendas — variação da semana compara 7 dias até ontem com os 7 anteriores', () => {
+    const vendas = [];
+    for (let dia = 1; dia <= 14; dia += 1) vendas.push({ data: `2026-12-${String(dia).padStart(2, '0')}`, venda_base: dia <= 7 ? 100 : 112 });
+    igual(variacaoVendasSemana(vendas, '2026-12-15'), 12);
+    igual(variacaoVendasSemana([], '2026-12-15'), null);
+  });
+
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
     igual(telaDoEndereco('?tela=contas'), 'contas-pagar');
     igual(telaDoEndereco('?tela=gastos&x=1'), 'salario');
