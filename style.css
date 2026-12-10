@@ -2226,6 +2226,30 @@ input[readonly] {
   vector-effect: non-scaling-stroke;
 }
 
+.vendas-variacao {
+  display: block;
+  margin-top: 2px;
+  color: var(--sucesso);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vendas-variacao[hidden] {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .vendas-variacao-sufixo {
+    display: none;
+  }
+}
+
+.vendas-variacao-baixa {
+  color: var(--perigo);
+}
+
+.valores-ocultos .vendas-variacao,
 .valores-ocultos .vendas-grafico {
   visibility: hidden;
 }

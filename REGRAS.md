@@ -244,6 +244,8 @@ ligados.
 
 **Hoje no Início:** abaixo dos 4 cards (celular e desktop), chips arrastáveis com o pago à Isabella hoje e as contas que vencem hoje e amanhã (bolinha verde paga, roxa em aberto, vermelha atrasada). Sem nada, some.
 
+**Variação das vendas:** no bloco Vendas, "+12% Vs Semana Passada" (verde) ou "−8%" (vermelho; no celular só o número) compara os 7 dias fechados até ontem com os 7 anteriores; hoje fica de fora por estar pela metade. Some sem venda na semana anterior e com o olhinho fechado.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
