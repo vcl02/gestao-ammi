@@ -3782,6 +3782,30 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Tremidinha no erro: quando a mensagem de erro de um formulário aparece, o formulário treme de leve;
+// campo obrigatório vazio (validação do navegador) treme e fica com a borda vermelha até ser editado.
+function tremer(elemento) {
+  elemento.classList.remove('tremendo');
+  void elemento.offsetWidth; // reinicia a animação se tremer de novo
+  elemento.classList.add('tremendo');
+}
+document.addEventListener('animationend', (e) => {
+  if (e.animationName === 'tremer') e.target.classList.remove('tremendo');
+});
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const erro = mudanca.target;
+    if (erro.hidden || !erro.matches('[id$="-erro"]')) return;
+    tremer(erro.closest('form, dialog') || erro);
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('invalid', (e) => {
+  const campo = e.target;
+  campo.classList.add('campo-com-erro');
+  tremer(campo);
+  campo.addEventListener('input', () => campo.classList.remove('campo-com-erro'), { once: true });
+}, true);
+
 // Deslizar para apagar (celular): arrastar um lançamento do Fiado, Caixa Casa ou Salário para a
 // esquerda mostra "Apagar" em vermelho; passou de ~35% da largura e soltou, o item sai e aperta o X
 // dele (o mesmo fluxo: Fiado e Salário com Desfazer, Caixa Casa com a pergunta). No celular o X some.

@@ -207,6 +207,10 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Tremidinha no erro:** quando aparece a mensagem de erro de um formulário
+(ids `*-erro`), o formulário treme de leve; campo obrigatório vazio treme e fica
+com borda vermelha até ser editado. Vale no celular e no desktop.
+
 **Deslizar para apagar (celular):** arrastar um lançamento do Fiado, Caixa Casa
 ou Salário para a esquerda revela "Apagar" em vermelho; passando de ~35% da
 largura e soltando, o item sai e aciona o mesmo X (mesmo fluxo de cada módulo).
