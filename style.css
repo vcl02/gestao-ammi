@@ -584,7 +584,55 @@ button[type="submit"]:disabled {
 }
 
 .cabecalho-logo-celular {
+  flex-shrink: 0;
   margin-right: auto;
+}
+
+/* Linha acima dos cards (celular): saudação à esquerda, seletor Blocos/Lista à direita */
+.inicio-topo {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espaco-item);
+  margin-bottom: 8px;
+}
+
+.inicio-topo .inicio-visao {
+  margin: 0 0 0 auto;
+}
+
+/* Saudação ao lado do logo: "Boa Noite, Isabella" e a data embaixo, menor */
+.saudacao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.2;
+  animation: saudacao-entra 0.5s ease-out;
+}
+
+.saudacao-texto {
+  overflow: hidden;
+  font-size: var(--fonte-subtitulo);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto);
+}
+
+.saudacao-data {
+  overflow: hidden;
+  font-size: var(--fonte-rotulo);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-suave);
+}
+
+@keyframes saudacao-entra {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.saudacao-desktop {
+  display: none;
 }
 
 .cabecalho-logo-botao {
@@ -2205,6 +2253,31 @@ input[readonly] {
     display: block;
     width: auto;
     margin: 0 var(--espaco-item) 0 0;
+    font-size: var(--fonte-texto);
+  }
+
+  /* Desktop: saudação grande à esquerda, na linha do seletor Blocos/Lista */
+  .desktop-inicio:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .desktop-inicio > .inicio-cards {
+    grid-column: 1 / -1;
+  }
+
+  .saudacao-desktop {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  .saudacao-desktop .saudacao-texto {
+    font-size: clamp(20px, 1.8vw, 32px);
+    font-weight: 700;
+  }
+
+  .saudacao-desktop .saudacao-data {
     font-size: var(--fonte-texto);
   }
 

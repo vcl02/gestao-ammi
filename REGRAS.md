@@ -132,6 +132,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 - **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
   à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
   escolha fica salva no aparelho (localStorage `inicioVisao`).
+- **Saudação:** acima dos cards, à esquerda do seletor (celular e desktop):
+  "Bom Dia / Boa Tarde / Boa Noite, Isabella" (5h–12h, 12h–18h, resto; horário de
+  São Paulo) e a data ("Quinta, 10 De Dezembro"). Atualiza a cada minuto.
 - **Barrinha nos cards** (Início/Home): linha fina na cor do
   módulo, sem texto. Contas = quanto da semana em destaque já está coberto
   (cheia com Tudo Coberto); Salário = pago hoje ÷ (pago hoje + falta pagar).
