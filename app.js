@@ -4215,8 +4215,10 @@ function executarTestes() {
   teste('Interface — as quatro telas usam ícone para voltar ao início', () => {
     igual(document.querySelectorAll('button[data-nav="home"] svg').length, 4);
   });
-  teste('Interface — card do Caixa possui os dois saldos', () => {
+  teste('Interface — card do Caixa possui os dois saldos, com o Total em destaque', () => {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
+    igual(document.getElementById('caixa-casa-saldo-total').classList.contains('saldo-valor'), true);
+    igual(document.getElementById('caixa-casa-saldo-apos-aluguel').classList.contains('saldo-valor-secundario'), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
     // Fiado só tem o valor, sem rótulo embaixo
