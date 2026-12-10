@@ -1071,6 +1071,34 @@ button[type="submit"]:disabled {
   grid-column: 1 / -1;
 }
 
+/* Avatar do Fiado: círculo com as iniciais, cor fixa por nome */
+.avatar-fiado {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: hsl(var(--avatar-matiz) 55% 50% / 0.22);
+  color: hsl(var(--avatar-matiz) 70% 72%);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+:root[data-tema="claro"] .avatar-fiado {
+  color: hsl(var(--avatar-matiz) 60% 36%);
+}
+
+.saldo-rotulo .avatar-fiado {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  font-size: 0.55rem;
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
