@@ -961,6 +961,36 @@ window.addEventListener('popstate', () => {
   if (!gradeDesktopElemento.hidden && tela !== telaAtual) trocarTelaComTransicao(tela, () => showView(tela));
 });
 
+// Atalhos de teclado (desktop): 1–4 abrem Fiado, Caixa Casa, Contas e Salário; 0 ou Esc voltam ao Início;
+// N põe o cursor no Valor do formulário aberto. Não valem digitando num campo, com janela aberta ou deslogado.
+const TELAS_POR_ATALHO = { 1: 'fiado', 2: 'caixa-casa', 3: 'contas-pagar', 4: 'salario', 0: 'home' };
+
+function atalhoIgnorado(evento) {
+  const alvo = evento.target;
+  return evento.ctrlKey || evento.metaKey || evento.altKey
+    || gradeDesktopElemento.hidden
+    || document.querySelector('dialog[open]')
+    || alvo.isContentEditable
+    || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName);
+}
+
+document.addEventListener('keydown', (evento) => {
+  if (atalhoIgnorado(evento)) return;
+  const tela = evento.key === 'Escape' ? 'home' : TELAS_POR_ATALHO[evento.key];
+  if (tela) {
+    evento.preventDefault();
+    if (tela !== telaAtual) navegarPara(tela);
+    return;
+  }
+  if (evento.key.toLowerCase() === 'n' && telaAtual !== 'home') {
+    const campo = [...document.querySelectorAll(`#view-${telaAtual} form input[inputmode="decimal"]`)]
+      .find((elemento) => elemento.offsetParent !== null);
+    if (!campo) return;
+    evento.preventDefault();
+    campo.focus();
+  }
+});
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
