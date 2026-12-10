@@ -584,7 +584,55 @@ button[type="submit"]:disabled {
 }
 
 .cabecalho-logo-celular {
+  flex-shrink: 0;
   margin-right: auto;
+}
+
+/* Linha acima dos cards (celular): saudação à esquerda, seletor Blocos/Lista à direita */
+.inicio-topo {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espaco-item);
+  margin-bottom: 8px;
+}
+
+.inicio-topo .inicio-visao {
+  margin: 0 0 0 auto;
+}
+
+/* Saudação ao lado do logo: "Boa Noite, Isabella" e a data embaixo, menor */
+.saudacao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.2;
+  animation: saudacao-entra 0.5s ease-out;
+}
+
+.saudacao-texto {
+  overflow: hidden;
+  font-size: var(--fonte-subtitulo);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto);
+}
+
+.saudacao-data {
+  overflow: hidden;
+  font-size: var(--fonte-rotulo);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-suave);
+}
+
+@keyframes saudacao-entra {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.saudacao-desktop {
+  display: none;
 }
 
 .cabecalho-logo-botao {
@@ -780,6 +828,52 @@ button[type="submit"]:disabled {
   .botao-icone:is(.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento) {
     display: none;
   }
+}
+
+/* Aviso flutuante (toast): sobe de baixo, some sozinho; verde (ok) ou vermelho (erro), com Desfazer */
+.aviso-flutuante {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(92vw, 460px);
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--sucesso);
+  border-radius: var(--raio-grande);
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+  color: var(--texto);
+  font-size: var(--fonte-texto);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 16px) scale(0.96);
+  transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.aviso-flutuante.aviso-erro {
+  border-left-color: var(--perigo);
+}
+
+.aviso-flutuante.aviso-visivel {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.aviso-desfazer {
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--primaria) 22%, transparent);
+  color: var(--primaria-clara);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* ===================== MENU (HOME) ===================== */
@@ -2256,6 +2350,31 @@ input[readonly] {
     display: block;
     width: auto;
     margin: 0 var(--espaco-item) 0 0;
+    font-size: var(--fonte-texto);
+  }
+
+  /* Desktop: saudação grande à esquerda, na linha do seletor Blocos/Lista */
+  .desktop-inicio:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .desktop-inicio > .inicio-cards {
+    grid-column: 1 / -1;
+  }
+
+  .saudacao-desktop {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  .saudacao-desktop .saudacao-texto {
+    font-size: clamp(20px, 1.8vw, 32px);
+    font-weight: 700;
+  }
+
+  .saudacao-desktop .saudacao-data {
     font-size: var(--fonte-texto);
   }
 
