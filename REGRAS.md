@@ -167,6 +167,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
 
+**Números que contam:** nos cards do Início/Home e nos blocos da InfinitePay,
+quando o valor muda ele sobe ou desce até o novo (~0,6 s) e brilha verde (subiu)
+ou vermelho (desceu). Só nesses elementos de exibição (ninguém lê o texto deles);
+desligado para quem pede menos movimento.
+
 **Tema claro/escuro:** chavinha antes do olhinho (Home do celular e cabeçalho do
 desktop). Escuro (padrão) = bolinha roxa à direita com a lua; claro = bolinha
 amarela à esquerda com o sol, deslizando com animação. Só troca as cores (tokens
