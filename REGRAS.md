@@ -238,6 +238,8 @@ ligados.
 
 **Atalhos de teclado:** 1 Fiado, 2 Caixa Casa, 3 Contas, 4 Salário, 0 ou Esc Início, N põe o cursor no Valor do formulário aberto. Não valem enquanto se digita num campo ou com janela aberta.
 
+**Busca:** Ctrl+K (ou a lupa ao lado do olhinho) abre uma caixa que procura em todas as listas dos módulos, sem acento; Enter ou toque abre o módulo, rola até o item e ele pisca.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
