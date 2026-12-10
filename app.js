@@ -54,6 +54,13 @@ function parseMoney(text) {
 
 // Desabilita o botão de submit do form enquanto o handler roda, evitando
 // clique duplo/duplo envio. Reabilita mesmo se o handler lançar erro.
+// Última fração de cada barrinha (só no aparelho): confete quando uma que estava incompleta enche.
+const progressoAnterior = new Map();
+const CORES_CONFETE = { contas: '--alerta', 'caixa-casa': '--sucesso', fiado: '--primaria', salario: '--primaria-clara' };
+
+// Saldos do Fiado da leitura anterior (confete quando alguém quita); null antes da primeira.
+let fiadoSaldosAnteriores = null;
+
 function bloquearDuranteSubmit(form, handler) {
   form.addEventListener('submit', async (e) => {
     const botao = form.querySelector('button[type="submit"]');
@@ -3337,6 +3344,13 @@ async function carregarFiado() {
     `;
   }).join('');
 
+  // Confete quando alguém que devia ficou quitado desde a última leitura (não na primeira).
+  const quitou = fiadoSaldosAnteriores && pessoas.some((nome) => {
+    const chave = chavePessoaFiado(nome);
+    return (fiadoSaldosAnteriores.get(chave) || 0) > 0 && saldosPorPessoa.get(chave) <= 0;
+  });
+  fiadoSaldosAnteriores = new Map(saldosPorPessoa);
+  if (quitou) soltarConfete('--primaria');
   // Barrinha do Fiado no Início: quanto do que está em aberto já voltou, desde a última quitação de cada um.
   let pagoNaRodada = 0;
   let devendo = 0;
@@ -3623,6 +3637,10 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
 // Barrinha fina na cor do módulo nos cards do Início/Home (0 a 1; null esconde).
 function definirProgressoInicio(modulo, fracao) {
+  const valida = !(fracao === null || fracao === undefined || Number.isNaN(fracao));
+  const antes = progressoAnterior.get(modulo);
+  if (valida) progressoAnterior.set(modulo, fracao);
+  if (valida && antes !== undefined && antes < 0.999 && fracao >= 0.999) soltarConfete(CORES_CONFETE[modulo]);
   document.querySelectorAll(`[data-progresso="${modulo}"]`).forEach((barra) => {
     barra.hidden = fracao === null || fracao === undefined || Number.isNaN(fracao);
     barra.style.setProperty('--progresso', String(Math.min(Math.max(fracao || 0, 0), 1)));
@@ -3724,6 +3742,55 @@ new MutationObserver((mudancas) => {
     if (elemento) marcarEsqueleto(elemento);
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
+
+// Confete: chuva curta de papeizinhos coloridos (cor do módulo + roxo e verde) quando algo zera:
+// semana de Contas toda coberta, Caixa Casa bate o aluguel, Salário do dia todo pago ou um devedor
+// quita o Fiado. Só a partir da segunda leitura (nunca ao abrir o app) e sem movimento reduzido.
+function soltarConfete(variavelCor = '--primaria') {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const estilo = getComputedStyle(document.documentElement);
+  const cores = [variavelCor, '--primaria', '--sucesso', '--alerta'].map((nome) => estilo.getPropertyValue(nome).trim());
+  const tela = document.createElement('canvas');
+  tela.className = 'confete';
+  const escala = window.devicePixelRatio || 1;
+  tela.width = innerWidth * escala;
+  tela.height = innerHeight * escala;
+  document.body.appendChild(tela);
+  const ctx = tela.getContext('2d');
+  ctx.scale(escala, escala);
+  const papeis = Array.from({ length: 110 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.3,
+    y: innerHeight * 0.35,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 14 - 4,
+    giro: Math.random() * Math.PI,
+    velGiro: (Math.random() - 0.5) * 0.4,
+    tamanho: 5 + Math.random() * 6,
+    cor: cores[Math.floor(Math.random() * cores.length)],
+  }));
+  const inicio = performance.now();
+  const quadro = (agora) => {
+    const t = agora - inicio;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1200) / 600);
+    papeis.forEach((papel) => {
+      papel.vy += 0.35;
+      papel.vx *= 0.99;
+      papel.x += papel.vx;
+      papel.y += papel.vy;
+      papel.giro += papel.velGiro;
+      ctx.save();
+      ctx.translate(papel.x, papel.y);
+      ctx.rotate(papel.giro);
+      ctx.fillStyle = papel.cor;
+      ctx.fillRect(-papel.tamanho / 2, -papel.tamanho / 4, papel.tamanho, papel.tamanho / 2);
+      ctx.restore();
+    });
+    if (t < 1800) requestAnimationFrame(quadro);
+    else tela.remove();
+  };
+  requestAnimationFrame(quadro);
+}
 
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';

@@ -204,6 +204,11 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Confete:** chuva curta de papeizinhos quando algo zera: a barrinha de Contas,
+Caixa Casa ou Salário enche (estava incompleta e completou) ou um devedor do
+Fiado fica quitado. Só a partir da segunda leitura (nunca ao abrir o app) e
+desligado com movimento reduzido. Celular e desktop.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

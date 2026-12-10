@@ -731,6 +731,16 @@ button[type="submit"]:disabled {
   }
 }
 
+/* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
+.confete {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;
