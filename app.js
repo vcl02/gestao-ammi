@@ -3531,6 +3531,8 @@ document.querySelectorAll('.tema-botao').forEach((botao) => botao.addEventListen
   const tema = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
   localStorage.setItem(TEMA_CHAVE, tema);
   aplicarTema(tema);
+}));
+
 // Visão do Início (Home do celular e Início do desktop): Blocos (grade 2×2) ou Lista (uma linha por
 // módulo). A escolha fica salva no aparelho.
 const INICIO_VISAO_CHAVE = 'inicioVisao';
