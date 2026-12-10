@@ -125,8 +125,10 @@ Após entrar ou restaurar uma sessão, a tela inicial é a Home. Os quatro
 módulos seguem esta ordem (pelo uso, pedido do Victor em 10/12/2026): Fiado,
 Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 
-- **Celular:** a Home tem os blocos do topo (incluindo *Vendas hoje*) e o menu;
-  cada módulo abre numa tela própria.
+- **Celular:** a Home tem os blocos do topo (incluindo *Vendas hoje*) e, como o
+  Início do desktop, um card por módulo (2×2, ícone na cor do módulo, nome e o
+  mesmo número em destaque do módulo; Contas com o rótulo da semana). O toque no
+  card abre o módulo numa tela própria.
 - **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
