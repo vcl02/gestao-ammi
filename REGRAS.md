@@ -171,11 +171,20 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
 
+**Números que contam:** nos cards do Início/Home e nos blocos da InfinitePay,
+quando o valor muda ele sobe ou desce até o novo (~0,6 s) e brilha verde (subiu)
+ou vermelho (desceu). Só nesses elementos de exibição (ninguém lê o texto deles);
+desligado para quem pede menos movimento.
+
 **Tema claro/escuro:** chavinha antes do olhinho (Home do celular e cabeçalho do
 desktop). Escuro (padrão) = bolinha roxa à direita com a lua; claro = bolinha
 amarela à esquerda com o sol, deslizando com animação. Só troca as cores (tokens
 do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
 no `<head>` antes de pintar, sem piscar.
+
+**Esqueleto:** número ainda carregando ("…") aparece como bloco cinza pulsando
+do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
+módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").

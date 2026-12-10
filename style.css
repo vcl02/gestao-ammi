@@ -611,6 +611,29 @@ button[type="submit"]:disabled {
   margin-top: var(--espaco-linha);
 }
 
+/* Esqueleto: número ainda carregando ("…") vira um bloco pulsando do tamanho de um valor */
+.esqueleto {
+  display: inline-block;
+  min-width: 5.5em;
+  border-radius: var(--raio-pequeno);
+  background: linear-gradient(90deg, var(--borda) 0%, color-mix(in srgb, var(--borda) 40%, var(--fundo-bloco)) 50%, var(--borda) 100%);
+  background-size: 200% 100%;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  animation: esqueleto-pulsa 1.2s ease-in-out infinite;
+}
+
+@keyframes esqueleto-pulsa {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;
@@ -767,6 +790,23 @@ button[type="submit"]:disabled {
   bottom: 6px;
   left: 14px;
   height: 3px;
+}
+
+/* Números que contam (Início/Home e blocos da InfinitePay): brilho rápido verde ao subir, vermelho ao descer */
+.valor-subiu {
+  animation: brilho-subiu 0.9s ease-out;
+}
+
+.valor-desceu {
+  animation: brilho-desceu 0.9s ease-out;
+}
+
+@keyframes brilho-subiu {
+  0%, 40% { color: var(--sucesso); text-shadow: 0 0 12px color-mix(in srgb, var(--sucesso) 50%, transparent); }
+}
+
+@keyframes brilho-desceu {
+  0%, 40% { color: var(--perigo); text-shadow: 0 0 12px color-mix(in srgb, var(--perigo) 50%, transparent); }
 }
 
 /* ===================== SALDO ===================== */

@@ -795,6 +795,63 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
+// Números que contam: quando um valor dos cards do Início/Home ou dos blocos da InfinitePay muda, ele
+// sobe ou desce até o novo número (~0,6 s) e pisca verde (subiu) ou vermelho (desceu). Só nesses
+// elementos de exibição: ninguém lê o texto deles, então os números intermediários não afetam contas.
+const SELETOR_NUMERO_ANIMADO = '.inicio-card-valor, .menu-valor, .infinitepay-saldo-valor, .infinitepay-receber-valor';
+const numeroAnimadoEscrito = new WeakMap();
+const numeroAnimadoQuadro = new WeakMap();
+
+function lerReais(texto) {
+  const casamento = /^([-−])?\s*R\$\s*([\d.]+,\d{2})$/.exec((texto || '').replace(/\u00a0/g, ' ').trim());
+  if (!casamento) return null;
+  const numero = Number(casamento[2].replace(/\./g, '').replace(',', '.'));
+  return casamento[1] ? -numero : numero;
+}
+
+function animarNumero(elemento, de, para, textoFinal) {
+  cancelAnimationFrame(numeroAnimadoQuadro.get(elemento));
+  if (de !== null && de !== para) {
+    elemento.classList.remove('valor-subiu', 'valor-desceu');
+    void elemento.offsetWidth; // reinicia o brilho se mudar de novo
+    elemento.classList.add(para > de ? 'valor-subiu' : 'valor-desceu');
+  }
+  const inicio = performance.now();
+  const duracao = 600;
+  const partida = de ?? 0;
+  const quadro = (agora) => {
+    const t = Math.min((agora - inicio) / duracao, 1);
+    const suave = 1 - (1 - t) ** 3;
+    const texto = t < 1 ? formatMoney(round2(partida + (para - partida) * suave)) : textoFinal;
+    numeroAnimadoEscrito.set(elemento, texto);
+    elemento.textContent = texto;
+    if (t < 1) numeroAnimadoQuadro.set(elemento, requestAnimationFrame(quadro));
+  };
+  numeroAnimadoQuadro.set(elemento, requestAnimationFrame(quadro));
+}
+
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const anteriores = new WeakMap();
+  document.querySelectorAll(SELETOR_NUMERO_ANIMADO).forEach((elemento) => anteriores.set(elemento, elemento.textContent));
+  new MutationObserver((mudancas) => {
+    const vistos = new Set();
+    mudancas.forEach((mudanca) => {
+      const alvo = mudanca.target.nodeType === Node.TEXT_NODE ? mudanca.target.parentElement : mudanca.target;
+      const elemento = alvo?.closest?.(SELETOR_NUMERO_ANIMADO);
+      if (elemento) vistos.add(elemento);
+    });
+    vistos.forEach((elemento) => {
+      const texto = elemento.textContent;
+      if (numeroAnimadoEscrito.get(elemento) === texto) return; // fomos nós
+      const antes = anteriores.get(elemento);
+      anteriores.set(elemento, texto);
+      const para = lerReais(texto);
+      if (para === null || antes === texto) return;
+      animarNumero(elemento, lerReais(antes), para, texto);
+    });
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+}
+
 // Rotas: a tela atual fica no endereço (?tela=fiado; ?tela=gastos é o nome antigo do Salário), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
 const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
@@ -3561,6 +3618,21 @@ document.querySelectorAll('.inicio-visao-botao').forEach((botao) => botao.addEve
   localStorage.setItem(INICIO_VISAO_CHAVE, botao.dataset.visao);
   aplicarVisaoInicio(botao.dataset.visao);
 }));
+
+// Esqueleto: enquanto um número ainda está "…" (carregando), ele vira um bloco cinza pulsando do
+// tamanho de um valor, para a tela não pular quando o dado chega.
+const SELETOR_ESQUELETO = '.inicio-card-valor, .menu-valor, .infinitepay-saldo-valor, .infinitepay-receber-valor, .saldo-valor, .saldo-valor-secundario';
+function marcarEsqueleto(elemento) {
+  elemento.classList.toggle('esqueleto', elemento.textContent.trim() === '…');
+}
+document.querySelectorAll(SELETOR_ESQUELETO).forEach(marcarEsqueleto);
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const alvo = mudanca.target.nodeType === Node.TEXT_NODE ? mudanca.target.parentElement : mudanca.target;
+    const elemento = alvo?.closest?.(SELETOR_ESQUELETO);
+    if (elemento) marcarEsqueleto(elemento);
+  });
+}).observe(document.body, { childList: true, characterData: true, subtree: true });
 
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
