@@ -4227,6 +4227,12 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
   });
+  teste('Interface — título de cada módulo no desktop usa o mesmo ícone do card do Início', () => {
+    document.querySelectorAll('#desktop-inicio .inicio-card').forEach((card) => {
+      const iconeCard = card.querySelector('use').getAttribute('href');
+      igual(document.querySelector(`#view-${card.dataset.nav} .painel-titulo use`).getAttribute('href'), iconeCard);
+    });
+  });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
       const campos = Array.from(document.querySelectorAll(`#${modulo}-valor, #${modulo}-descricao, #${modulo}-data, #${modulo}-data-inicio`));
