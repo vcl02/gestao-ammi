@@ -49,6 +49,115 @@
   --duracao-padrao: 0.2s;
 }
 
+/* Tema claro (chavinha sol/lua): só troca as cores; o resto segue igual */
+:root[data-tema="claro"] {
+  --fundo: #f6f4fb;
+  --fundo-bloco: #ffffff;
+  --fundo-sobreposicao: rgba(28, 26, 38, 0.45);
+  --texto: #1c1a26;
+  --texto-suave: #6b6580;
+  --primaria: #7c4ddb;
+  --primaria-clara: #8f63e8;
+  --sucesso: #16a34a;
+  --perigo: #dc2626;
+  --alerta: #ca8a04;
+  --borda: #e3dfee;
+  --sombra: 0 1px 3px rgba(40, 30, 80, 0.08);
+  --sombra-flutuante: 0 12px 36px rgba(40, 30, 80, 0.16);
+}
+
+:root[data-tema="claro"] body {
+  color-scheme: light;
+}
+
+/* Troca de tema suave */
+body,
+.bloco,
+.menu-opcao,
+.saldo-bloco,
+.inicio-card {
+  transition: background-color var(--duracao-padrao) ease, color var(--duracao-padrao) ease, border-color var(--duracao-padrao) ease;
+}
+
+/* Chavinha do tema: a bolinha desliza (com um quiquezinho) e troca a lua pelo sol girando */
+.tema-botao {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.tema-trilho {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 24px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--primaria) 18%, var(--fundo-bloco));
+  transition: background-color var(--duracao-padrao) ease, border-color var(--duracao-padrao) ease;
+}
+
+.tema-bolinha {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primaria);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transform: translateX(20px);
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
+}
+
+.tema-icone {
+  position: absolute;
+  transition: opacity 0.3s ease, transform 0.4s ease;
+}
+
+.tema-icone-sol {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+/* Claro: bolinha à esquerda, amarela, com o sol */
+.tema-botao[aria-checked="true"] .tema-trilho {
+  background: color-mix(in srgb, var(--alerta) 22%, var(--fundo-bloco));
+}
+
+.tema-botao[aria-checked="true"] .tema-bolinha {
+  transform: translateX(0);
+  background: var(--alerta);
+}
+
+.tema-botao[aria-checked="true"] .tema-icone-sol {
+  opacity: 1;
+  transform: none;
+}
+
+.tema-botao[aria-checked="true"] .tema-icone-lua {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+
+.tema-botao:hover .tema-trilho {
+  border-color: var(--primaria);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-bolinha,
+  .tema-icone {
+    transition: none;
+  }
+}
+
 /* O breakpoint do desktop é 900px. Variáveis não funcionam dentro de @media,
    então o valor aparece escrito no bloco "DESKTOP" no fim deste arquivo. */
 
@@ -1826,7 +1935,7 @@ input[readonly] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--espaco-pagina) var(--espaco-secao);
+    gap: var(--espaco-pagina);
     padding: var(--espaco-pagina) 32px;
     background: color-mix(in srgb, var(--fundo) 88%, transparent);
     backdrop-filter: blur(10px);
@@ -1844,7 +1953,7 @@ input[readonly] {
   }
 
   .desktop-aba {
-    padding: var(--espaco-item) 18px;
+    padding: var(--espaco-item) 14px;
     border: none;
     border-radius: var(--raio-pilula);
     background: none;

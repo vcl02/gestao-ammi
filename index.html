@@ -8,6 +8,10 @@
   <link rel="icon" type="image/png" href="pwa-icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#1c1a26">
+  <!-- Tema claro/escuro salvo no aparelho, aplicado antes de pintar a tela (sem piscar) -->
+  <script>
+    if (localStorage.getItem('tema') === 'claro') document.documentElement.dataset.tema = 'claro';
+  </script>
   <link rel="apple-touch-icon" href="pwa-icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -62,6 +66,14 @@
     <symbol id="icone-seta" viewBox="0 0 24 24">
       <polyline points="9 18 15 12 9 6"></polyline>
     </symbol>
+    <!-- Tema: sol (claro) e lua (escuro) -->
+    <symbol id="icone-sol" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+    </symbol>
+    <symbol id="icone-lua" viewBox="0 0 24 24">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </symbol>
     <!-- Visão do Início: blocos (grade) ou lista (linhas) -->
     <symbol id="icone-blocos" viewBox="0 0 24 24">
       <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
@@ -107,6 +119,15 @@
     <header class="barra-topo barra-topo-fim">
       <!-- Logo da Ammi Store, à esquerda (os botões ficam à direita) -->
       <img src="pwa-icon-192.png" alt="Ammi Store" class="cabecalho-logo cabecalho-logo-celular">
+      <!-- Tema claro/escuro: chavinha; a bolinha desliza e mostra a lua (escuro) ou o sol (claro). Fica salva no aparelho -->
+      <button type="button" class="tema-botao" role="switch" aria-checked="false" aria-label="Tema Claro" title="Tema Claro">
+        <span class="tema-trilho" aria-hidden="true">
+          <span class="tema-bolinha">
+            <svg class="icone tema-icone tema-icone-sol" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-sol"></use></svg>
+            <svg class="icone tema-icone tema-icone-lua" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-lua"></use></svg>
+          </span>
+        </span>
+      </button>
       <!-- Olhinho: esconde e mostra os valores em todas as telas (fica salvo no aparelho) -->
       <button type="button" class="botao-icone botao-icone-neutro olho-botao" aria-label="Esconder Valores" title="Esconder Valores" aria-pressed="false">
         <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-olho"></use></svg>
@@ -224,6 +245,15 @@
 
       <div class="desktop-acoes">
         <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
+        <!-- Tema claro/escuro: chavinha; a bolinha desliza e mostra a lua (escuro) ou o sol (claro). Fica salva no aparelho -->
+        <button type="button" class="tema-botao" role="switch" aria-checked="false" aria-label="Tema Claro" title="Tema Claro">
+          <span class="tema-trilho" aria-hidden="true">
+            <span class="tema-bolinha">
+              <svg class="icone tema-icone tema-icone-sol" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-sol"></use></svg>
+              <svg class="icone tema-icone tema-icone-lua" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-lua"></use></svg>
+            </span>
+          </span>
+        </button>
         <button type="button" class="botao-icone botao-icone-neutro olho-botao" aria-label="Esconder Valores" title="Esconder Valores" aria-pressed="false">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-olho"></use></svg>
         </button>
