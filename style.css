@@ -1443,7 +1443,8 @@ input[readonly] {
   .grade-desktop:not([hidden]) {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* Fiado e Contas (onde mais se mexe) mais largos que Caixa Casa e Gastos Pessoais */
+    grid-template-columns: 1.4fr 1fr 1.4fr 1fr;
     /* Linha 1: CNPJ. Linha 2: os quatro painéis, cada um uma coluna. */
     grid-template-rows: auto auto;
     gap: var(--espaco-secao);
