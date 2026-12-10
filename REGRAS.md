@@ -172,7 +172,8 @@ de espaço acima; os itens da faixa ficam alinhados pela base.
 Igual ao Fiado e ao Salário, o celular mostra só o número em destaque e a faixa
 embaixo: semanas já pagas (verde com check) e o *Pagos De ... No Mês* não
 aparecem. Com o destaque em *Esta Semana*, a *Próxima Semana* vira o primeiro
-item da faixa (nunca empilhada abaixo do destaque). Com tudo pago, as semanas
+item da faixa (nunca empilhada abaixo do destaque). A faixa começa um pouco
+mais para dentro (24px à esquerda). Com tudo pago, as semanas
 pagas continuam aparecendo para o resumo não ficar vazio.
 
 **Faixa arrastável do resumo:** as semanas seguintes de Contas, os devedores

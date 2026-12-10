@@ -1664,8 +1664,12 @@ input[readonly] {
     margin: 0 0 2px;
   }
 
+  /* Faixa começa mais para dentro: o último item visível no primeiro carregamento fica cortado
+     pela borda em vez de sobrar espaço vazio à direita. */
   #view-contas-pagar .contas-pagar-semanas-extras {
     margin-top: var(--espaco-secao);
+    padding-left: var(--espaco-secao);
+    scroll-padding-left: var(--espaco-secao);
   }
 
   /* Igual a Fiado e Salário: só o número em destaque e a faixa embaixo. Semana já paga (verde com
