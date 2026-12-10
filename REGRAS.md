@@ -48,7 +48,7 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 ### Identificação da empresa
 
 O CNPJ da empresa aparece só como número (`47.154.673/0001-60`, sem o prefixo
-"CNPJ"), em negrito e itálico: no desktop, no Início, à direita do título; no
+"CNPJ"), em negrito e itálico: no desktop, no cabeçalho, antes do sino; no
 mobile, abaixo do menu da tela inicial.
 É só exibição, sem uso em cálculos. Um clique no CNPJ copia o número (como
 aparece, com pontos, barra e traço) e o texto vira *Copiado!* por um instante.
@@ -129,8 +129,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   cada módulo abre numa tela própria.
 - **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
-  (*Início* e os quatro módulos, a atual destacada) no meio e Pendências,
-  Atualizar e Sair à direita. O **Início** tem um card clicável por módulo,
+  (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
+  Atualizar e Sair à direita. O **Início**, sem título, tem um card clicável
+  por módulo, em grade 2 × 2 centralizada que ocupa boa parte da tela, sem
+  encostar nas bordas, em qualquer tamanho (fonte e espaços acompanham a tela),
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: "A Partir De" e a data da primeira conta sem dinheiro, isto é, a
