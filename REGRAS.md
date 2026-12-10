@@ -327,7 +327,8 @@ de Saldo InfinitePay, A receber e Vendas hoje.
 - **Número grande na primeira semana pendente:** o tamanho de destaque fica
   só com a primeira semana ainda não coberta (esta, a próxima ou, no
   desktop, uma das seguintes); as cobertas e as demais ficam no tamanho
-  menor. Com tudo coberto, nenhuma fica grande.
+  menor. Com tudo coberto, nenhuma fica grande. No desktop o destaque de
+  Contas é moderado (36px, contra 28px das outras), menor que nos outros módulos.
 - **Sobra no segundo número:** com o check ativo, o que sobra do Saldo + todo o
   A receber depois de pagar o primeiro número é descontado do segundo número,
   que ganha abaixo do rótulo a etiqueta *−R$ X Da Sobra*:
@@ -1131,7 +1132,7 @@ semanas começam expandidas somente se forem do **mês de hoje ou do seguinte**
 e tiverem ocorrências não pagas; semanas de outros meses (atrasadas de meses
 anteriores ou futuras mais distantes) e semanas totalmente pagas começam
 colapsadas. Os blocos
-de Empréstimo, Cartão e Roberta começam sempre fechados. Ao recarregar a lista após um pagamento, os blocos sem pendências
+de Empréstimo e Roberta começam sempre fechados (o Cartão não abre). Ao recarregar a lista após um pagamento, os blocos sem pendências
 passam a começar fechados. Uma abertura ou um fechamento feito manualmente
 prevalece durante a sessão, mesmo após atualizar a lista.
 
@@ -1213,7 +1214,7 @@ Os movimentos do Empréstimo anteriores à migration 020 ficam com
 
 ### Empréstimo
 
-O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio na seção Empréstimo, Cartão e Roberta, antes do Cartão, sem
+O Empréstimo é independente de Contas a Pagar. Ele aparece sempre em um bloco próprio na seção Empréstimo, Cartão e Roberta, logo após o Cartão, sem
 data de cadastro nem resumo mensal. Só a data de finalização o liga à lista de
 semanas e aos cards semanais.
 
@@ -1287,8 +1288,10 @@ São Paulo:
 ### Cartão de Crédito
 
 O Cartão de Crédito aparece **sempre** em um bloco próprio na seção
-Empréstimo, Cartão e Roberta, logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
+Empréstimo, Cartão e Roberta, em primeiro (antes do Empréstimo), e é **só leitura**: o valor e o vencimento vêm da
 InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
+O bloco **não abre nem fecha**: o título mostra o valor da fatura e a linha de
+baixo, o vencimento (ou o aviso de leitura antiga/erro).
 
 A Edge Function `infinitepay-saldo` consulta `/api/credit/summary` com o mesmo
 token do saldo e usa a fatura em aberto:

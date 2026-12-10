@@ -937,6 +937,21 @@ input[readonly] {
   transform: rotate(90deg);
 }
 
+/* Cartão de Crédito: não abre. Sem seta, então o texto recua o tamanho dela
+   para alinhar com Empréstimo e Roberta. */
+.lista .cartao-credito-titulo,
+.cartao-credito-detalhe {
+  padding-left: calc(5px + var(--espaco-linha));
+}
+
+.lista .semana-grupo-titulo.cartao-credito-titulo {
+  margin-bottom: 2px;
+}
+
+.cartao-credito-detalhe {
+  display: block;
+}
+
 .semana-atual-dot {
   width: 6px;
   height: 6px;
@@ -1782,6 +1797,11 @@ input[readonly] {
     white-space: nowrap;
   }
 
+  /* Contas: a primeira semana pendente fica maior que as outras, mas sem exagero. */
+  .grade-desktop #view-contas-pagar .saldo-valor {
+    font-size: 36px;
+  }
+
   .grade-desktop .contas-pagar-semanas-extras .saldo-semana-item {
     padding-left: 40px;
     border-left: 1px solid var(--borda);
@@ -1948,6 +1968,15 @@ input[readonly] {
   .grade-desktop .semana-grupo-titulo {
     margin: var(--espaco-pagina) 0 0;
     padding: 0 var(--espaco-item) var(--espaco-item);
+  }
+
+  .grade-desktop .semana-grupo-titulo.cartao-credito-titulo {
+    padding-bottom: 2px;
+  }
+
+  .grade-desktop .semana-grupo-titulo.cartao-credito-titulo,
+  .grade-desktop .cartao-credito-detalhe {
+    padding-left: calc(var(--espaco-item) + 5px + var(--espaco-linha));
   }
 
   /* A barra de seleção deixa de ocupar a largura toda e fica à direita */

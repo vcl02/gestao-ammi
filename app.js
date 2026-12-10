@@ -611,32 +611,22 @@ function renderizarItemDividaOcorrencia({ data, valor, titulo }, hoje = hojeISO(
 
 // Bloco do Cartão nas Ocorrências: só leitura, com a fatura em aberto da
 // InfinitePay. `cartao` é a resposta da função (ok, cache ou um erro).
+// Não abre nem fecha: o título já traz o valor e a linha de baixo, o vencimento.
 function renderizarCartaoCredito(cartao) {
-  const aberto = contasPagarGruposAlteradosManualmente.get('cartao-credito') ?? false;
   const temValor = typeof cartao?.valor === 'number';
   let detalhe;
-  if (cartao?.estado === 'ok') detalhe = `vence ${formatDataBR(cartao.vencimento)} · InfinitePay`;
-  else if (temValor) detalhe = `vence ${formatDataBR(cartao.vencimento)} · lido em ${formatarDataHoraCurta(cartao.lido_em)} (${INFINITEPAY_MENSAGENS[cartao.motivo] || INFINITEPAY_MENSAGENS.erro})`;
+  if (cartao?.estado === 'ok') detalhe = `Vence ${formatDataBR(cartao.vencimento)} · InfinitePay`;
+  else if (temValor) detalhe = `Vence ${formatDataBR(cartao.vencimento)} · lido em ${formatarDataHoraCurta(cartao.lido_em)} (${INFINITEPAY_MENSAGENS[cartao.motivo] || INFINITEPAY_MENSAGENS.erro})`;
   else if (cartao) detalhe = INFINITEPAY_MENSAGENS[cartao.estado] || INFINITEPAY_MENSAGENS.erro;
   else detalhe = 'Buscando na InfinitePay…';
   const valor = temValor ? formatMoney(cartao.valor) : '—';
   return `
-    <li class="semana-grupo cartao-credito-grupo">
-      <details class="contas-pagar-grupo-details" data-grupo="cartao-credito"${aberto ? ' open' : ''}>
-        <summary class="semana-grupo-titulo">
-          <span>Cartão de Crédito</span>
-          <span class="semana-grupo-total">${valor}</span>
-        </summary>
-        <ul class="lancamentos">
-          <li class="lancamento-item cartao-credito-resumo divida-somente-leitura${temValor && cartao.estado !== 'ok' ? ' cartao-credito-antigo' : ''}">
-            <div class="lancamento-info">
-              <span class="lancamento-desc">Fatura atual</span>
-              <span class="lancamento-data">${detalhe}</span>
-            </div>
-            <span class="lancamento-valor negativo">${valor}</span>
-          </li>
-        </ul>
-      </details>
+    <li class="semana-grupo cartao-credito-grupo divida-somente-leitura">
+      <div class="semana-grupo-titulo cartao-credito-titulo">
+        <span>Cartão de Crédito</span>
+        <span class="semana-grupo-total">${valor}</span>
+      </div>
+      <span class="lancamento-data cartao-credito-detalhe${temValor && cartao.estado !== 'ok' ? ' cartao-credito-antigo' : ''}">${detalhe}</span>
     </li>`;
 }
 
@@ -2450,7 +2440,7 @@ async function carregarContasPagar() {
   const emprestimoHtml = renderizarEmprestimo(emprestimoRows, emprestimoSaldoAtual, emprestimo.juros);
   const cartaoCreditoHtml = renderizarCartaoCredito(infinitepayCartaoAtual);
   const robertaHtml = renderizarRoberta(robertaRows, robertaSaldoAtual);
-  contasPagarListaDividasElemento.innerHTML = emprestimoHtml + cartaoCreditoHtml + robertaHtml;
+  contasPagarListaDividasElemento.innerHTML = cartaoCreditoHtml + emprestimoHtml + robertaHtml;
   const saldoCaixa = calcularSaldoCaixa(caixaRows);
   const aluguelAbertoCaixa = encontrarPrimeiroAluguelAberto(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows);
   exibirSaldoAposAluguelCaixaCasa(saldoCaixa, aluguelAbertoCaixa?.valor);
