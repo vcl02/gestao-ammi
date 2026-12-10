@@ -1776,6 +1776,7 @@ input[readonly] {
     grid-column: 1 / -1;
   }
 
+  .grade-desktop #view-contas-pagar .saldo-semana-item > .saldo-rotulo,
   .grade-desktop #view-contas-pagar .saldo-semana-item > .contas-pagar-abatimento-sobra {
     margin: 0;
     white-space: nowrap;
