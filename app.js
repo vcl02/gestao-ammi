@@ -1803,7 +1803,6 @@ let contasPagarTotalSegundoCard = 0;
 // Desktop: semanas da projeção depois da próxima ({ total, rotulo }) e a sobra que passou da Próxima Semana.
 let contasPagarSemanasExtras = [];
 let contasPagarSobraAposSegundoCard = 0;
-const contasPagarCobertoElemento = document.getElementById('contas-pagar-coberto');
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
@@ -3490,7 +3489,8 @@ function formatarDataHoraCurta(iso) {
 }
 
 // Mostra o primeiro card de Contas a Pagar já com o saldo descontado, quando o saldo e as contas chegaram.
-// Com tudo coberto, o ✅ toma o lugar do primeiro número e a sobra é descontada do segundo.
+// Com tudo coberto, o primeiro número fica verde com o check e a sobra é descontada do segundo;
+// se a sobra cobre o segundo inteiro, ele também fica verde com o check (valor cheio, sem etiqueta).
 // As contas têm prioridade: o devido à gerente só sai da sobra, depois do primeiro card.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
@@ -3505,13 +3505,14 @@ function atualizarAbatimentoInfinitepayContasPagar() {
     : 0;
   const abatimentoSobra = round2(Math.min(sobra, contasPagarTotalSegundoCard));
 
-  contasPagarCobertoElemento.hidden = !cobertas;
-  contasPagarTotalSemanaAtualElemento.hidden = cobertas;
-  contasPagarTotalSemanaAtualElemento.textContent = formatMoney(restante);
+  contasPagarTotalSemanaAtualElemento.textContent = formatMoney(cobertas ? contasPagarTotalPrimeiroCard : restante);
+  marcarValorCoberto(contasPagarTotalSemanaAtualElemento, cobertas);
   abatimentoElemento.hidden = cobertas || abatimento <= 0;
   abatimentoElemento.textContent = `−${formatMoney(abatimento)} Do Saldo`;
-  contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
-  sobraElemento.hidden = abatimentoSobra <= 0;
+  const segundoCoberto = contasPagarTotalSegundoCard > 0 && abatimentoSobra >= contasPagarTotalSegundoCard;
+  contasPagarTotalProximaSemanaElemento.textContent = formatMoney(segundoCoberto ? contasPagarTotalSegundoCard : round2(contasPagarTotalSegundoCard - abatimentoSobra));
+  marcarValorCoberto(contasPagarTotalProximaSemanaElemento, segundoCoberto);
+  sobraElemento.hidden = segundoCoberto || abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
   contasPagarSobraAposSegundoCard = round2(sobra - abatimentoSobra);
   renderizarSemanasExtrasContasPagar();
@@ -3528,17 +3529,24 @@ function distribuirSobraSemanas(totais, sobra) {
   });
 }
 
+// Valor de semana coberta: verde com check (classe valor-coberto), com título para quem passa o mouse.
+function marcarValorCoberto(elemento, coberto) {
+  elemento.classList.toggle('valor-coberto', coberto);
+  elemento.title = coberto ? 'Coberta Pelo Saldo E A Receber' : '';
+}
+
 // Desktop: semanas seguintes da projeção, com o que restou da sobra descontado em cascata.
-// Semana toda coberta mostra o ✅. Só ficam as que cabem na primeira linha da faixa.
+// Semana toda coberta mostra o valor cheio em verde com o check. Só ficam as que cabem na primeira linha da faixa.
 function renderizarSemanasExtrasContasPagar() {
   const faixa = document.getElementById('contas-pagar-semanas-extras');
   const distribuicao = distribuirSobraSemanas(contasPagarSemanasExtras.map((semana) => semana.total), contasPagarSobraAposSegundoCard);
   faixa.innerHTML = contasPagarSemanasExtras.map((semana, indice) => {
     const { abatimento, restante } = distribuicao[indice];
-    const valor = restante <= 0
-      ? '<span class="contas-pagar-coberto" aria-label="Coberta">✅</span>'
+    const coberta = restante <= 0;
+    const valor = coberta
+      ? `<span class="saldo-valor-secundario valor-coberto" title="Coberta Pelo Saldo E A Receber">${formatMoney(semana.total)}</span>`
       : `<span class="saldo-valor-secundario">${formatMoney(restante)}</span>`;
-    const etiqueta = abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
+    const etiqueta = !coberta && abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
     return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo">${semana.rotulo}</span>${etiqueta}</span>`;
   }).join('');
   esconderSemanasExtrasQueNaoCabem();
@@ -4341,6 +4349,14 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Contas — semana coberta fica verde com check, sem emoji', () => {
+    const elemento = document.createElement('span');
+    marcarValorCoberto(elemento, true);
+    igual(elemento.classList.contains('valor-coberto'), true);
+    marcarValorCoberto(elemento, false);
+    igual(elemento.classList.contains('valor-coberto'), false);
+    igual(document.getElementById('contas-pagar-coberto'), null);
   });
   teste('Contas — a sobra escorre em cascata pelas semanas seguintes', () => {
     igualJson(distribuirSobraSemanas([100, 200, 300], 250), [

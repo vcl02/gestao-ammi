@@ -139,7 +139,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   primeira conta sem dinheiro, e o valor abaixo é a soma das contas em aberto
   dessa data até o fim da semana dela (a mesma semana dos grupos de Contas). A primeira conta sem dinheiro é a primeira em aberto,
   na ordem da data, cuja soma com as anteriores passa do Saldo InfinitePay
-  mais o A Receber até o vencimento dela (a mesma conta do ✅ do módulo, mas
+  mais o A Receber até o vencimento dela (a mesma conta do check verde do módulo, mas
   olhando todas as contas geradas); com tudo coberto, título "Contas" e
   valor "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
   Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
@@ -149,7 +149,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   (até 8, "Em N Semanas") lado a lado, só as que couberem na linha. A sobra
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
-  "−R$ X Da Sobra" e o ✅ quando fica toda coberta; a página de Contas usa
+  "−R$ X Da Sobra", ou verde com o check (valor cheio) quando fica toda
+  coberta. Nada de emoji: o visual é o do próprio app; a página de Contas usa
   mais da largura da tela para caber mais semanas.
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à
@@ -252,7 +253,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
     menos 300 ms entre elas e limite de 15 s cada. Antes, a recarga saía em rajada.
   - **Menos chamadas:** a fatura do Cartão só é pedida de novo quando a última
     leitura boa tem mais de 1 hora; antes disso, usa a guardada. O A receber
-    por dia (do ✅ e da sobra) continua com 1 chamada por dia, porque é ele que
+    por dia (do check e da sobra) continua com 1 chamada por dia, porque é ele que
     diz o que entra até cada vencimento. Essas chamadas por dia só saem se o
     total vier bom.
   - **JWT reaproveitado:** o token de ~30 min fica guardado e só é renovado com
@@ -302,9 +303,9 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   cada dia** (`acumulado`: `since` = amanhã, `until` = o dia, uma requisição por
   dia); se alguma delas falhar, o acumulado não vem e o check não conta com
   dinheiro a receber.
-- **Check de contas cobertas:** um ✅ verde aparece **no lugar** do primeiro
-  número de Contas a Pagar (o rótulo continua, e a etiqueta *−R$ X Do Saldo*
-  some) quando todas as pendências dele (atrasadas + semana
+- **Check de contas cobertas:** o primeiro número de Contas a Pagar fica
+  **verde, com um ícone de check antes**, mostrando o total cheio da semana (o
+  rótulo continua, e a etiqueta *−R$ X Do Saldo* some), quando todas as pendências dele (atrasadas + semana
   mostrada) estão cobertas pelo dinheiro que a loja já tem ou vai receber até
   o vencimento de cada uma. As pendências são somadas em ordem de data, e a
   soma até cada conta precisa caber no disponível naquele dia:
@@ -331,7 +332,9 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   ```
 
   `primeiro_card` já tem o aluguel sem o Caixa Casa; a sobra do Caixa Casa não
-  entra. Sem o check, o segundo número fica cheio e a etiqueta some.
+  entra. Sem o check, o segundo número fica cheio e a etiqueta some. Se a sobra
+  cobre o segundo número inteiro, ele também fica verde com o check, com o
+  valor cheio e sem etiqueta (nunca "R$ 0,00").
 - **Pagamento da gerente na projeção:** as contas têm prioridade sobre o
   salário. O que está devido à gerente agora (o valor grande do painel
   [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) **não** entra no
