@@ -141,7 +141,7 @@ desktop). O número vermelho é a soma do que pede ação de alguém; sem nada
 pendente, o número some. O toque abre a lista, na ordem dos painéis, e cada
 item leva ao módulo (no desktop, rola até o painel):
 
-- **Fiado:** *N Pix Para Conferir*, os Pix que esperam Abater ou Ignorar.
+- **Fiado:** *N Pix Para Conferir*, os Pix que esperam Abater, Não É Venda ou Ignorar.
 - **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
   não pagas (inclui Empréstimo e Cartão vencidos), e *Empréstimo Sem Data*,
   quando um crédito novo do extrato ainda espera a data.
@@ -547,6 +547,10 @@ Salário com a InfinitePay (uma sincronização por vez):
   a AMMI paga de outro jeito (cartão) não é reconhecida. Sem o extrato (falhou),
   as vendas não são gravadas nessa sincronização. Dias que já não são
   sincronizados (antes do último dia automático) não são recalculados sozinhos.
+  Também saem os Pix de cliente marcados **Não É Venda** no Fiado
+  (`fiado_pix_pendentes.situacao = 'nao_venda'`, migration 038), somados ao
+  `fora_das_vendas` do dia deles; o desconto entra na próxima leitura da
+  InfinitePay (o botão pede uma, respeitando o intervalo mínimo entre consultas).
 - **Limite do extrato:** só a 1ª página é lida (o parâmetro da página seguinte
   não é conhecido). Se o app ficar sem abrir por mais tempo do que esses 100
   movimentos cobrem (uns 12 dias em nov/2026), um Pix mais antigo fica de fora.
@@ -1362,8 +1366,10 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 - **Qualquer outro valor** (redondo ou com centavos, ex.: 10,00 ou 22,50) que
   não quita: fica em
   `fiado_pix_pendentes` e aparece no Fiado como *Pix de Fulana · é pagamento
-  do fiado?*, com **Abater** (grava o pagamento) e **Ignorar** (não volta a
-  aparecer).
+  do fiado?*, com **Abater** (grava o pagamento), **Não É Venda** (não abate
+  e tira o valor das vendas do dia, ver [Pix que não são venda](#pagamentos-e-vendas-automáticos);
+  ex.: a metade da Internet que a Bruna manda) e **Ignorar** (não volta a
+  aparecer; o valor continua nas vendas, como uma compra por Pix).
 
 O pagamento que veio de Pix guarda `origem = 'pix:<id do extrato>'` (índice
 único: o mesmo Pix nunca entra duas vezes) e mostra o [✓ de automático](#sinal-de-automático)
