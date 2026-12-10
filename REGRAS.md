@@ -452,13 +452,13 @@ o sistema registra o que aconteceu, não impede lançamentos.
 
 O card mostra dois valores:
 
-- **Após Aluguel** — valor principal, calculado como
+- **Total** — valor principal (em destaque), o saldo original sem o
+  abatimento do aluguel; é o mesmo valor do card no Início.
+- **Após Aluguel** — valor secundário, calculado como
   `max(saldo − primeiro aluguel aberto, 0)`. No rodapé do card, uma etiqueta no
   mesmo estilo da de Contas a Pagar mostra quanto foi descontado
   (*−R$ X Do Aluguel*, que é `min(max(saldo, 0), aluguel)`); some quando não
   há aluguel aberto ou o caixa não tem saldo positivo.
-- **Total** — valor secundário, mostra o saldo original sem o
-  abatimento do aluguel.
 
 O aluguel usado nessa projeção segue a mesma definição de primeiro aluguel
 aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
