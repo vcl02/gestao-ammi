@@ -1283,6 +1283,54 @@ input[readonly] {
   color: var(--primaria-clara);
 }
 
+/* Sininho de pendências: ao lado do Atualizar, com o número no canto */
+.pendencias-botao {
+  position: relative;
+  color: var(--texto-suave);
+}
+
+.pendencias-numero {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--espaco-minimo);
+  border-radius: var(--raio-pilula);
+  background: var(--perigo);
+  color: var(--texto-sobre-primaria);
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.pendencias-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-item);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pendencias-item {
+  width: 100%;
+  padding: var(--espaco-linha) var(--espaco-pagina);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-medio);
+  background: none;
+  color: var(--texto);
+  font-family: inherit;
+  font-size: var(--fonte-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pendencias-item:hover {
+  border-color: var(--primaria);
+}
+
 .infinitepay-atualizar-botao:disabled {
   opacity: 0.4;
   cursor: wait;
@@ -1359,6 +1407,7 @@ input[readonly] {
 
 .desktop-logout,
 .desktop-atualizar,
+.desktop-pendencias,
 .infinitepay-blocos-desktop {
   display: none;
 }
@@ -1413,11 +1462,11 @@ input[readonly] {
   }
 
   /* margin-left: auto empurra para a direita; a margem da direita deixa livres
-     os botões Atualizar e Sair (36px cada + folgas) */
+     os botões Pendências, Atualizar e Sair (36px cada + folgas) */
   .desktop-empresa {
     display: block;
     width: auto;
-    margin: 0 96px 0 auto;
+    margin: 0 140px 0 auto;
     /* No topo da faixa, na mesma altura dos botões Atualizar e Sair */
     align-self: flex-start;
     line-height: 36px;
@@ -1440,6 +1489,15 @@ input[readonly] {
     position: absolute;
     top: 32px;
     right: calc(var(--espaco-pagina) + 44px);
+    z-index: 1;
+  }
+
+  /* À esquerda do Atualizar */
+  .desktop-pendencias {
+    display: flex;
+    position: absolute;
+    top: 32px;
+    right: calc(var(--espaco-pagina) + 88px);
     z-index: 1;
   }
 

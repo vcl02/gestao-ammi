@@ -32,6 +32,10 @@
       <polyline points="23 4 23 10 17 10"></polyline>
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
     </symbol>
+    <symbol id="icone-sino" viewBox="0 0 24 24">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+    </symbol>
   </svg>
 
   <!-- ===================== LOGIN ===================== -->
@@ -56,6 +60,11 @@
   <!-- ===================== HOME (mobile) ===================== -->
   <main id="view-home" class="pagina" hidden>
     <header class="barra-topo barra-topo-fim">
+      <!-- Sininho: o número é a soma das pendências; o toque abre a lista -->
+      <button type="button" class="botao-icone pendencias-botao" aria-label="Pendências" title="Pendências">
+        <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sino"></use></svg>
+        <span class="pendencias-numero" hidden></span>
+      </button>
       <button class="botao-icone infinitepay-atualizar-botao" aria-label="Atualizar saldo" title="Atualizar saldo">
         <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
       </button>
@@ -112,6 +121,10 @@
        4 colunas. Cuidado ao mexer: já causou tela em branco no mobile. -->
 
   <div id="grade-desktop" class="grade-desktop" hidden>
+    <button type="button" class="botao-icone pendencias-botao desktop-pendencias" aria-label="Pendências" title="Pendências">
+      <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sino"></use></svg>
+      <span class="pendencias-numero" hidden></span>
+    </button>
     <button class="botao-icone infinitepay-atualizar-botao desktop-atualizar" aria-label="Atualizar saldo" title="Atualizar saldo">
       <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
     </button>
@@ -503,6 +516,13 @@
       <button type="submit">Pagar</button>
       <p id="contas-pagar-pagamento-erro" class="erro" hidden></p>
     </form>
+  </dialog>
+
+  <!-- Pendências: o que pede ação de alguém; cada item leva ao módulo -->
+  <dialog id="pendencias-janela" class="modal-aviso" aria-labelledby="pendencias-janela-titulo">
+    <button type="button" id="pendencias-janela-fechar" class="botao-icone modal-aviso-fechar" aria-label="Fechar">×</button>
+    <h2 id="pendencias-janela-titulo">Pendências</h2>
+    <ul id="pendencias-lista" class="pendencias-lista"></ul>
   </dialog>
 
   <!-- Sessão da InfinitePay: só escrita. Os cURLs vão para o servidor e nunca voltam ao app -->

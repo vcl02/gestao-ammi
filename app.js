@@ -1039,6 +1039,56 @@ document.getElementById('botao-sair').addEventListener('click', async () => {
   showView('login');
 });
 
+// ===================== PENDÊNCIAS =====================
+// O sininho do topo junta o que pede ação de alguém. Cada módulo informa as suas ao carregar.
+
+const PENDENCIAS_ORDEM = ['fiado', 'contas-pagar'];
+const pendenciasPorModulo = new Map();
+const pendenciasJanelaElemento = document.getElementById('pendencias-janela');
+const pendenciasListaElemento = document.getElementById('pendencias-lista');
+
+// Pix do Fiado que esperam Abater ou Ignorar.
+function pendenciasFiado(pixPendentes) {
+  const quantidade = pixPendentes.length;
+  return quantidade ? [{ quantidade, texto: `${quantidade} Pix Para Conferir` }] : [];
+}
+
+// Contas (e Empréstimo/Cartão) vencidas sem baixa e Empréstimo novo ainda sem data.
+function pendenciasContasPagar(ocorrencias, emprestimoLancamentos, hoje) {
+  const atrasadas = ocorrencias.filter((ocorrencia) => entraNoResumoSemanal(ocorrencia) && ocorrencia.data < hoje).length;
+  const pendencias = [];
+  if (atrasadas) pendencias.push({ quantidade: atrasadas, texto: atrasadas === 1 ? '1 Conta Atrasada' : `${atrasadas} Contas Atrasadas` });
+  if (emprestimoPendente(emprestimoLancamentos)) pendencias.push({ quantidade: 1, texto: 'Empréstimo Sem Data' });
+  return pendencias;
+}
+
+// Guarda as pendências do módulo e atualiza o número do sininho e a lista.
+function atualizarPendencias(modulo, pendencias) {
+  pendenciasPorModulo.set(modulo, pendencias);
+  const itens = PENDENCIAS_ORDEM.flatMap((nome) => (pendenciasPorModulo.get(nome) ?? []).map((pendencia) => ({ ...pendencia, modulo: nome })));
+  const total = itens.reduce((soma, item) => soma + item.quantidade, 0);
+  document.querySelectorAll('.pendencias-numero').forEach((elemento) => {
+    elemento.hidden = total === 0;
+    elemento.textContent = total;
+  });
+  pendenciasListaElemento.innerHTML = itens
+    .map((item) => `<li><button type="button" class="pendencias-item" data-modulo="${item.modulo}">${item.texto}</button></li>`)
+    .join('') || '<li class="estado-vazio">Nada Pendente</li>';
+}
+
+document.querySelectorAll('.pendencias-botao').forEach((botao) => {
+  botao.addEventListener('click', () => pendenciasJanelaElemento.showModal());
+});
+document.getElementById('pendencias-janela-fechar').addEventListener('click', () => pendenciasJanelaElemento.close());
+// Item da lista: fecha a janela e leva ao módulo (no desktop, rola até o painel).
+pendenciasListaElemento.addEventListener('click', (e) => {
+  const botao = e.target.closest('.pendencias-item');
+  if (!botao) return;
+  pendenciasJanelaElemento.close();
+  showView(botao.dataset.modulo);
+  views[botao.dataset.modulo].scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
 // ===================== CAIXA CASA =====================
 
 const caixaCasaSaldoAposAluguelElemento = document.getElementById('caixa-casa-saldo-apos-aluguel');
@@ -2418,6 +2468,7 @@ async function carregarContasPagar() {
     cartao: cartaoInfinitepay,
     hoje,
   })).sort((a, b) => a.data.localeCompare(b.data));
+  atualizarPendencias('contas-pagar', pendenciasContasPagar(ocorrenciasResumoSemanal, emprestimoRows, hoje));
   const gruposSemanaTodos = agruparPorSemana(ocorrenciasResumoSemanal);
 
   function totalPendenteDaSemana(ano, mes, semana) {
@@ -3033,6 +3084,7 @@ async function carregarFiado() {
 
 // Lista os Pix que esperam confirmação, com os botões Abater e Ignorar.
 function exibirPixPendentesFiado(pendentes) {
+  atualizarPendencias('fiado', pendenciasFiado(pendentes));
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
   fiadoPixPendentesListaElemento.innerHTML = pendentes.map((pix) => `
     <li class="fiado-pix-pendente">
@@ -4062,6 +4114,22 @@ function executarTestes() {
     const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
+  });
+  teste('Pendências — Pix do Fiado, contas atrasadas e Empréstimo sem data somam no sininho', () => {
+    igualJson(pendenciasFiado([]), []);
+    const ocorrencias = [
+      { data: '2026-12-09', paga: false }, { data: '2026-12-08', paga: true }, { data: '2026-12-10', paga: false },
+    ];
+    igualJson(pendenciasContasPagar(ocorrencias, [], '2026-12-10'), [{ quantidade: 1, texto: '1 Conta Atrasada' }]);
+    const semData = [{ tipo: 'divida', origem: 'extrato:1', data_vencimento: null }];
+    igualJson(pendenciasContasPagar([], semData, '2026-12-10'), [{ quantidade: 1, texto: 'Empréstimo Sem Data' }]);
+    atualizarPendencias('fiado', pendenciasFiado([{}, {}]));
+    atualizarPendencias('contas-pagar', pendenciasContasPagar(ocorrencias, semData, '2026-12-10'));
+    igual(document.querySelector('.pendencias-numero').textContent, '4');
+    igualJson([...document.querySelectorAll('.pendencias-item')].map((item) => item.textContent), ['2 Pix Para Conferir', '1 Conta Atrasada', 'Empréstimo Sem Data']);
+    atualizarPendencias('fiado', []);
+    atualizarPendencias('contas-pagar', []);
+    igual(document.querySelector('.pendencias-numero').hidden, true);
   });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
