@@ -1748,15 +1748,21 @@ async function carregarSalario() {
   exibirSalarioHoje();
 }
 
-// Salário (comissão das vendas) somado por dia, do dia mais recente para trás.
+// Salário de cada dia: a comissão das vendas menos os descontos daquele dia (pagamentos que não
+// são Pix à gerente, como Mercado e Metrô). Pix (origem "pix:"), devolução e troca não entram.
+// Só aparecem dias com comissão, do mais recente para trás.
 function salarioPorDia(lancamentos) {
-  const porDia = new Map();
-  lancamentos.filter((item) => item.tipo === 'venda').forEach((item) => {
-    porDia.set(item.data, round2((porDia.get(item.data) || 0) + Number(item.valor)));
+  const comissao = new Map();
+  const descontos = new Map();
+  lancamentos.forEach((item) => {
+    if (item.tipo === 'venda') comissao.set(item.data, round2((comissao.get(item.data) || 0) + Number(item.valor)));
+    else if (item.tipo === 'pagamento' && !String(item.origem || '').startsWith('pix:')) {
+      descontos.set(item.data, round2((descontos.get(item.data) || 0) + Number(item.valor)));
+    }
   });
-  return [...porDia.entries()]
+  return [...comissao.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([data, valor]) => ({ data, valor }));
+    .map(([data, valor]) => ({ data, valor: round2(valor - (descontos.get(data) || 0)) }));
 }
 
 // Desktop: ao lado do devido, o salário de cada dia (Hoje, Ontem, DD/MM), só os que cabem na linha.
@@ -4632,11 +4638,13 @@ function executarTestes() {
     igual(sobraAntesDaConta(pendencias, conta, 250, {}), 150);
     igual(sobraAntesDaConta(pendencias, conta, 250, { '2026-12-11': 20, '2026-12-20': 999 }), 170);
   });
-  teste('Salário — comissão somada por dia, do mais recente para trás', () => {
+  teste('Salário — comissão do dia menos os descontos (sem Pix), do mais recente para trás', () => {
     igualJson(salarioPorDia([
-      { tipo: 'venda', data: '2026-12-08', valor: 30 }, { tipo: 'pagamento', data: '2026-12-10', valor: 50 },
-      { tipo: 'venda', data: '2026-12-10', valor: 12.5 }, { tipo: 'venda', data: '2026-12-08', valor: '5.25' },
-    ]), [{ data: '2026-12-10', valor: 12.5 }, { data: '2026-12-08', valor: 35.25 }]);
+      { tipo: 'venda', data: '2026-12-08', valor: 30 }, { tipo: 'pagamento', data: '2026-12-10', valor: 50, origem: 'pix:1' },
+      { tipo: 'venda', data: '2026-12-10', valor: 45.03 }, { tipo: 'venda', data: '2026-12-08', valor: '5.25' },
+      { tipo: 'pagamento', data: '2026-12-10', valor: '4.79', origem: null },
+      { tipo: 'pagamento', data: '2026-12-08', valor: 10.8, origem: 'extrato:9' },
+    ]), [{ data: '2026-12-10', valor: 40.24 }, { data: '2026-12-08', valor: 24.45 }]);
   });
   teste('Fiado — devedores do maior para o menor, só quem deve', () => {
     igualJson(devedoresFiadoOrdenados([

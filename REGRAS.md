@@ -544,7 +544,9 @@ Não há como alterar pela interface — mudar exige editar o código.
   vermelho, quando há pagamento adiantado, que desconta das próximas comissões.
   Um pagamento parcial deixa o resto no saldo (ex.: comissão de R$ 13,20, Pix de
   R$ 13,00 → R$ 0,20).
-- **Desktop, ao lado do valor grande:** o salário (comissão) de cada dia, do
+- **Ao lado do valor grande (faixa arrastável):** o salário de cada dia =
+  comissão menos os descontos daquele dia (Mercado, Metrô...; Pix à gerente,
+  devolução e troca não entram), do
   mais recente para trás (*Hoje*, *Ontem*, depois *DD/MM*), lado a lado como as
   semanas de Contas, na faixa arrastável (no celular, numa linha abaixo).
 - **Linha abaixo:** *Pago Hoje: R$ X* (soma dos pagamentos com data de hoje,
