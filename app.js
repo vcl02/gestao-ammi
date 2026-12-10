@@ -1398,8 +1398,13 @@ document.querySelectorAll('.empresa-cnpj').forEach((botao) => {
   const cnpj = botao.textContent;
   botao.addEventListener('click', async () => {
     await navigator.clipboard.writeText(cnpj);
-    botao.textContent = 'Copiado!';
-    setTimeout(() => { botao.textContent = cnpj; }, 1500);
+    botao.blur();
+    botao.textContent = 'Copiado';
+    botao.classList.add('cnpj-copiado');
+    setTimeout(() => {
+      botao.textContent = cnpj;
+      botao.classList.remove('cnpj-copiado');
+    }, 1500);
   });
 });
 
