@@ -615,8 +615,8 @@ function renderizarItemDividaOcorrencia({ data, valor, titulo }, hoje = hojeISO(
 function renderizarCartaoCredito(cartao) {
   const temValor = typeof cartao?.valor === 'number';
   let detalhe;
-  if (cartao?.estado === 'ok') detalhe = `Vence ${formatDataBR(cartao.vencimento)} · InfinitePay`;
-  else if (temValor) detalhe = `Vence ${formatDataBR(cartao.vencimento)} · lido em ${formatarDataHoraCurta(cartao.lido_em)} (${INFINITEPAY_MENSAGENS[cartao.motivo] || INFINITEPAY_MENSAGENS.erro})`;
+  if (cartao?.estado === 'ok') detalhe = `· ${formatDataBR(cartao.vencimento)}`;
+  else if (temValor) detalhe = `· ${formatDataBR(cartao.vencimento)} · lido em ${formatarDataHoraCurta(cartao.lido_em)} (${INFINITEPAY_MENSAGENS[cartao.motivo] || INFINITEPAY_MENSAGENS.erro})`;
   else if (cartao) detalhe = INFINITEPAY_MENSAGENS[cartao.estado] || INFINITEPAY_MENSAGENS.erro;
   else detalhe = 'Buscando na InfinitePay…';
   const valor = temValor ? formatMoney(cartao.valor) : '—';
@@ -1028,6 +1028,7 @@ function showView(name) {
   // A faixa de semanas de Contas só tem tamanho com a tela visível; recalcula as que cabem.
   if (name === 'contas-pagar') esconderSemanasExtrasQueNaoCabem();
   if (name === 'fiado') esconderItensQueNaoCabem('fiado-devedores');
+  if (name === 'salario') esconderItensQueNaoCabem('salario-dias');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (logado) consultarInfinitepaySePrecisar();
@@ -1743,7 +1744,35 @@ async function carregarSalario() {
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
+  renderizarSalarioDias(salarioPorDia(lancamentos), hojeISO());
   exibirSalarioHoje();
+}
+
+// Salário (comissão das vendas) somado por dia, do dia mais recente para trás.
+function salarioPorDia(lancamentos) {
+  const porDia = new Map();
+  lancamentos.filter((item) => item.tipo === 'venda').forEach((item) => {
+    porDia.set(item.data, round2((porDia.get(item.data) || 0) + Number(item.valor)));
+  });
+  return [...porDia.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([data, valor]) => ({ data, valor }));
+}
+
+// Desktop: ao lado do devido, o salário de cada dia (Hoje, Ontem, DD/MM), só os que cabem na linha.
+function renderizarSalarioDias(dias, hoje) {
+  const faixa = document.getElementById('salario-dias');
+  if (!faixa) return;
+  const ontem = new Date(`${hoje}T12:00:00`);
+  ontem.setDate(ontem.getDate() - 1);
+  const ontemIso = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;
+  const rotulo = (data) => (data === hoje ? 'Hoje' : data === ontemIso ? 'Ontem' : formatDataBR(data).slice(0, 5));
+  faixa.innerHTML = dias.map((dia) => `
+    <span class="saldo-semana-item">
+      <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
+      <span class="saldo-rotulo">${rotulo(dia.data)}</span>
+    </span>`).join('');
+  esconderItensQueNaoCabem('salario-dias');
 }
 
 salarioListaLancamentosElemento.addEventListener('click', async (e) => {
@@ -3613,7 +3642,11 @@ function esconderItensQueNaoCabem(idFaixa) {
   const primeiraBase = itens[0] ? base(itens[0]) : 0;
   itens.forEach((item) => { item.hidden = base(item) > primeiraBase + 1; });
 }
-window.addEventListener('resize', () => { esconderSemanasExtrasQueNaoCabem(); esconderItensQueNaoCabem('fiado-devedores'); });
+window.addEventListener('resize', () => {
+  esconderSemanasExtrasQueNaoCabem();
+  esconderItensQueNaoCabem('fiado-devedores');
+  esconderItensQueNaoCabem('salario-dias');
+});
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
@@ -4554,6 +4587,12 @@ function executarTestes() {
     igual(conta.data, '2026-12-12');
     igual(sobraAntesDaConta(pendencias, conta, 250, {}), 150);
     igual(sobraAntesDaConta(pendencias, conta, 250, { '2026-12-11': 20, '2026-12-20': 999 }), 170);
+  });
+  teste('Salário — comissão somada por dia, do mais recente para trás', () => {
+    igualJson(salarioPorDia([
+      { tipo: 'venda', data: '2026-12-08', valor: 30 }, { tipo: 'pagamento', data: '2026-12-10', valor: 50 },
+      { tipo: 'venda', data: '2026-12-10', valor: 12.5 }, { tipo: 'venda', data: '2026-12-08', valor: '5.25' },
+    ]), [{ data: '2026-12-10', valor: 12.5 }, { data: '2026-12-08', valor: 35.25 }]);
   });
   teste('Fiado — devedores do maior para o menor, só quem deve', () => {
     igualJson(devedoresFiadoOrdenados([

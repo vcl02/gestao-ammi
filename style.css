@@ -1828,6 +1828,7 @@ input[readonly] {
   }
 
   /* Fiado: os devedores ao lado do total, no mesmo estilo das semanas de Contas */
+  .grade-desktop #view-salario:not([hidden]),
   .grade-desktop #view-fiado:not([hidden]) {
     max-width: min(1600px, 92vw);
   }
