@@ -149,7 +149,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
-  (até 8, "Em N Semanas") lado a lado, só as que couberem na linha. A sobra
+  (até 26, "Em N Semanas") lado a lado, numa faixa que se arrasta (ver
+  *Faixa arrastável do resumo*). A sobra
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
   "−R$ X Da Sobra", ou verde com o check (valor cheio) quando fica toda
@@ -168,6 +169,13 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
+
+**Faixa arrastável do resumo:** as semanas seguintes de Contas, os devedores
+do Fiado e os dias do Salário aparecem **todos**, numa faixa de uma linha que
+se arrasta para o lado: com o dedo no celular e segurando o mouse no
+computador (a roda do mouse também anda a faixa). Sem barra de rolagem nem
+setas; a borda esmaece do lado em que há mais itens. No desktop a faixa fica
+ao lado dos valores grandes; no celular, numa linha logo abaixo deles.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
 (`fiado`, `caixa-casa`, `contas`, `salario`; `gastos`, o nome antigo, ainda abre o Salário; a Home fica sem nada), no celular e
@@ -537,7 +545,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   R$ 13,00 → R$ 0,20).
 - **Desktop, ao lado do valor grande:** o salário (comissão) de cada dia, do
   mais recente para trás (*Hoje*, *Ontem*, depois *DD/MM*), lado a lado como as
-  semanas de Contas, só os que cabem numa linha. No celular não aparece.
+  semanas de Contas, na faixa arrastável (no celular, numa linha abaixo).
 - **Linha abaixo:** *Pago Hoje: R$ X* (soma dos pagamentos com data de hoje,
   Pix e manuais) ou *Nenhum Pagamento Hoje*.
   Embaixo, só quando a gerente devolveu algo hoje: *Devolvido Hoje: R$ X*
@@ -1486,8 +1494,8 @@ zerado ou com crédito não conta.
 
 No desktop, ao lado do total, aparece cada devedor (valor em cima, nome
 embaixo), **do maior para o menor** (empate pelo nome), lado a lado como as
-semanas de Contas, só os que cabem numa linha. Zerado ou com crédito não
-aparece. No celular não muda nada.
+semanas de Contas, na faixa arrastável (no celular, numa linha abaixo do
+total). Zerado ou com crédito não aparece.
 A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes ao lado.
 
 ### Exclusão
