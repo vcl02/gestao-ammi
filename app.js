@@ -4372,8 +4372,8 @@ function executarTestes() {
     igual(document.getElementById('caixa-casa-saldo-apos-aluguel').classList.contains('saldo-valor-secundario'), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
-    // Fiado só tem o valor, sem rótulo embaixo
-    igual(document.getElementById('fiado-total').nextElementSibling, null);
+    // Fiado: embaixo do valor, no lugar do rótulo, só quantos devem
+    igual(document.getElementById('fiado-total').nextElementSibling.id, 'fiado-pessoas-devendo');
     const ids = ['caixa-casa-saldo-apos-aluguel', 'contas-pagar-total-semana-atual'];
     ids.forEach((id) => {
       const valor = document.getElementById(id);

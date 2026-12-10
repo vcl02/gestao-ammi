@@ -264,12 +264,12 @@
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="fiado-total" class="saldo-valor">R$ 0,00</span>
+            <!-- Quantas pessoas estão devendo agora (no lugar do rótulo, para alinhar com os devedores) -->
+            <span id="fiado-pessoas-devendo" class="fiado-pessoas-devendo"></span>
           </span>
           <!-- Desktop: quem deve, do maior para o menor, lado a lado até onde couber na linha -->
           <span id="fiado-devedores" class="contas-pagar-semanas-extras fiado-devedores"></span>
         </div>
-        <!-- Quantas pessoas estão devendo agora -->
-        <p id="fiado-pessoas-devendo" class="fiado-pessoas-devendo"></p>
       </section>
 
       <!-- Formulários, um por aba; só o da aba escolhida fica visível. Cada um tem
@@ -521,12 +521,12 @@
         <div class="saldo-semanas">
           <span class="saldo-semana-item">
             <span id="salario-hoje-valor" class="saldo-valor">…</span>
+            <span id="salario-hoje-situacao" class="salario-hoje-situacao"></span>
+            <span id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></span>
           </span>
           <!-- Desktop: o salário (comissão) de cada dia, do mais recente para trás, até onde couber -->
           <span id="salario-dias" class="contas-pagar-semanas-extras fiado-devedores"></span>
         </div>
-        <p id="salario-hoje-situacao" class="salario-hoje-situacao"></p>
-        <p id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></p>
       </section>
 
       <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->

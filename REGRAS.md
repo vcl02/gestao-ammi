@@ -1484,6 +1484,7 @@ No desktop, ao lado do total, aparece cada devedor (valor em cima, nome
 embaixo), **do maior para o menor** (empate pelo nome), lado a lado como as
 semanas de Contas, só os que cabem numa linha. Zerado ou com crédito não
 aparece. No celular não muda nada.
+A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes ao lado.
 
 ### Exclusão
 
