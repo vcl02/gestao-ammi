@@ -1358,7 +1358,6 @@ aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
-const salarioHojeSituacaoElemento = document.getElementById('salario-hoje-situacao');
 const salarioHojeDevolvidoElemento = document.getElementById('salario-hoje-devolvido');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
@@ -1434,9 +1433,6 @@ function exibirVendasHojeNoTopo() {
 function exibirSalarioHoje() {
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
-  salarioHojeSituacaoElemento.textContent = salarioPagoHoje > 0
-    ? `Pago Hoje: ${formatMoney(salarioPagoHoje)}`
-    : 'Nenhum Pagamento Hoje';
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
   salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
@@ -1759,7 +1755,7 @@ function salarioPorDia(lancamentos) {
     .map(([data, valor]) => ({ data, valor }));
 }
 
-// Desktop: ao lado do devido, o salário de cada dia (Hoje, Ontem, DD/MM), só os que cabem na linha.
+// Ao lado do devido, a comissão de cada dia já fechado (Ontem, DD/MM), na faixa arrastável.
 function renderizarSalarioDias(dias, hoje) {
   const faixa = document.getElementById('salario-dias');
   if (!faixa) return;
@@ -1767,7 +1763,8 @@ function renderizarSalarioDias(dias, hoje) {
   ontem.setDate(ontem.getDate() - 1);
   const ontemIso = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;
   const rotulo = (data) => (data === hoje ? 'Hoje' : data === ontemIso ? 'Ontem' : formatDataBR(data).slice(0, 5));
-  faixa.innerHTML = dias.map((dia) => `
+  // Hoje ainda está correndo: a faixa começa em Ontem.
+  faixa.innerHTML = dias.filter((dia) => dia.data < hoje).map((dia) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
       <span class="saldo-rotulo">${rotulo(dia.data)}</span>

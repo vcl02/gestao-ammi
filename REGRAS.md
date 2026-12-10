@@ -545,10 +545,11 @@ Não há como alterar pela interface — mudar exige editar o código.
   Um pagamento parcial deixa o resto no saldo (ex.: comissão de R$ 13,20, Pix de
   R$ 13,00 → R$ 0,20).
 - **Desktop, ao lado do valor grande:** o salário (comissão) de cada dia, do
-  mais recente para trás (*Hoje*, *Ontem*, depois *DD/MM*), lado a lado como as
+  mais recente para trás, **a partir de Ontem** (*Ontem*, depois *DD/MM*; o dia de
+  hoje, ainda correndo, não aparece), lado a lado como as
   semanas de Contas, na faixa arrastável (no celular, numa linha abaixo).
-- **Linha abaixo:** *Pago Hoje: R$ X* (soma dos pagamentos com data de hoje,
-  Pix e manuais) ou *Nenhum Pagamento Hoje*.
+- **Sem linha de "Pago Hoje"** embaixo (Victor, 10/12): o valor grande já é o
+  que falta pagar, o mesmo do card do Início.
   Embaixo, só quando a gerente devolveu algo hoje: *Devolvido Hoje: R$ X*
   (soma das devoluções com data de hoje).
 - **Aviso vermelho:** só quando a leitura da InfinitePay falha, com a mesma
