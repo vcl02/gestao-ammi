@@ -134,7 +134,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: a primeira semana com valor, esta ou a próxima, com o rótulo
-  dela; Gastos Pessoais: devido). No módulo Contas do desktop o resumo mostra
+  dela; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
+  Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
+  Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular).
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à

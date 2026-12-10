@@ -4255,6 +4255,10 @@ function executarTestes() {
     igualJson(destaqueContasInicio({ valor: formatMoney(50), rotulo: 'Esta Semana' }, proxima).rotulo, 'Esta Semana');
     igualJson(destaqueContasInicio(atual, { valor: formatMoney(0), rotulo: 'Próxima Semana' }), atual);
   });
+  teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
+    ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
+    document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
+  });
   teste('Início — cards sem subtítulo; Caixa Casa mostra o total', () => {
     igual(document.querySelectorAll('#desktop-inicio .inicio-card').length, 4);
     igual(document.querySelector('.inicio-card-caixa-casa .inicio-card-valor').dataset.espelho, 'caixa-casa-saldo-total');
