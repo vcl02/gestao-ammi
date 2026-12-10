@@ -145,6 +145,9 @@ item leva ao módulo (no desktop, rola até o painel):
 - **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
   não pagas (inclui Empréstimo e Cartão vencidos), e *Empréstimo Sem Data*,
   quando um crédito novo do extrato ainda espera a data.
+- **Gastos Pessoais:** *N Dias Sem Pagamento*, os dias do
+  [aviso de pagamentos não registrados](#aviso-de-pagamentos-não-registrados);
+  o toque abre o aviso em vez de levar ao painel.
 
 Cada módulo atualiza as suas ao carregar; o sininho só lê, não grava nada.
 
@@ -574,8 +577,10 @@ Roda depois da sincronização automática, então só sobra dia que ela não
 conseguiu preencher (sessão vencida ou mais de 14 dias atrás).
 Desde a data da primeira venda registrada, o sistema verifica todos os dias
 até **ontem**, exceto domingos. O dia em andamento nunca é avisado, pois ele
-ainda pode ser registrado. Se algum dos demais dias não possuir venda, mostra
-o modal *Pagamentos Não Registrados*, começando pelo dia mais antigo.
+ainda pode ser registrado. Os demais dias sem venda entram no
+[sininho](#pendências) como *N Dias Sem Pagamento*; o modal *Pagamentos Não
+Registrados* não abre sozinho: abre ao tocar nesse item, começando pelo dia
+mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
 mostra *Vendas R$ X · Salário R$ Y*, com o campo **Pagamento** pré-preenchido
@@ -591,7 +596,7 @@ valor `0` somente em vendas (migration 017).
 
 Se a consulta falhar (sessão vencida, erro), o modal mostra a mensagem e o
 botão vira *Buscar De Novo*. Nada é gravado sem o clique. O modal pode ser
-fechado sem registrar todos os dias e aparece no máximo uma vez por sessão.
+fechado sem registrar todos os dias; os que faltam continuam no sininho.
 
 ---
 

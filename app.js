@@ -1042,7 +1042,7 @@ document.getElementById('botao-sair').addEventListener('click', async () => {
 // ===================== PENDÊNCIAS =====================
 // O sininho do topo junta o que pede ação de alguém. Cada módulo informa as suas ao carregar.
 
-const PENDENCIAS_ORDEM = ['fiado', 'contas-pagar'];
+const PENDENCIAS_ORDEM = ['fiado', 'contas-pagar', 'salario'];
 const pendenciasPorModulo = new Map();
 const pendenciasJanelaElemento = document.getElementById('pendencias-janela');
 const pendenciasListaElemento = document.getElementById('pendencias-lista');
@@ -1060,6 +1060,12 @@ function pendenciasContasPagar(ocorrencias, emprestimoLancamentos, hoje) {
   if (atrasadas) pendencias.push({ quantidade: atrasadas, texto: atrasadas === 1 ? '1 Conta Atrasada' : `${atrasadas} Contas Atrasadas` });
   if (emprestimoPendente(emprestimoLancamentos)) pendencias.push({ quantidade: 1, texto: 'Empréstimo Sem Data' });
   return pendencias;
+}
+
+// Dias úteis sem pagamento registrado da gerente (o aviso Pagamentos Não Registrados).
+function pendenciasSalario(diasSemPagamento) {
+  const quantidade = diasSemPagamento.length;
+  return quantidade ? [{ quantidade, texto: quantidade === 1 ? '1 Dia Sem Pagamento' : `${quantidade} Dias Sem Pagamento` }] : [];
 }
 
 // Guarda as pendências do módulo e atualiza o número do sininho e a lista.
@@ -1080,11 +1086,16 @@ document.querySelectorAll('.pendencias-botao').forEach((botao) => {
   botao.addEventListener('click', () => pendenciasJanelaElemento.showModal());
 });
 document.getElementById('pendencias-janela-fechar').addEventListener('click', () => pendenciasJanelaElemento.close());
-// Item da lista: fecha a janela e leva ao módulo (no desktop, rola até o painel).
+// Item da lista: fecha a janela e leva ao módulo (no desktop, rola até o painel). Dias sem
+// pagamento abrem direto o aviso Pagamentos Não Registrados.
 pendenciasListaElemento.addEventListener('click', (e) => {
   const botao = e.target.closest('.pendencias-item');
   if (!botao) return;
   pendenciasJanelaElemento.close();
+  if (botao.dataset.modulo === 'salario') {
+    abrirAvisoDiasSemVenda();
+    return;
+  }
   showView(botao.dataset.modulo);
   views[botao.dataset.modulo].scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
@@ -1289,7 +1300,8 @@ const salarioAvisoDiasSemVendaPagamentoElemento = document.getElementById('salar
 const salarioAvisoDiasSemVendaValorCampo = document.getElementById('salario-aviso-dias-sem-venda-valor');
 const salarioAvisoDiasSemVendaSalvarElemento = document.getElementById('salario-aviso-dias-sem-venda-salvar');
 const salarioAvisoDiasSemVendaErroElemento = document.getElementById('salario-aviso-dias-sem-venda-erro');
-let avisoDiasSemVendaExibido = false;
+// Dias sem pagamento achados na última sincronização; o aviso só abre pelo sininho.
+let diasSemVendaFaltantes = [];
 let diasSemVendaPendentes = [];
 let totalDiasSemVenda = 0;
 // Vendas do dia mostrado no aviso ({ data, liquido }); null enquanto busca ou se a busca falhou.
@@ -1458,7 +1470,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     salarioAvisoSincronizacao = avisoSincronizacaoSalario(avisos);
     await carregarSalario();
     // Só depois de gravar as vendas automáticas, para não perguntar de dias que já foram preenchidos.
-    mostrarAvisoDiasSemVenda(salarioVendasHistoricas);
+    atualizarDiasSemVenda(salarioVendasHistoricas);
     return { ok: avisos.length === 0, ...falha };
   })().finally(() => { salarioSincronizacaoAtual = null; });
   return salarioSincronizacaoAtual;
@@ -1553,14 +1565,17 @@ function atualizarRotuloBotaoSalvarVendaEsquecida() {
 
 salarioAvisoDiasSemVendaValorCampo.addEventListener('input', atualizarRotuloBotaoSalvarVendaEsquecida);
 
-function mostrarAvisoDiasSemVenda(vendas) {
-  if (avisoDiasSemVendaExibido) return;
-  const faltantes = datasSemVendaEmDiasUteis(vendas, dataAnteriorISO(hojeISO()));
-  if (faltantes.length === 0) return;
+// Guarda os dias úteis sem pagamento e mostra no sininho, sem abrir o aviso sozinho.
+function atualizarDiasSemVenda(vendas) {
+  diasSemVendaFaltantes = datasSemVendaEmDiasUteis(vendas, dataAnteriorISO(hojeISO()));
+  atualizarPendencias('salario', pendenciasSalario(diasSemVendaFaltantes));
+}
 
-  avisoDiasSemVendaExibido = true;
-  diasSemVendaPendentes = faltantes;
-  totalDiasSemVenda = faltantes.length;
+// Abre o aviso Pagamentos Não Registrados (pelo sininho), começando pelo dia mais antigo.
+function abrirAvisoDiasSemVenda() {
+  if (diasSemVendaFaltantes.length === 0) return;
+  diasSemVendaPendentes = [...diasSemVendaFaltantes];
+  totalDiasSemVenda = diasSemVendaPendentes.length;
   salarioAvisoDiasSemVendaElemento.showModal();
   atualizarVendaEsquecidaAtual();
 }
@@ -1592,6 +1607,8 @@ bloquearDuranteSubmit(salarioAvisoDiasSemVendaFormularioElemento, async (e) => {
   }
 
   diasSemVendaPendentes.shift();
+  diasSemVendaFaltantes = [...diasSemVendaPendentes];
+  atualizarPendencias('salario', pendenciasSalario(diasSemVendaFaltantes));
   atualizarVendaEsquecidaAtual();
   await carregarSalario();
 });
@@ -4115,8 +4132,9 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
   });
-  teste('Pendências — Pix do Fiado, contas atrasadas e Empréstimo sem data somam no sininho', () => {
+  teste('Pendências — Pix do Fiado, contas atrasadas, Empréstimo sem data e dias sem pagamento somam no sininho', () => {
     igualJson(pendenciasFiado([]), []);
+    igualJson(pendenciasSalario(['2026-12-08', '2026-12-09']), [{ quantidade: 2, texto: '2 Dias Sem Pagamento' }]);
     const ocorrencias = [
       { data: '2026-12-09', paga: false }, { data: '2026-12-08', paga: true }, { data: '2026-12-10', paga: false },
     ];
