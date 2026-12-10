@@ -1130,7 +1130,7 @@ semanas começam expandidas somente se forem do **mês de hoje ou do seguinte**
 e tiverem ocorrências não pagas; semanas de outros meses (atrasadas de meses
 anteriores ou futuras mais distantes) e semanas totalmente pagas começam
 colapsadas. Os blocos
-de Empréstimo, Cartão e Roberta começam sempre fechados. Ao recarregar a lista após um pagamento, os blocos sem pendências
+de Empréstimo e Roberta começam sempre fechados (o Cartão não abre). Ao recarregar a lista após um pagamento, os blocos sem pendências
 passam a começar fechados. Uma abertura ou um fechamento feito manualmente
 prevalece durante a sessão, mesmo após atualizar a lista.
 
@@ -1288,6 +1288,8 @@ São Paulo:
 O Cartão de Crédito aparece **sempre** em um bloco próprio na seção
 Empréstimo, Cartão e Roberta, logo após o Empréstimo, e é **só leitura**: o valor e o vencimento vêm da
 InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
+O bloco **não abre nem fecha**: o título mostra o valor da fatura e a linha de
+baixo, o vencimento (ou o aviso de leitura antiga/erro).
 
 A Edge Function `infinitepay-saldo` consulta `/api/credit/summary` com o mesmo
 token do saldo e usa a fatura em aberto:
