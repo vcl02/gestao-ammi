@@ -182,6 +182,11 @@ amarela à esquerda com o sol, deslizando com animação. Só troca as cores (to
 do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
 no `<head>` antes de pintar, sem piscar.
 
+**Mini gráfico de Vendas:** o bloco Vendas tem a linha das vendas dos últimos 7
+dias (soma de `venda_base` do Salário por dia; hoje = líquido da InfinitePay
+quando já chegou). Só desenho, sem números; no desktop fica de fundo, apagado. O
+olhinho esconde o gráfico.
+
 **Esqueleto:** número ainda carregando ("…") aparece como bloco cinza pulsando
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.

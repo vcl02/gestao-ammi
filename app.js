@@ -1487,6 +1487,46 @@ function exibirVendasHojeNoTopo() {
   salarioVendasHojeBlocos.forEach((bloco) => {
     bloco.querySelector('.infinitepay-receber-valor').textContent = ok ? formatMoney(salarioVendasHoje.liquido) : textoErro;
     bloco.classList.toggle('infinitepay-vendas-hoje-alerta', Boolean(salarioVendasHoje) && !ok);
+  });  desenharGraficoVendas();
+}
+
+// Mini gráfico no bloco Vendas: linha das vendas dos últimos 7 dias (base das vendas do Salário,
+// a mesma usada na comissão; hoje usa o líquido da InfinitePay quando já chegou). Só desenho, sem números.
+function vendasUltimosDias(vendas, hoje, liquidoHoje, dias = 7) {
+  const porDia = new Map();
+  vendas.forEach((venda) => porDia.set(venda.data, round2((porDia.get(venda.data) || 0) + Number(venda.venda_base || 0))));
+  const lista = [];
+  for (let i = dias - 1; i >= 0; i -= 1) {
+    const dia = new Date(`${hoje}T12:00:00Z`);
+    dia.setUTCDate(dia.getUTCDate() - i);
+    const chave = dia.toISOString().slice(0, 10);
+    lista.push(i === 0 && liquidoHoje !== null ? liquidoHoje : (porDia.get(chave) || 0));
+  }
+  return lista;
+}
+
+function desenharGraficoVendas() {
+  const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
+  const valores = vendasUltimosDias(salarioVendasHistoricas, hojeISO(), liquidoHoje);
+  const maximo = Math.max(...valores);
+  const largura = 100;
+  const altura = 30;
+  const pontos = valores.map((valor, indice) => {
+    const x = (indice / (valores.length - 1)) * largura;
+    const y = maximo > 0 ? altura - 2 - (valor / maximo) * (altura - 4) : altura - 2;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const linha = pontos.join(' ');
+  const area = `0,${altura} ${linha} ${largura},${altura}`;
+  salarioVendasHojeBlocos.forEach((bloco) => {
+    let grafico = bloco.querySelector('.vendas-grafico');
+    if (!grafico) {
+      bloco.insertAdjacentHTML('beforeend', '<svg class="vendas-grafico" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polygon class="vendas-grafico-area"></polygon><polyline class="vendas-grafico-linha"></polyline></svg>');
+      grafico = bloco.querySelector('.vendas-grafico');
+    }
+    grafico.hidden = maximo <= 0;
+    grafico.querySelector('.vendas-grafico-area').setAttribute('points', area);
+    grafico.querySelector('.vendas-grafico-linha').setAttribute('points', linha);
   });
 }
 
@@ -1805,6 +1845,7 @@ async function carregarSalario() {
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
+  desenharGraficoVendas();
   renderizarSalarioDias(salarioPorDia(lancamentos), hojeISO());
   exibirSalarioHoje();
 }
