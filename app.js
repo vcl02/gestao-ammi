@@ -1088,6 +1088,88 @@ document.addEventListener('keydown', (evento) => {
   }
 });
 
+// Calendário de Contas: este mês e os dois seguintes, numa faixa arrastável. Cada dia com conta ganha
+// bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia.
+const MESES_CALENDARIO = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+let contasCalendarioPorDia = new Map();
+
+function situacaoCalendario(ocorrencia, hoje) {
+  if (ocorrencia.paga) return 'paga';
+  return ocorrencia.data < hoje ? 'atrasada' : 'aberta';
+}
+
+function nomeOcorrenciaCalendario(ocorrencia) {
+  return ocorrencia.conta?.descricao ?? ocorrencia.titulo ?? 'Conta';
+}
+
+function renderizarCalendarioContas(ocorrencias, hoje) {
+  const calendario = document.getElementById('contas-calendario');
+  if (!calendario) return;
+  contasCalendarioPorDia = new Map();
+  ocorrencias.forEach((ocorrencia) => {
+    const lista = contasCalendarioPorDia.get(ocorrencia.data) ?? [];
+    lista.push({ nome: nomeOcorrenciaCalendario(ocorrencia), valor: valorExibidoOcorrencia(ocorrencia), situacao: situacaoCalendario(ocorrencia, hoje) });
+    contasCalendarioPorDia.set(ocorrencia.data, lista);
+  });
+  const [anoHoje, mesHoje] = hoje.split('-').map(Number);
+  let html = '';
+  for (let passo = 0; passo < 3; passo += 1) {
+    const ano = anoHoje + Math.floor((mesHoje - 1 + passo) / 12);
+    const mes = ((mesHoje - 1 + passo) % 12) + 1;
+    const diasNoMes = new Date(ano, mes, 0).getDate();
+    const primeiroDiaSemana = new Date(ano, mes - 1, 1).getDay();
+    let dias = '<span class="contas-calendario-vazio"></span>'.repeat(primeiroDiaSemana);
+    for (let dia = 1; dia <= diasNoMes; dia += 1) {
+      const data = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+      const contas = contasCalendarioPorDia.get(data) ?? [];
+      const bolinhas = contas.slice(0, 3).map((conta) => `<i class="contas-calendario-bolinha bolinha-${conta.situacao}"></i>`).join('');
+      const classes = ['contas-calendario-dia-botao'];
+      if (data === hoje) classes.push('contas-calendario-hoje');
+      if (contas.length) classes.push('contas-calendario-com-conta');
+      dias += `<button type="button" class="${classes.join(' ')}" data-data="${data}"><span>${dia}</span><span class="contas-calendario-bolinhas">${bolinhas}</span></button>`;
+    }
+    html += `<div class="contas-calendario-mes"><strong class="contas-calendario-titulo">${MESES_CALENDARIO[mes - 1]} ${ano}</strong>
+      <div class="contas-calendario-grade">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((letra) => `<span class="contas-calendario-semana">${letra}</span>`).join('')}${dias}</div></div>`;
+  }
+  calendario.innerHTML = html;
+  const selecionado = document.querySelector('.contas-calendario-selecionado')?.dataset.data;
+  mostrarDiaCalendarioContas(selecionado ?? hoje);
+}
+
+function mostrarDiaCalendarioContas(data) {
+  const detalhe = document.getElementById('contas-calendario-dia');
+  document.querySelectorAll('.contas-calendario-selecionado').forEach((dia) => dia.classList.remove('contas-calendario-selecionado'));
+  document.querySelector(`.contas-calendario-dia-botao[data-data="${data}"]`)?.classList.add('contas-calendario-selecionado');
+  const [ano, mes, dia] = data.split('-');
+  const contas = contasCalendarioPorDia.get(data) ?? [];
+  detalhe.replaceChildren();
+  const titulo = document.createElement('strong');
+  titulo.textContent = `${dia}/${mes}/${ano}`;
+  detalhe.append(titulo);
+  if (!contas.length) {
+    detalhe.append(' · Sem Contas');
+    return;
+  }
+  contas.forEach((conta) => {
+    const linha = document.createElement('span');
+    linha.className = `contas-calendario-linha linha-${conta.situacao}`;
+    linha.textContent = `${conta.nome} ${formatMoney(conta.valor)}`;
+    detalhe.append(linha);
+  });
+}
+
+{
+  const calendario = document.getElementById('contas-calendario');
+  const escolher = (evento) => {
+    const dia = evento.target.closest('.contas-calendario-dia-botao');
+    if (dia) mostrarDiaCalendarioContas(dia.dataset.data);
+  };
+  calendario?.addEventListener('click', escolher);
+  calendario?.addEventListener('mouseover', (evento) => {
+    if (window.matchMedia('(hover: hover)').matches) escolher(evento);
+  });
+}
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
@@ -2893,6 +2975,7 @@ async function carregarContasPagar() {
     hoje,
   })).sort((a, b) => a.data.localeCompare(b.data));
   atualizarPendencias('contas-pagar', pendenciasContasPagar(ocorrenciasResumoSemanal, emprestimoRows, hoje));
+  renderizarCalendarioContas(ocorrenciasResumoSemanal, hoje);
   const gruposSemanaTodos = agruparPorSemana(ocorrenciasResumoSemanal);
 
   function totalPendenteDaSemana(ano, mes, semana) {
@@ -4324,7 +4407,7 @@ function esconderItensQueNaoCabem(idFaixa) {
   atualizarFaixaArrastavel(idFaixa);
 }
 
-const FAIXAS_ARRASTAVEIS = ['contas-pagar-semanas-extras', 'fiado-devedores', 'salario-dias'];
+const FAIXAS_ARRASTAVEIS = ['contas-pagar-semanas-extras', 'fiado-devedores', 'salario-dias', 'contas-calendario'];
 
 // Arrastar com o mouse (o toque já rola sozinho): segura, arrasta e solta. Um arrasto não vira clique.
 function ligarArrastoDaFaixa(faixa) {

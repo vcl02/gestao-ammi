@@ -919,6 +919,109 @@ button[type="submit"]:disabled {
   0%, 40% { background: color-mix(in srgb, var(--primaria) 28%, transparent); }
 }
 
+/* Calendário de Contas: meses lado a lado numa faixa que se arrasta (encaixa mês a mês) */
+.contas-calendario {
+  display: flex;
+  gap: 24px;
+  padding: 8px 2px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.contas-calendario::-webkit-scrollbar {
+  display: none;
+}
+
+.contas-calendario-mes {
+  flex: 0 0 min(100%, 320px);
+  scroll-snap-align: start;
+}
+
+.contas-calendario-titulo {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.contas-calendario-grade {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.contas-calendario-semana {
+  font-size: 0.7rem;
+  color: var(--texto-suave);
+}
+
+.contas-calendario-dia-botao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 38px;
+  padding: 4px 0;
+  border: none;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.contas-calendario-com-conta {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.contas-calendario-hoje {
+  outline: 1.5px solid var(--primaria);
+}
+
+.contas-calendario-selecionado {
+  background: color-mix(in srgb, var(--primaria) 22%, transparent);
+}
+
+.contas-calendario-bolinhas {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+
+.contas-calendario-bolinha {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.bolinha-aberta { background: var(--primaria); }
+.bolinha-paga { background: var(--sucesso); }
+.bolinha-atrasada { background: var(--perigo); }
+
+.contas-calendario-dia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 2px 4px;
+  font-size: 0.9rem;
+}
+
+.contas-calendario-linha::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--primaria);
+}
+
+.linha-paga::before { background: var(--sucesso); }
+.linha-atrasada::before { background: var(--perigo); }
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
