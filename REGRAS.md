@@ -144,7 +144,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   valor "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
   Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
-  só as semanas, sem o "Pagos De ... No Mês" (que segue no celular).
+  só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
+  estende a projeção: depois da próxima, as semanas seguintes que têm conta
+  (até 8, "Em N Semanas", com o total em aberto de cada uma, sem desconto de
+  Saldo) lado a lado, só as que couberem na linha; a página de Contas usa
+  mais da largura da tela para caber mais semanas.
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à
   esquerda, a lista à esquerda (linhas separadas por traço, sem card em cada

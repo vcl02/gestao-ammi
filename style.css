@@ -1429,6 +1429,10 @@ input[readonly] {
 
 /* ===================== DESKTOP (a partir de 900px) ===================== */
 /* No celular estes elementos ficam escondidos ou "transparentes" */
+.contas-pagar-semanas-extras {
+  display: none;
+}
+
 .painel-titulo {
   display: none;
 }
@@ -1726,6 +1730,41 @@ input[readonly] {
     justify-content: flex-start;
     align-items: flex-end;
     gap: var(--espaco-item) 48px;
+  }
+
+  /* Contas: as semanas seguintes ficam numa faixa de uma linha só, que ocupa o resto do resumo;
+     as que não cabem descem para uma segunda linha escondida (overflow), sem espremer nada */
+  /* Contas usa mais da largura da tela, para caber mais semanas na projeção */
+  .grade-desktop #view-contas-pagar:not([hidden]) {
+    max-width: min(1600px, 92vw);
+  }
+
+  .grade-desktop #view-contas-pagar .saldo-semanas {
+    gap: var(--espaco-item) 40px;
+  }
+
+  .grade-desktop #view-contas-pagar .saldo-semana-item + .saldo-semana-item {
+    padding-left: 40px;
+  }
+
+  .grade-desktop .contas-pagar-semanas-extras {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0 40px;
+    min-width: 0;
+    height: 56px;
+    overflow: hidden;
+  }
+
+  .grade-desktop .contas-pagar-semanas-extras:empty {
+    display: none;
+  }
+
+  .grade-desktop .contas-pagar-semanas-extras .saldo-semana-item {
+    padding-left: 40px;
+    border-left: 1px solid var(--borda);
   }
 
   .grade-desktop .saldo-semana-item {
