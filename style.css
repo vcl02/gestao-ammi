@@ -448,6 +448,26 @@ button[type="submit"]:disabled {
   margin-bottom: var(--espaco-bloco);
 }
 
+.cabecalho-logo {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.cabecalho-logo-celular {
+  margin-right: auto;
+}
+
+.cabecalho-logo-botao {
+  flex-shrink: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
 .login-logo {
   width: 48px;
   height: 48px;
@@ -1540,6 +1560,12 @@ input[readonly] {
   }
 
   /* Cabeçalho fixo no topo de todas as telas: resumos à esquerda, abas no meio, ações à direita */
+  .desktop-cabecalho .cabecalho-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
   .desktop-cabecalho {
     position: sticky;
     top: 0;
