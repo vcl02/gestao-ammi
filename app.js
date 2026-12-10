@@ -2629,10 +2629,10 @@ async function carregarContasPagar() {
     : rotuloDistanciaSemana(semanaAtual.saltos);
   contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
 
-  // Desktop: projeção das semanas seguintes com conta, depois da próxima (até 8; o CSS mostra as que couberem).
+  // Projeção das semanas seguintes com conta, depois da próxima (até 26), numa faixa que se arrasta.
   const semanasExtras = [];
   let semanaAnterior = proximaSemana;
-  while (semanasExtras.length < 8 && semanaAnterior.total > 0) {
+  while (semanasExtras.length < 26 && semanaAnterior.total > 0) {
     const seguinte = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAnterior.dataRef).data, semanaAnterior.saltos + 1);
     if (seguinte.total <= 0) break;
     semanasExtras.push(seguinte);
@@ -3630,23 +3630,67 @@ function destacarPrimeiraSemanaPendente() {
 }
 
 function esconderSemanasExtrasQueNaoCabem() {
-  esconderItensQueNaoCabem('contas-pagar-semanas-extras');
+  atualizarFaixaArrastavel('contas-pagar-semanas-extras');
 }
 
-// Faixa de uma linha só (semanas de Contas, devedores do Fiado): esconde o que desceu de linha.
-function esconderItensQueNaoCabem(idFaixa) {
-  const itens = [...document.querySelectorAll(`#${idFaixa} > .saldo-semana-item`)];
-  itens.forEach((item) => { item.hidden = false; });
-  // Na mesma linha os itens ficam alinhados por baixo; o que desceu de linha tem a base mais abaixo.
-  const base = (item) => item.offsetTop + item.offsetHeight;
-  const primeiraBase = itens[0] ? base(itens[0]) : 0;
-  itens.forEach((item) => { item.hidden = base(item) > primeiraBase + 1; });
+// Faixas do resumo (semanas de Contas, devedores do Fiado, dias do Salário): mostram todos os itens
+// numa linha que se arrasta para o lado (dedo no celular, mouse no computador). As bordas esmaecem
+// quando há mais itens daquele lado.
+function atualizarFaixaArrastavel(idFaixa) {
+  const faixa = document.getElementById(idFaixa);
+  if (!faixa) return;
+  const fim = faixa.scrollWidth - faixa.clientWidth;
+  faixa.classList.toggle('faixa-mais-esquerda', faixa.scrollLeft > 2);
+  faixa.classList.toggle('faixa-mais-direita', fim - faixa.scrollLeft > 2);
 }
-window.addEventListener('resize', () => {
-  esconderSemanasExtrasQueNaoCabem();
-  esconderItensQueNaoCabem('fiado-devedores');
-  esconderItensQueNaoCabem('salario-dias');
+function esconderItensQueNaoCabem(idFaixa) {
+  atualizarFaixaArrastavel(idFaixa);
+}
+
+const FAIXAS_ARRASTAVEIS = ['contas-pagar-semanas-extras', 'fiado-devedores', 'salario-dias'];
+
+// Arrastar com o mouse (o toque já rola sozinho): segura, arrasta e solta. Um arrasto não vira clique.
+function ligarArrastoDaFaixa(faixa) {
+  let inicio = null;
+  let arrastou = false;
+  faixa.addEventListener('scroll', () => atualizarFaixaArrastavel(faixa.id), { passive: true });
+  faixa.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    inicio = { x: e.clientX, scroll: faixa.scrollLeft };
+    arrastou = false;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!inicio) return;
+    const delta = e.clientX - inicio.x;
+    if (!arrastou && Math.abs(delta) < 4) return;
+    if (!arrastou) {
+      arrastou = true;
+      faixa.classList.add('faixa-arrastando');
+    }
+    faixa.scrollLeft = inicio.scroll - delta;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!inicio) return;
+    inicio = null;
+    faixa.classList.remove('faixa-arrastando');
+  });
+  faixa.addEventListener('click', (e) => {
+    if (arrastou) { e.preventDefault(); e.stopPropagation(); arrastou = false; }
+  }, true);
+  // Roda do mouse na vertical também anda a faixa para o lado.
+  faixa.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || faixa.scrollWidth <= faixa.clientWidth) return;
+    const fim = faixa.scrollWidth - faixa.clientWidth;
+    if ((e.deltaY > 0 && faixa.scrollLeft >= fim - 1) || (e.deltaY < 0 && faixa.scrollLeft <= 0)) return;
+    e.preventDefault();
+    faixa.scrollLeft += e.deltaY;
+  }, { passive: false });
+}
+FAIXAS_ARRASTAVEIS.forEach((id) => {
+  const faixa = document.getElementById(id);
+  if (faixa) ligarArrastoDaFaixa(faixa);
 });
+window.addEventListener('resize', () => FAIXAS_ARRASTAVEIS.forEach(atualizarFaixaArrastavel));
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.

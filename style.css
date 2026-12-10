@@ -562,6 +562,7 @@ button[type="submit"]:disabled {
 .saldo-semanas {
   display: flex;
   flex-wrap: wrap;
+  max-width: 100%;
   justify-content: center;
   align-items: baseline;
   gap: var(--espaco-item) var(--espaco-secao);
@@ -1506,8 +1507,64 @@ input[readonly] {
 
 /* ===================== DESKTOP (a partir de 900px) ===================== */
 /* No celular estes elementos ficam escondidos ou "transparentes" */
+/* Faixa do resumo que se arrasta para o lado (semanas de Contas, devedores do Fiado, dias do
+   Salário). No celular fica numa linha própria, abaixo dos valores; no desktop, ao lado deles.
+   As bordas esmaecem quando há mais itens daquele lado. */
 .contas-pagar-semanas-extras {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0 var(--espaco-secao);
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--espaco-item);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  --fade-esquerda: 0px;
+  --fade-direita: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-esquerda), #000 calc(100% - var(--fade-direita)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-esquerda), #000 calc(100% - var(--fade-direita)), transparent);
+}
+
+.contas-pagar-semanas-extras::-webkit-scrollbar {
   display: none;
+}
+
+.contas-pagar-semanas-extras:empty {
+  display: none;
+}
+
+.contas-pagar-semanas-extras.faixa-mais-esquerda {
+  --fade-esquerda: 48px;
+}
+
+.contas-pagar-semanas-extras.faixa-mais-direita {
+  --fade-direita: 64px;
+}
+
+.contas-pagar-semanas-extras.faixa-arrastando {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.contas-pagar-semanas-extras > .saldo-semana-item {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+.contas-pagar-semanas-extras > .saldo-semana-item + .saldo-semana-item {
+  padding-left: var(--espaco-secao);
+  border-left: 1px solid var(--borda);
+}
+
+.contas-pagar-semanas-extras .saldo-rotulo {
+  white-space: nowrap;
 }
 
 .painel-titulo {
@@ -1831,16 +1888,15 @@ input[readonly] {
   }
 
   .grade-desktop .contas-pagar-semanas-extras {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    flex: 1 1 0;
     gap: 0 40px;
-    min-width: 0;
+    margin-top: 0;
   }
 
-  .grade-desktop .contas-pagar-semanas-extras:empty {
-    display: none;
+  /* No desktop a faixa fica na mesma linha dos valores e ocupa o resto do resumo */
+  .grade-desktop .painel > .saldo-bloco > .saldo-semanas {
+    flex-wrap: nowrap;
+    align-self: stretch;
   }
 
   /* Etiqueta "−R$ X Da Sobra": na mesma linha do rótulo (ao lado dele), para não mudar a altura
@@ -1878,7 +1934,7 @@ input[readonly] {
     font-size: 36px;
   }
 
-  .grade-desktop .contas-pagar-semanas-extras .saldo-semana-item {
+  .grade-desktop .contas-pagar-semanas-extras > .saldo-semana-item {
     padding-left: 40px;
     border-left: 1px solid var(--borda);
   }
