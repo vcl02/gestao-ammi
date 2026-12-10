@@ -141,7 +141,7 @@ desktop). O número vermelho é a soma do que pede ação de alguém; sem nada
 pendente, o número some. O toque abre a lista, na ordem dos painéis, e cada
 item leva ao módulo (no desktop, rola até o painel):
 
-- **Fiado:** *N Pix Para Conferir*, os Pix que esperam Abater, Não É Venda ou Ignorar.
+- **Fiado:** *N Pix Para Conferir*, os Pix que esperam Abater, Não É Venda ou É Venda.
 - **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
   não pagas (inclui Empréstimo e Cartão vencidos), e *Empréstimo Sem Data*,
   quando um crédito novo do extrato ainda espera a data.
@@ -1363,7 +1363,7 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 - **Não deve** (saldo zero ou crédito): a partir de 10/12/2026 15:45, também
   fica para conferir (como abaixo), qualquer valor, para poder ser marcado
   **Não É Venda** (ex.: a metade da Internet que a Bruna manda); compra por Pix
-  é só tocar Ignorar. Antes disso, era ignorado.
+  é só tocar É Venda. Antes disso, era ignorado.
 - **Quitou exato**: vira pagamento sozinho, descrição `Pagamento` (o ✓ é
   que mostra que veio do Pix).
 - **Qualquer outro valor** (redondo ou com centavos, ex.: 10,00 ou 22,50) que
@@ -1371,7 +1371,7 @@ foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
   `fiado_pix_pendentes` e aparece no Fiado como *Pix de Fulana · é pagamento
   do fiado?*, com **Abater** (grava o pagamento), **Não É Venda** (não abate
   e tira o valor das vendas do dia, ver [Pix que não são venda](#pagamentos-e-vendas-automáticos);
-  ex.: a metade da Internet que a Bruna manda) e **Ignorar** (não volta a
+  ex.: a metade da Internet que a Bruna manda) e **É Venda** (antes *Ignorar*; não volta a
   aparecer; o valor continua nas vendas, como uma compra por Pix).
 
 O pagamento que veio de Pix guarda `origem = 'pix:<id do extrato>'` (índice

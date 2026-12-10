@@ -1054,7 +1054,7 @@ const pendenciasPorModulo = new Map();
 const pendenciasJanelaElemento = document.getElementById('pendencias-janela');
 const pendenciasListaElemento = document.getElementById('pendencias-lista');
 
-// Pix do Fiado que esperam Abater ou Ignorar.
+// Pix do Fiado que esperam Abater, Não É Venda ou É Venda.
 function pendenciasFiado(pixPendentes) {
   const quantidade = pixPendentes.length;
   return quantidade ? [{ quantidade, texto: `${quantidade} Pix Para Conferir` }] : [];
@@ -3116,7 +3116,7 @@ async function carregarFiado() {
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
 }
 
-// Lista os Pix que esperam confirmação, com os botões Abater, Ignorar e Não É Venda.
+// Lista os Pix que esperam confirmação, com os botões Abater, É Venda e Não É Venda.
 function exibirPixPendentesFiado(pendentes) {
   atualizarPendencias('fiado', pendenciasFiado(pendentes));
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
@@ -3129,7 +3129,7 @@ function exibirPixPendentesFiado(pendentes) {
       <span class="lancamento-valor positivo">${formatMoney(pix.valor)}</span>
       <div class="fiado-pix-pendente-botoes">
         <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="nao_venda">Não É Venda</button>
-        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="ignorado">Ignorar</button>
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="ignorado">É Venda</button>
         <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
       </div>
     </li>
@@ -3137,7 +3137,7 @@ function exibirPixPendentesFiado(pendentes) {
 }
 
 // Abater grava o pagamento (com a origem do Pix, que dá o ✓) e marca o Pix como confirmado;
-// Ignorar só marca, para ele não voltar a aparecer; Não É Venda marca e, na próxima leitura
+// É Venda (situação ignorado) só marca, para ele não voltar a aparecer; Não É Venda marca e, na próxima leitura
 // da InfinitePay, tira o valor das vendas do dia.
 fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
   const botao = e.target.closest('.fiado-pix-abater-botao, .fiado-pix-ignorar-botao');
