@@ -134,6 +134,20 @@ de Contas a Pagar), e o formulário ocupa também a linha que era das abas.
 Em todos os formulários dos painéis a ordem dos campos começa por **Valor** e
 **Descrição**; Data (ou Parcelas e datas, em Contas a Pagar) vem depois.
 
+### Pendências
+
+Um **sininho** fica ao lado do Atualizar (na Home do celular e no topo do
+desktop). O número vermelho é a soma do que pede ação de alguém; sem nada
+pendente, o número some. O toque abre a lista, na ordem dos painéis, e cada
+item leva ao módulo (no desktop, rola até o painel):
+
+- **Fiado:** *N Pix Para Conferir*, os Pix que esperam Abater ou Ignorar.
+- **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
+  não pagas (inclui Empréstimo e Cartão vencidos), e *Empréstimo Sem Data*,
+  quando um crédito novo do extrato ainda espera a data.
+
+Cada módulo atualiza as suas ao carregar; o sininho só lê, não grava nada.
+
 ### Aplicação instalável
 
 O sistema pode ser instalado pelo Chrome como aplicativo. A instalação usa o
