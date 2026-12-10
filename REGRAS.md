@@ -132,6 +132,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 - **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
   à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
   escolha fica salva no aparelho (localStorage `inicioVisao`).
+- **Barrinha nos cards de Contas e Salário** (Início/Home): linha fina na cor do
+  módulo, sem texto. Contas = quanto da semana em destaque já está coberto
+  (cheia com Tudo Coberto); Salário = pago hoje ÷ (pago hoje + falta pagar).
+  Some quando não há o que medir.
 - **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
@@ -167,6 +171,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
 
+**Números que contam:** nos cards do Início/Home e nos blocos da InfinitePay,
+quando o valor muda ele sobe ou desce até o novo (~0,6 s) e brilha verde (subiu)
+ou vermelho (desceu). Só nesses elementos de exibição (ninguém lê o texto deles);
+desligado para quem pede menos movimento.
+
 **Tema claro/escuro:** chavinha antes do olhinho (Home do celular e cabeçalho do
 desktop). Escuro (padrão) = bolinha roxa à direita com a lua; claro = bolinha
 amarela à esquerda com o sol, deslizando com animação. Só troca as cores (tokens
@@ -177,6 +186,20 @@ no `<head>` antes de pintar, sem piscar.
 desliza para a direita (View Transitions do navegador). No desktop é só um deslize
 curto com esmaecer e o cabeçalho fica parado. Sem suporte ou com menos movimento,
 troca direto.
+
+**Puxar para atualizar (celular):** na Home, com a tela no topo, puxar para baixo
+desce o logo girando; soltando depois de ~70px aperta o mesmo botão Atualizar (sem
+consulta extra à InfinitePay; nada acontece se já estiver atualizando). O logo gira
+até o Atualizar terminar. O recarregar nativo do navegador fica desligado na Home.
+
+**Mini gráfico de Vendas:** o bloco Vendas tem a linha das vendas dos últimos 7
+dias (soma de `venda_base` do Salário por dia; hoje = líquido da InfinitePay
+quando já chegou). Só desenho, sem números; no desktop fica de fundo, apagado. O
+olhinho esconde o gráfico.
+
+**Esqueleto:** número ainda carregando ("…") aparece como bloco cinza pulsando
+do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
+módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
