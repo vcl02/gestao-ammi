@@ -1128,15 +1128,6 @@ pendenciasListaElemento.addEventListener('click', (e) => {
   window.scrollTo(0, 0);
 });
 
-// Desktop: o botão Novo Lançamento mostra ou esconde o formulário de Caixa Casa e Gastos Pessoais.
-document.querySelectorAll('.formulario-abrir-botao').forEach((botao) => {
-  botao.addEventListener('click', () => {
-    const aberto = document.getElementById(botao.getAttribute('aria-controls')).classList.toggle('formulario-aberto');
-    botao.setAttribute('aria-expanded', String(aberto));
-    botao.textContent = aberto ? 'Fechar' : 'Novo Lançamento';
-  });
-});
-
 // ===================== CAIXA CASA =====================
 
 const caixaCasaSaldoAposAluguelElemento = document.getElementById('caixa-casa-saldo-apos-aluguel');
@@ -4194,12 +4185,6 @@ function executarTestes() {
     atualizarPendencias('fiado', []);
     atualizarPendencias('contas-pagar', []);
     igual(document.querySelector('.pendencias-numero').hidden, true);
-  });
-  teste('Interface — Caixa Casa e Gastos Pessoais têm o botão Novo Lançamento logo antes do formulário', () => {
-    ['caixa-casa-formulario', 'salario-pagamento-formulario'].forEach((id) => {
-      const botao = document.getElementById(id).previousElementSibling;
-      igual(botao.classList.contains('formulario-abrir-botao') && botao.getAttribute('aria-controls') === id, true);
-    });
   });
   teste('Interface — desktop tem abas na ordem dos painéis e o Início com um card por módulo', () => {
     const ordem = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];

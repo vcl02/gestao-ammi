@@ -134,10 +134,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   cada um na cor do módulo, com os mesmos números que o módulo mostra no topo
   (Fiado: total e devedores; Caixa Casa: após aluguel e total; Contas: esta
   semana e a próxima; Gastos Pessoais: devido e pago hoje), sem cálculo novo.
-  Clicar num card ou numa aba mostra só aquele módulo, numa coluna central.
-  Em Caixa Casa e Gastos Pessoais o formulário fica atrás do botão **Novo
-  Lançamento** (que vira *Fechar*), exceto quando o aviso amarelo do Salário
-  está à vista; no celular os formulários aparecem sempre.
+  Clicar num card ou numa aba mostra só aquele módulo, numa coluna central,
+  com o formulário sempre aberto.
 
 Cada módulo empilha título, saldo, formulário e lista; cada formulário tem a
 altura do próprio conteúdo (o Salvar vem logo depois do último campo). Nenhum

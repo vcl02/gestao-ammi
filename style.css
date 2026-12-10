@@ -1408,7 +1408,6 @@ input[readonly] {
 .desktop-logout,
 .desktop-atualizar,
 .desktop-pendencias,
-.formulario-abrir-botao,
 .infinitepay-blocos-desktop {
   display: none;
 }
@@ -1617,30 +1616,6 @@ input[readonly] {
   .inicio-card-detalhe {
     font-size: var(--fonte-rotulo);
     color: var(--texto-suave);
-  }
-
-  /* Caixa Casa e Gastos Pessoais: formulário atrás do botão Novo Lançamento. O aviso amarelo do
-     Salário (dentro do formulário) mantém o formulário à vista. */
-  .formulario-abrir-botao {
-    display: block;
-    width: 100%;
-    padding: var(--espaco-linha);
-    border: 1px dashed var(--borda);
-    border-radius: var(--raio-pequeno);
-    background: none;
-    color: var(--primaria-clara);
-    font-family: inherit;
-    font-size: var(--fonte-texto);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .formulario-abrir-botao:hover {
-    border-color: var(--primaria);
-  }
-
-  .formulario-recolhivel:not(.formulario-aberto):not(:has(.salario-hoje-aviso:not([hidden]))) {
-    display: none;
   }
 
   .infinitepay-blocos-desktop {
