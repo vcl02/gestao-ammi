@@ -207,6 +207,11 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Vibração (celular):** toque curto ao trocar de tela, nas chavinhas (tema,
+olhinho, Blocos/Lista) e ao salvar; toque quando o puxar para atualizar passa do
+ponto; dois toques quando aparece erro. Só em tela de toque e onde o navegador
+permite (Android sim; iPhone não vibra por site).
+
 **Tremidinha no erro:** quando aparece a mensagem de erro de um formulário
 (ids `*-erro`), o formulário treme de leve; campo obrigatório vazio treme e fica
 com borda vermelha até ser editado. Vale no celular e no desktop.

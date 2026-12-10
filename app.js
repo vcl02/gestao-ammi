@@ -3782,6 +3782,24 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Vibração no celular (onde o navegador permite; o iPhone ignora): toque curto ao trocar de tela, nas
+// chavinhas e ao salvar; toque quando o puxar para atualizar passa do ponto; dois toques num erro.
+function vibrar(padrao) {
+  if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(padrao);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-nav], .inicio-visao-botao, .tema-botao, .olho-botao')) vibrar(8);
+});
+document.addEventListener('submit', () => vibrar(12), true);
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const alvo = mudanca.target;
+    if (alvo.matches('[id$="-erro"]') && !alvo.hidden) vibrar([30, 40, 30]);
+    if (alvo.classList.contains('puxar-atualizar') && alvo.classList.contains('puxar-pronto')
+      && !(mudanca.oldValue || '').includes('puxar-pronto')) vibrar(10);
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'], attributeOldValue: true });
+
 // Tremidinha no erro: quando a mensagem de erro de um formulário aparece, o formulário treme de leve;
 // campo obrigatório vazio (validação do navegador) treme e fica com a borda vermelha até ser editado.
 function tremer(elemento) {
