@@ -611,7 +611,7 @@ function renderizarItemDividaOcorrencia({ data, valor, titulo }, hoje = hojeISO(
 
 // Bloco do Cartão nas Ocorrências: só leitura, com a fatura em aberto da
 // InfinitePay. `cartao` é a resposta da função (ok, cache ou um erro).
-// Não abre nem fecha: o título já traz o valor e a linha de baixo, o vencimento.
+// Não abre nem fecha: tudo numa linha só (título, vencimento e valor).
 function renderizarCartaoCredito(cartao) {
   const temValor = typeof cartao?.valor === 'number';
   let detalhe;
@@ -623,10 +623,9 @@ function renderizarCartaoCredito(cartao) {
   return `
     <li class="semana-grupo cartao-credito-grupo divida-somente-leitura">
       <div class="semana-grupo-titulo cartao-credito-titulo">
-        <span>Cartão de Crédito</span>
+        <span>Cartão de Crédito <span class="lancamento-data cartao-credito-detalhe${temValor && cartao.estado !== 'ok' ? ' cartao-credito-antigo' : ''}">${detalhe}</span></span>
         <span class="semana-grupo-total">${valor}</span>
       </div>
-      <span class="lancamento-data cartao-credito-detalhe${temValor && cartao.estado !== 'ok' ? ' cartao-credito-antigo' : ''}">${detalhe}</span>
     </li>`;
 }
 

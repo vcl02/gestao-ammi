@@ -1290,8 +1290,8 @@ São Paulo:
 O Cartão de Crédito aparece **sempre** em um bloco próprio na seção
 Empréstimo, Cartão e Roberta, em primeiro (antes do Empréstimo), e é **só leitura**: o valor e o vencimento vêm da
 InfinitePay, sem botões, lápis ou checkbox no app. Não entra no resumo mensal.
-O bloco **não abre nem fecha**: o título mostra o valor da fatura e a linha de
-baixo, o vencimento (ou o aviso de leitura antiga/erro).
+O bloco **não abre nem fecha** e fica todo numa linha só: título, vencimento
+(ou o aviso de leitura antiga/erro) e o valor da fatura.
 
 A Edge Function `infinitepay-saldo` consulta `/api/credit/summary` com o mesmo
 token do saldo e usa a fatura em aberto:
