@@ -132,6 +132,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 - **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
   à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
   escolha fica salva no aparelho (localStorage `inicioVisao`).
+- **Toque longo no card** (celular e desktop, segurando ~0,45 s): abre por cima
+  uma prévia com o resumo do módulo (o mesmo bloco do topo dele) e o botão Abrir;
+  tocar fora fecha. Toque normal continua abrindo o módulo.
 - **Saudação:** acima dos cards, à esquerda do seletor (celular e desktop):
   "Bom Dia / Boa Tarde / Boa Noite, Isabella" (5h–12h, 12h–18h, resto; horário de
   São Paulo) e a data ("Quinta, 10 De Dezembro"). Atualiza a cada minuto.

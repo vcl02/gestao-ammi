@@ -3800,6 +3800,67 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Toque longo (ou clique segurado no desktop) num card do Início/Home: abre por cima uma prévia com o
+// resumo do módulo (o mesmo bloco do topo dele, copiado), sem sair da tela. "Abrir" leva ao módulo.
+const VIEW_POR_MODULO = { fiado: 'view-fiado', 'caixa-casa': 'view-caixa-casa', 'contas-pagar': 'view-contas-pagar', salario: 'view-salario' };
+const TITULO_POR_MODULO = { fiado: 'Fiado', 'caixa-casa': 'Caixa Casa', 'contas-pagar': 'Contas', salario: 'Salário' };
+function abrirPreviaModulo(modulo) {
+  let janela = document.getElementById('previa-modulo');
+  if (!janela) {
+    janela = document.createElement('dialog');
+    janela.id = 'previa-modulo';
+    janela.className = 'previa-modulo';
+    janela.innerHTML = '<div class="previa-modulo-topo"><strong class="previa-modulo-titulo"></strong><button type="button" class="previa-modulo-abrir">Abrir</button></div><div class="previa-modulo-corpo"></div>';
+    janela.addEventListener('click', (e) => { if (e.target === janela) janela.close(); });
+    janela.querySelector('.previa-modulo-abrir').addEventListener('click', () => {
+      janela.close();
+      navegarPara(janela.dataset.modulo);
+    });
+    document.body.appendChild(janela);
+  }
+  const resumo = document.querySelector(`#${VIEW_POR_MODULO[modulo]} .saldo-bloco`);
+  if (!resumo) return;
+  const copia = resumo.cloneNode(true);
+  copia.querySelectorAll('[id]').forEach((elemento) => elemento.removeAttribute('id'));
+  janela.dataset.modulo = modulo;
+  janela.querySelector('.previa-modulo-titulo').textContent = TITULO_POR_MODULO[modulo];
+  janela.querySelector('.previa-modulo-corpo').replaceChildren(copia);
+  janela.showModal();
+}
+(function ligarToqueLongoNosCards() {
+  let timer = null;
+  let segurou = false;
+  let inicio = null;
+  document.addEventListener('pointerdown', (e) => {
+    const card = e.target.closest('.inicio-card[data-nav], .menu-opcao[data-nav]');
+    if (!card || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    segurou = false;
+    inicio = { x: e.clientX, y: e.clientY };
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      segurou = true;
+      if (navigator.vibrate && e.pointerType !== 'mouse') navigator.vibrate(12);
+      abrirPreviaModulo(card.dataset.nav);
+    }, 450);
+  });
+  const cancelar = () => clearTimeout(timer);
+  document.addEventListener('pointerup', cancelar);
+  document.addEventListener('pointercancel', cancelar);
+  document.addEventListener('pointermove', (e) => {
+    if (inicio && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) > 10) cancelar();
+  });
+  // Depois de segurar, o clique que vem ao soltar não abre o módulo.
+  document.addEventListener('click', (e) => {
+    if (!segurou || !e.target.closest('.inicio-card[data-nav], .menu-opcao[data-nav]')) return;
+    segurou = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('.inicio-card[data-nav], .menu-opcao[data-nav]')) e.preventDefault();
+  });
+}());
+
 // Confete: chuva curta de papeizinhos coloridos (cor do módulo + roxo e verde) quando algo zera:
 // semana de Contas toda coberta, Caixa Casa bate o aluguel, Salário do dia todo pago ou um devedor
 // quita o Fiado. Só a partir da segunda leitura (nunca ao abrir o app) e sem movimento reduzido.
