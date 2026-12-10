@@ -133,8 +133,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   Atualizar e Sair à direita. O **Início** tem um card clicável por módulo,
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
-  Contas: a primeira semana com valor, esta ou a próxima, com o rótulo
-  dela; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
+  Contas: "A Partir De" e a data da primeira conta sem dinheiro, isto é, a
+  primeira em aberto, na ordem da data, cuja soma com as anteriores passa do
+  Saldo InfinitePay mais o A Receber até o vencimento dela, a mesma conta do
+  ✅ do módulo, só que olhando todas as contas geradas e não só a semana; com
+  tudo coberto, "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
   Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular).
