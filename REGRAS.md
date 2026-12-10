@@ -182,6 +182,11 @@ amarela à esquerda com o sol, deslizando com animação. Só troca as cores (to
 do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
 no `<head>` antes de pintar, sem piscar.
 
+**Transição entre telas:** abrir um módulo desliza da direita; voltar ao Início
+desliza para a direita (View Transitions do navegador). No desktop é só um deslize
+curto com esmaecer e o cabeçalho fica parado. Sem suporte ou com menos movimento,
+troca direto.
+
 **Puxar para atualizar (celular):** na Home, com a tela no topo, puxar para baixo
 desce o logo girando; soltando depois de ~70px aperta o mesmo botão Atualizar (sem
 consulta extra à InfinitePay; nada acontece se já estiver atualizando). O logo gira
