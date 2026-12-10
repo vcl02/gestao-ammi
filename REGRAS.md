@@ -134,8 +134,13 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   cada um na cor do módulo, com os mesmos números que o módulo mostra no topo
   (Fiado: total e devedores; Caixa Casa: após aluguel e total; Contas: esta
   semana e a próxima; Gastos Pessoais: devido e pago hoje), sem cálculo novo.
-  Clicar num card ou numa aba mostra só aquele módulo, numa coluna central,
-  com o formulário sempre aberto.
+  Clicar num card ou numa aba mostra só aquele módulo como página: título com
+  o ícone na cor do módulo, o resumo com os números grandes alinhados à
+  esquerda, a lista à esquerda (linhas separadas por traço, sem card em cada
+  item) e o formulário, sempre aberto, à direita, acompanhando a rolagem. No
+  desktop, o seletor do formulário (Venda/Pagamento, Repetir/Dividir/Mensal)
+  fica largo no topo do formulário, acima do Valor; no celular segue pequeno
+  no canto.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
 (`fiado`, `caixa-casa`, `contas`, `gastos`; a Home fica sem nada), no celular e

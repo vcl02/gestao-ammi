@@ -1630,17 +1630,30 @@ input[readonly] {
     padding: var(--espaco-item) var(--espaco-pagina);
   }
 
-  /* Módulo da aba atual: uma coluna centralizada que empilha título, saldo, formulário e lista */
+  /* Módulo da aba atual: página aberta, sem cara de card. Título e resumo em cima
+     ocupando a largura toda; embaixo, a lista à esquerda e o formulário fixo à direita.
+     Cada módulo tem a sua cor (--cor-modulo), a mesma do card no Início. */
   .grade-desktop .painel:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espaco-pagina);
-    max-width: 820px;
-    margin: 40px auto 0;
-    padding: 0 32px;
+    --cor-modulo: var(--primaria);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-areas:
+      "titulo titulo"
+      "resumo resumo"
+      "lista formulario";
+    align-items: start;
+    gap: 0 40px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 32px 0;
   }
 
+  #view-caixa-casa { --cor-modulo: var(--sucesso); }
+  #view-contas-pagar { --cor-modulo: var(--alerta); }
+  #view-salario { --cor-modulo: var(--primaria-clara); }
+
   .grade-desktop .painel > * {
+    grid-area: lista;
     margin-top: 0;
     margin-bottom: 0;
   }
@@ -1650,11 +1663,207 @@ input[readonly] {
   }
 
   .grade-desktop .painel .painel-titulo {
-    display: block;
+    grid-area: titulo;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 var(--espaco-secao);
     font-size: 28px;
     letter-spacing: -0.02em;
-    margin: 0;
     text-align: left;
+  }
+
+  .painel-titulo-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--raio-grande);
+    background: color-mix(in srgb, var(--cor-modulo) 18%, transparent);
+    color: var(--cor-modulo);
+  }
+
+  /* Resumo: números soltos na página, alinhados à esquerda, com um brilho da cor do módulo */
+  .grade-desktop .painel > .saldo-bloco {
+    grid-area: resumo;
+    align-items: flex-start;
+    min-height: 0;
+    margin-bottom: 32px;
+    padding: 28px 32px;
+    border: 1px solid color-mix(in srgb, var(--cor-modulo) 22%, var(--borda));
+    border-radius: 20px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--cor-modulo) 14%, transparent), transparent 60%);
+    box-shadow: none;
+  }
+
+  .grade-desktop .saldo-semanas {
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: var(--espaco-item) 48px;
+  }
+
+  .grade-desktop .saldo-semana-item {
+    align-items: flex-start;
+  }
+
+  .grade-desktop .saldo-semana-item + .saldo-semana-item {
+    padding-left: 48px;
+    border-left: 1px solid var(--borda);
+  }
+
+  .grade-desktop .saldo-valor {
+    font-size: 48px;
+    letter-spacing: -0.03em;
+  }
+
+  .grade-desktop .saldo-valor-secundario {
+    font-size: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  /* Formulário: painel fino à direita que acompanha a rolagem */
+  .grade-desktop .painel > form.bloco,
+  .grade-desktop .painel > .abas-paineis {
+    grid-area: formulario;
+    position: sticky;
+    top: 110px;
+  }
+
+  .grade-desktop .painel .bloco {
+    border: 1px solid var(--borda);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--fundo-bloco) 60%, transparent);
+    box-shadow: none;
+  }
+
+  .grade-desktop .painel input[type="text"],
+  .grade-desktop .painel input[type="date"],
+  .grade-desktop .painel select {
+    background: var(--fundo);
+  }
+
+  /* Listas: títulos de seção como cabeçalho com linha, e linhas de tabela no lugar de cards */
+  .grade-desktop .lista-grupo {
+    gap: 32px;
+  }
+
+  .grade-desktop .lista > summary {
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--borda);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: var(--fonte-pequena);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .grade-desktop .lista .lancamentos {
+    gap: 0;
+    margin-top: 0;
+  }
+
+  .grade-desktop .painel .lancamento-item,
+  .grade-desktop .fiado-pessoa-details {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, transparent);
+  }
+
+  .grade-desktop .painel .lancamento-item {
+    padding: 14px var(--espaco-item);
+    transition: background var(--duracao-rapida) ease;
+  }
+
+  .grade-desktop .painel .lancamento-item:hover,
+  .grade-desktop .fiado-pessoa-summary:hover {
+    background: color-mix(in srgb, var(--fundo-bloco) 70%, transparent);
+  }
+
+  .grade-desktop .painel .lancamento-atrasada {
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, transparent);
+    box-shadow: inset 3px 0 0 var(--perigo);
+  }
+
+  .grade-desktop .fiado-pessoa-summary {
+    padding: 16px var(--espaco-item);
+    border-radius: var(--raio-pequeno);
+    transition: background var(--duracao-rapida) ease;
+  }
+
+  .grade-desktop .fiado-pessoa-nome {
+    font-size: var(--fonte-base);
+    font-weight: 600;
+  }
+
+  /* Lançamentos de uma pessoa: recuados, sob uma linha da cor do módulo */
+  .grade-desktop .fiado-pessoa-details .lancamentos {
+    margin: 0 0 var(--espaco-pagina) var(--espaco-item);
+    padding: 0;
+    border-left: 2px solid color-mix(in srgb, var(--cor-modulo) 50%, transparent);
+  }
+
+  .grade-desktop .fiado-pessoa-details .lancamento-item {
+    padding-left: var(--espaco-pagina);
+  }
+
+  .grade-desktop .fiado-pessoa-details .lancamento-item:last-child {
+    border-bottom: 0;
+  }
+
+  .grade-desktop #fiado-lista-pessoas .semana-grupo + .semana-grupo {
+    margin-top: 0;
+  }
+
+  /* Seletor (Venda/Pagamento, Repetir/Dividir/Mensal): sai do canto e vira um
+     seletor largo no topo do formulário, acima do Valor */
+  .grade-desktop .rotulo-com-alternador {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--espaco-bloco);
+  }
+
+  .grade-desktop .alternador-mini {
+    position: relative;
+    top: auto;
+    right: auto;
+    padding: var(--espaco-minimo);
+  }
+
+  .grade-desktop .alternador-mini label {
+    padding: var(--espaco-linha) var(--espaco-item);
+    font-size: var(--fonte-texto);
+  }
+
+  .grade-desktop .alternador-mini .alternador-indicador {
+    top: var(--espaco-minimo);
+    left: var(--espaco-minimo);
+    width: calc((100% - 2 * var(--espaco-minimo)) / 2);
+    height: calc(100% - 2 * var(--espaco-minimo));
+  }
+
+  .grade-desktop .alternador-mini.alternador-triplo .alternador-indicador {
+    width: calc((100% - 2 * var(--espaco-minimo)) / 3);
+  }
+
+  .grade-desktop .fiado-lista-area {
+    gap: var(--espaco-secao);
+  }
+
+  .grade-desktop .fiado-pix-pendente {
+    padding: var(--espaco-pagina) 18px;
+    border-color: color-mix(in srgb, var(--primaria) 55%, transparent);
+    border-radius: var(--raio-grande);
+    background: color-mix(in srgb, var(--primaria) 10%, transparent);
+  }
+
+  .grade-desktop .semana-grupo-titulo {
+    margin: var(--espaco-pagina) 0 0;
+    padding: 0 var(--espaco-item) var(--espaco-item);
   }
 
   /* A barra de seleção deixa de ocupar a largura toda e fica à direita */
