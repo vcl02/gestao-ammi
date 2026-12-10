@@ -2058,7 +2058,7 @@ function gerarOcorrenciasRecorrenteParaExibir(conta, exdates, qtdeFuturas, hoje 
 }
 
 // Ocorrências ainda em aberto das contas dadas, da mais antiga à mais nova: { contaId, tipo,
-// descricao, extratoNome, data, valorOcorrencia, valor } (valor = o que falta pagar).
+// descricao, extratoNome, valorEstimado, data, valorOcorrencia, valor } (valor = o que falta pagar).
 function ocorrenciasAbertasContas(contas, exdatesRows, parcelasRows, pagos, ajustesRows, remarcacoesRows = []) {
   const pagamentosMap = new Map(pagos.map((pagamento) => [`${pagamento.conta_id}|${pagamento.data}`, pagamento]));
   const ajustesMap = new Map(ajustesRows.map((ajuste) => [`${ajuste.conta_id}|${ajuste.data}`, Number(ajuste.valor)]));
@@ -2088,7 +2088,7 @@ function ocorrenciasAbertasContas(contas, exdatesRows, parcelasRows, pagos, ajus
       if (valorRestante > 0) {
         abertas.push({
           contaId: conta.id, tipo: conta.tipo, descricao: conta.descricao, extratoNome: conta.extrato_nome,
-          data: ocorrencia.data, valorOcorrencia: ocorrencia.valor, valor: valorRestante,
+          valorEstimado: Boolean(conta.valor_estimado), data: ocorrencia.data, valorOcorrencia: ocorrencia.valor, valor: valorRestante,
         });
       }
     });
@@ -2195,14 +2195,15 @@ function contaApareceNoTituloExtrato(descricao, titulo) {
 
 // Primeira ocorrência em aberto que a saída paga (nome da conta ou um dos nomes do De/Para,
 // separados por ";", no título, valor
-// dentro da tolerância, data até 10 dias depois da saída), ou null. O Aluguel fica de fora: ele
-// tem o Pix próprio.
+// dentro da tolerância, data até 10 dias depois da saída), ou null. Conta de valor estimado
+// (Luz) ignora valor e data: o extrato traz o valor real. O Aluguel fica de fora: ele tem o Pix próprio.
 function ocorrenciaPagaPelaSaida(abertas, saida) {
   return abertas.find((ocorrencia) => !ehAluguel(ocorrencia)
     && [ocorrencia.descricao, ...String(ocorrencia.extratoNome ?? '').split(';')]
       .some((nome) => contaApareceNoTituloExtrato(nome, saida.titulo))
-    && Math.abs(round2(saida.valor - ocorrencia.valor)) <= CONTAS_PAGAR_EXTRATO_TOLERANCIA
-    && (Date.parse(ocorrencia.data) - Date.parse(saida.data)) / 86_400_000 <= CONTAS_PAGAR_EXTRATO_DIAS_ANTES) ?? null;
+    && (ocorrencia.valorEstimado
+      || (Math.abs(round2(saida.valor - ocorrencia.valor)) <= CONTAS_PAGAR_EXTRATO_TOLERANCIA
+        && (Date.parse(ocorrencia.data) - Date.parse(saida.data)) / 86_400_000 <= CONTAS_PAGAR_EXTRATO_DIAS_ANTES))) ?? null;
 }
 
 // Pagamento (com o Saldo) da ocorrência pela saída do extrato. Se o valor pago diferiu do que
@@ -4008,6 +4009,10 @@ function executarTestes() {
     igual(ocorrenciaPagaPelaSaida(das, { titulo: 'RECEITA FEDERAL', valor: 201.5, data: '2026-12-19' })?.contaId, 'd');
     const dare = [{ ...das[0], descricao: 'Dare', extratoNome: 'DIRETORIA GERAL DE FINANCAS;SEFAZ' }];
     igual(ocorrenciaPagaPelaSaida(dare, { titulo: 'SEFAZ/SP-AMBIENTEPAG', valor: 200, data: '2026-12-19' })?.contaId, 'd');
+    // Valor estimado (Luz): paga a 1ª em aberto com o valor real, sem tolerância nem janela de 10 dias.
+    const luz = [{ contaId: 'l', tipo: 'recorrente', descricao: 'Luz', extratoNome: 'ENEL;ELETROPAULO', valorEstimado: true, data: '2026-12-30', valorOcorrencia: 100, valor: 100 }];
+    igual(ocorrenciaPagaPelaSaida(luz, { titulo: 'ENEL DISTRIBUICAO SAO PAULO', valor: 58.4, data: '2026-12-10' })?.contaId, 'l');
+    igual(pagamentoContaPelaSaida(luz[0], undefined, 58.4).valorOcorrencia, 58.4);
   });
   teste('Contas a Pagar — saída do extrato paga com o Saldo e ajusta o valor da ocorrência à diferença', () => {
     const ocorrencia = { contaId: 'j', data: '2026-12-08', valorOcorrencia: 340.22, valor: 340.22 };
