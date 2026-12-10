@@ -135,11 +135,13 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   encostar nas bordas, em qualquer tamanho (fonte e espaços acompanham a tela),
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
-  Contas: "A Partir De" e a data da primeira conta sem dinheiro, isto é, a
-  primeira em aberto, na ordem da data, cuja soma com as anteriores passa do
-  Saldo InfinitePay mais o A Receber até o vencimento dela, a mesma conta do
-  ✅ do módulo, só que olhando todas as contas geradas e não só a semana; com
-  tudo coberto, "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
+  Contas: o título vira "Contas A Partir De DD/MM/AAAA", com a data da
+  primeira conta sem dinheiro, e o valor abaixo é a soma das contas em aberto
+  dessa data em diante. A primeira conta sem dinheiro é a primeira em aberto,
+  na ordem da data, cuja soma com as anteriores passa do Saldo InfinitePay
+  mais o A Receber até o vencimento dela (a mesma conta do ✅ do módulo, mas
+  olhando todas as contas geradas); com tudo coberto, título "Contas" e
+  valor "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
   Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular).
@@ -150,6 +152,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   desktop, o seletor do formulário (Venda/Pagamento, Repetir/Dividir/Mensal)
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
+
+**Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
+esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
+A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
 (`fiado`, `caixa-casa`, `contas`, `gastos`; a Home fica sem nada), no celular e
