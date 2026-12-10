@@ -326,7 +326,8 @@ de Saldo InfinitePay, A receber e Vendas hoje.
 - **Número grande na primeira semana pendente:** o tamanho de destaque fica
   só com a primeira semana ainda não coberta (esta, a próxima ou, no
   desktop, uma das seguintes); as cobertas e as demais ficam no tamanho
-  menor. Com tudo coberto, nenhuma fica grande.
+  menor. Com tudo coberto, nenhuma fica grande. No desktop o destaque de
+  Contas é moderado (36px, contra 28px das outras), menor que nos outros módulos.
 - **Sobra no segundo número:** com o check ativo, o que sobra do Saldo + todo o
   A receber depois de pagar o primeiro número é descontado do segundo número,
   que ganha abaixo do rótulo a etiqueta *−R$ X Da Sobra*:

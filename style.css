@@ -1796,6 +1796,11 @@ input[readonly] {
     white-space: nowrap;
   }
 
+  /* Contas: a primeira semana pendente fica maior que as outras, mas sem exagero. */
+  .grade-desktop #view-contas-pagar .saldo-valor {
+    font-size: 36px;
+  }
+
   .grade-desktop .contas-pagar-semanas-extras .saldo-semana-item {
     padding-left: 40px;
     border-left: 1px solid var(--borda);
