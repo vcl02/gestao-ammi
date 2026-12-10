@@ -1644,6 +1644,20 @@ input[readonly] {
   display: none;
 }
 
+/* Celular, resumo de Contas: a etiqueta "Da Sobra" vai para cima do valor (não empurra o rótulo
+   para baixo), e a faixa das semanas seguintes ganha um pouco mais de espaço acima. Os itens da
+   faixa ficam alinhados por baixo, então valores e rótulos batem mesmo com etiqueta em um só. */
+@media (max-width: 899.98px) {
+  #view-contas-pagar .saldo-semana-item > .contas-pagar-abatimento-sobra {
+    order: -1;
+    margin: 0 0 2px;
+  }
+
+  #view-contas-pagar .contas-pagar-semanas-extras {
+    margin-top: var(--espaco-secao);
+  }
+}
+
 @media (min-width: 900px) {
   #view-home {
     display: none;

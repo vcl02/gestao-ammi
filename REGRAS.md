@@ -166,6 +166,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
 
+**Contas no celular:** a etiqueta *−R$ X Da Sobra* fica **acima** do valor (no
+desktop, ao lado do rótulo), e a faixa das semanas seguintes tem um pouco mais
+de espaço acima; os itens da faixa ficam alinhados pela base.
+
 **Faixa arrastável do resumo:** as semanas seguintes de Contas, os devedores
 do Fiado e os dias do Salário aparecem **todos**, numa faixa de uma linha que
 se arrasta para o lado: com o dedo no celular e segurando o mouse no
