@@ -176,7 +176,7 @@ function liquidoContadoDoDia(liquido, foraDasVendas, data) {
   return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
 }
 
-// Junta aos Pix fora das vendas do extrato ({ dia: valor }) os Pix marcados Não É Venda no Fiado.
+// Junta aos Pix fora das vendas do extrato ({ dia: valor }) os Pix marcados Não Venda no Fiado.
 function somarPixNaoVenda(foraDasVendas, pixNaoVenda) {
   const total = { ...foraDasVendas };
   pixNaoVenda.forEach((pix) => { total[pix.data] = round2((total[pix.data] || 0) + Number(pix.valor)); });
@@ -1054,7 +1054,7 @@ const pendenciasPorModulo = new Map();
 const pendenciasJanelaElemento = document.getElementById('pendencias-janela');
 const pendenciasListaElemento = document.getElementById('pendencias-lista');
 
-// Pix do Fiado que esperam Abater ou Ignorar.
+// Pix do Fiado que esperam Venda, Não Venda ou Abatimento.
 function pendenciasFiado(pixPendentes) {
   const quantidade = pixPendentes.length;
   return quantidade ? [{ quantidade, texto: `${quantidade} Pix Para Conferir` }] : [];
@@ -3116,7 +3116,7 @@ async function carregarFiado() {
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
 }
 
-// Lista os Pix que esperam confirmação, com os botões Abater, Ignorar e Não É Venda.
+// Lista os Pix que esperam confirmação, com os botões Venda, Não Venda e Abatimento.
 function exibirPixPendentesFiado(pendentes) {
   atualizarPendencias('fiado', pendenciasFiado(pendentes));
   fiadoPixPendentesListaElemento.hidden = pendentes.length === 0;
@@ -3128,16 +3128,16 @@ function exibirPixPendentesFiado(pendentes) {
       </div>
       <span class="lancamento-valor positivo">${formatMoney(pix.valor)}</span>
       <div class="fiado-pix-pendente-botoes">
-        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="nao_venda">Não É Venda</button>
-        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="ignorado">Ignorar</button>
-        <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abater</button>
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="ignorado">Venda</button>
+        <button type="button" class="fiado-pix-ignorar-botao" data-id="${pix.id}" data-situacao="nao_venda">Não Venda</button>
+        <button type="button" class="fiado-pix-abater-botao" data-id="${pix.id}">Abatimento</button>
       </div>
     </li>
   `).join('');
 }
 
-// Abater grava o pagamento (com a origem do Pix, que dá o ✓) e marca o Pix como confirmado;
-// Ignorar só marca, para ele não voltar a aparecer; Não É Venda marca e, na próxima leitura
+// Abatimento grava o pagamento (com a origem do Pix, que dá o ✓) e marca o Pix como confirmado;
+// Venda (situação ignorado) só marca, para ele não voltar a aparecer; Não Venda marca e, na próxima leitura
 // da InfinitePay, tira o valor das vendas do dia.
 fiadoPixPendentesListaElemento.addEventListener('click', async (e) => {
   const botao = e.target.closest('.fiado-pix-abater-botao, .fiado-pix-ignorar-botao');
@@ -4152,7 +4152,7 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
   });
-  teste('Salário — Pix marcado Não É Venda no Fiado sai das vendas do dia', () => {
+  teste('Salário — Pix marcado Não Venda no Fiado sai das vendas do dia', () => {
     const fora = somarPixNaoVenda({ '2026-12-10': 100 }, [{ data: '2026-12-10', valor: '50.00' }, { data: '2026-12-09', valor: 20 }]);
     igualJson(fora, { '2026-12-10': 150, '2026-12-09': 20 });
     igual(liquidoContadoDoDia(400, fora, '2026-12-10'), 250);

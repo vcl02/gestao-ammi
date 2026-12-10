@@ -77,6 +77,9 @@ const SAIDAS_CONTAS_DESDE = '2026-12-08T00:00:00-03:00';
 // Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
 // (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
 const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
+// Pix de quem não deve só vai para conferir a partir daqui (10/12/2026), para não trazer de
+// volta os Pix antigos que já passaram como compra.
+const FIADO_PIX_SEM_DIVIDA_DESDE = '2026-12-10T15:45:00-03:00';
 const TABELA_FIADO = 'fiado_lancamentos';
 const TABELA_FIADO_PENDENTES = 'fiado_pix_pendentes';
 const TABELA_SALARIO = 'salario_lancamentos';
@@ -722,11 +725,12 @@ async function sincronizarPixDaGerente() {
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
-// quem não deve fica de fora; quitou exato abate sozinho; qualquer outro valor (redondo ou com
-// centavos) espera o Victor confirmar ou ignorar (09/12: valor quebrado deixou de abater sozinho).
-function destinoPixDoFiado(centavos: number, saldo: number) {
+// quitou exato abate sozinho; qualquer outro valor (redondo ou com centavos) espera o Victor
+// confirmar ou ignorar (09/12: valor quebrado deixou de abater sozinho). Quem não deve também
+// vai conferir, qualquer valor, para poder virar Não É Venda (ex.: a metade da Internet da Bruna; 10/12).
+function destinoPixDoFiado(centavos: number, saldo: number, semDividaConfere = true) {
   const saldoCentavos = Math.round(saldo * 100);
-  if (saldoCentavos <= 0) return null;
+  if (saldoCentavos <= 0) return semDividaConfere ? 'confirmar' : null;
   if (centavos === saldoCentavos) return 'abater';
   return 'confirmar';
 }
@@ -779,7 +783,7 @@ async function lancarPixDoFiado(itens: any[]) {
     const nome: string = nomePorTitulo.get(normalizarNome(item.title));
     const chave = nome.trim().toLowerCase();
     const centavos = Math.round(Number(item.rawAmount));
-    const destino = destinoPixDoFiado(centavos, saldos.get(chave) ?? 0);
+    const destino = destinoPixDoFiado(centavos, saldos.get(chave) ?? 0, Date.parse(item.dateTime) >= Date.parse(FIADO_PIX_SEM_DIVIDA_DESDE));
     if (!destino) continue;
     const linha = {
       pessoa_nome: grafias.get(chave) ?? nome,
