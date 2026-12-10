@@ -1518,7 +1518,7 @@ input[readonly] {
      Largura, altura, fonte e espaços acompanham o tamanho da tela (clamp). */
   .desktop-inicio:not([hidden]) {
     display: block;
-    width: min(1600px, 90vw);
+    width: min(1400px, 75vw);
     margin: clamp(24px, 6vh, 72px) auto 0;
   }
 
@@ -1533,7 +1533,7 @@ input[readonly] {
   .inicio-cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: clamp(180px, 31vh, 420px);
+    grid-auto-rows: clamp(170px, 26vh, 360px);
     gap: clamp(12px, 1.6vw, 28px);
   }
 
