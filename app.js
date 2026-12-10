@@ -795,9 +795,9 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
-// Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
+// Rotas: a tela atual fica no endereço (?tela=fiado; ?tela=gastos é o nome antigo do Salário), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
-const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
+const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
 let telaAtual = null;
 
 // Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
@@ -1027,6 +1027,7 @@ function showView(name) {
   if (name === 'salario' || name === 'home') carregarSalario();
   // A faixa de semanas de Contas só tem tamanho com a tela visível; recalcula as que cabem.
   if (name === 'contas-pagar') esconderSemanasExtrasQueNaoCabem();
+  if (name === 'fiado') esconderItensQueNaoCabem('fiado-devedores');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (logado) consultarInfinitepaySePrecisar();
@@ -3100,6 +3101,7 @@ async function carregarFiado() {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
     fiadoTotalElemento.textContent = formatMoney(0);
     fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([]);
+    renderizarDevedoresFiado([]);
     fiadoPagamentoPessoaSeletorElemento.innerHTML = `<option value="">Nenhuma Pessoa</option>`;
     return;
   }
@@ -3163,6 +3165,26 @@ async function carregarFiado() {
 
   fiadoTotalElemento.textContent = formatMoney(round2(totalGeral));
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
+  renderizarDevedoresFiado(pessoas.map((nome) => ({ nome, saldo: saldosPorPessoa.get(chavePessoaFiado(nome)) })));
+}
+
+// Quem deve (saldo positivo), do maior para o menor; empate pelo nome.
+function devedoresFiadoOrdenados(pessoas) {
+  return pessoas
+    .filter((pessoa) => pessoa.saldo > 0)
+    .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+// Desktop: ao lado do total, cada devedor com o valor, até onde couber na linha.
+function renderizarDevedoresFiado(pessoas) {
+  const faixa = document.getElementById('fiado-devedores');
+  if (!faixa) return;
+  faixa.innerHTML = devedoresFiadoOrdenados(pessoas).map((pessoa) => `
+    <span class="saldo-semana-item">
+      <span class="saldo-valor-secundario">${formatMoney(pessoa.saldo)}</span>
+      <span class="saldo-rotulo">${pessoa.nome}</span>
+    </span>`).join('');
+  esconderItensQueNaoCabem('fiado-devedores');
 }
 
 // Lista os Pix que esperam confirmação, com os botões Venda, Não Venda e Abatimento.
@@ -3579,14 +3601,19 @@ function destacarPrimeiraSemanaPendente() {
 }
 
 function esconderSemanasExtrasQueNaoCabem() {
-  const itens = [...document.querySelectorAll('#contas-pagar-semanas-extras > .saldo-semana-item')];
+  esconderItensQueNaoCabem('contas-pagar-semanas-extras');
+}
+
+// Faixa de uma linha só (semanas de Contas, devedores do Fiado): esconde o que desceu de linha.
+function esconderItensQueNaoCabem(idFaixa) {
+  const itens = [...document.querySelectorAll(`#${idFaixa} > .saldo-semana-item`)];
   itens.forEach((item) => { item.hidden = false; });
   // Na mesma linha os itens ficam alinhados por baixo; o que desceu de linha tem a base mais abaixo.
   const base = (item) => item.offsetTop + item.offsetHeight;
   const primeiraBase = itens[0] ? base(itens[0]) : 0;
   itens.forEach((item) => { item.hidden = base(item) > primeiraBase + 1; });
 }
-window.addEventListener('resize', esconderSemanasExtrasQueNaoCabem);
+window.addEventListener('resize', () => { esconderSemanasExtrasQueNaoCabem(); esconderItensQueNaoCabem('fiado-devedores'); });
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
@@ -4335,7 +4362,7 @@ function executarTestes() {
     igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
     igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
-  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Gastos Pessoais', () => {
+  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Salário', () => {
     const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
@@ -4365,6 +4392,8 @@ function executarTestes() {
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
     igual(telaDoEndereco('?tela=contas'), 'contas-pagar');
     igual(telaDoEndereco('?tela=gastos&x=1'), 'salario');
+    igual(telaDoEndereco('?tela=salario'), 'salario');
+    igual(rotaDaTela('salario'), 'salario');
     igual(telaDoEndereco(''), 'home');
     igual(telaDoEndereco('?tela=nada'), 'home');
     igual(rotaDaTela('caixa-casa'), 'caixa-casa');
@@ -4409,7 +4438,7 @@ function executarTestes() {
     igual(document.querySelector('.olho-botao').getAttribute('aria-pressed'), 'true');
     aplicarValoresOcultos(antes);
   });
-  teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
+  teste('Interface — listas de Fiado, Caixa Casa e Salário abrem abertas; as de Contas fechadas', () => {
     ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
     document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
   });
@@ -4434,10 +4463,10 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — painel Gastos Pessoais mostra o salário de hoje e só tem o formulário de pagamento', () => {
+  teste('Interface — painel Salário mostra o salário de hoje e só tem o formulário de pagamento', () => {
     igual(document.querySelectorAll('.salario-hoje-badge').length, 0);
-    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Gastos Pessoais');
-    igual(document.querySelector('#view-salario .painel-titulo').textContent, 'Gastos Pessoais');
+    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Salário');
+    igual(document.querySelector('#view-salario .painel-titulo').textContent, 'Salário');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
@@ -4525,6 +4554,12 @@ function executarTestes() {
     igual(conta.data, '2026-12-12');
     igual(sobraAntesDaConta(pendencias, conta, 250, {}), 150);
     igual(sobraAntesDaConta(pendencias, conta, 250, { '2026-12-11': 20, '2026-12-20': 999 }), 170);
+  });
+  teste('Fiado — devedores do maior para o menor, só quem deve', () => {
+    igualJson(devedoresFiadoOrdenados([
+      { nome: 'Bruna', saldo: 50 }, { nome: 'Rose', saldo: 0 }, { nome: 'Simone', saldo: 320.5 },
+      { nome: 'Thais', saldo: -10 }, { nome: 'Alessandra', saldo: 50 },
+    ]).map((p) => p.nome), ['Simone', 'Alessandra', 'Bruna']);
   });
   teste('Interface — Cartão de Crédito é só leitura e mostra a fatura da InfinitePay', () => {
     const fixture = document.createElement('ul');

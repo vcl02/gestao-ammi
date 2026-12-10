@@ -123,7 +123,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home. Os quatro
 módulos seguem esta ordem (pelo uso, pedido do Victor em 10/12/2026): Fiado,
-Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
+Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 
 - **Celular:** a Home tem os blocos do topo (incluindo *Vendas hoje*) e o menu;
   cada módulo abre numa tela própria.
@@ -144,8 +144,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   na ordem da data, cuja soma com as anteriores passa do Saldo InfinitePay
   mais o A Receber até o vencimento dela (a mesma conta do check verde do módulo, mas
   olhando todas as contas geradas); com tudo coberto, título "Contas" e
-  valor "Tudo Coberto"; Gastos Pessoais: devido). Ao entrar, as listas de Fiado (Pessoas),
-  Caixa Casa e Gastos Pessoais (Últimos Lançamentos) já vêm abertas; as de
+  valor "Tudo Coberto"; Salário: devido). Ao entrar, as listas de Fiado (Pessoas),
+  Caixa Casa e Salário (Últimos Lançamentos) já vêm abertas; as de
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
@@ -170,7 +170,7 @@ esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
-(`fiado`, `caixa-casa`, `contas`, `gastos`; a Home fica sem nada), no celular e
+(`fiado`, `caixa-casa`, `contas`, `salario`; `gastos`, o nome antigo, ainda abre o Salário; a Home fica sem nada), no celular e
 no desktop. Recarregar a página ou abrir esse endereço depois do login volta à
 mesma tela, e o Voltar/Avançar do navegador troca de tela. O GitHub Pages
 entrega sempre o mesmo `index.html` (não há rota no servidor), por isso a rota é
@@ -197,7 +197,7 @@ item leva ao módulo:
 - **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
   não pagas (inclui Empréstimo e Cartão vencidos), e *Empréstimo Sem Data*,
   quando um crédito novo do extrato ainda espera a data.
-- **Gastos Pessoais:** *N Dias Sem Pagamento*, os dias do
+- **Salário:** *N Dias Sem Pagamento*, os dias do
   [aviso de pagamentos não registrados](#aviso-de-pagamentos-não-registrados);
   o toque abre o aviso em vez de levar ao painel.
 
@@ -347,7 +347,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   valor cheio e sem etiqueta (nunca "R$ 0,00").
 - **Pagamento da gerente na projeção:** as contas têm prioridade sobre o
   salário. O que está devido à gerente agora (o valor grande do painel
-  [Gastos Pessoais](#painel-gastos-pessoais), só se positivo) **não** entra no
+  [Salário](#painel-salário), só se positivo) **não** entra no
   check de cobertas nem na etiqueta *−R$ X Do Saldo*; só sai da sobra, depois
   do primeiro número (`primeiro_card + devido`), antes de descontar o segundo.
   Ele não aparece somado nos números dos cards. Adiantamento (devido negativo)
@@ -488,7 +488,7 @@ aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.
 
 Registra a remuneração da gerente: comissão sobre as vendas do dia e o
 pagamento feito a ela. Os lançamentos ficam em `salario_lancamentos`. Tudo
-acontece no painel **Gastos Pessoais** (antes chamado Salário e depois Pagamento; o badge *Salário hoje*
+acontece no painel **Salário** (já foi Salário, Pagamento e Salário, de volta a Salário em 10/12/2026; o badge *Salário hoje*
 do topo saiu em 29/11/2026) e no aviso de pagamentos não registrados. Desde
 29/11/2026, as vendas do dia e os Pix para a gerente entram **sozinhos**, lidos
 da InfinitePay (veja [Pagamentos e vendas automáticos](#pagamentos-e-vendas-automáticos)).
@@ -524,7 +524,7 @@ novembro começou com comissão de 25% e, contando essas comissões, o teto já
 estava praticamente batido no dia 20.
 Não há como alterar pela interface — mudar exige editar o código.
 
-### Painel Gastos Pessoais
+### Painel Salário
 
 - **Valor grande** (sem rótulo embaixo): o que está **devido agora**, o saldo
   da gerente em todo o histórico (`Σ comissões − Σ pagamentos`). Negativo, em
@@ -647,7 +647,7 @@ mais antigo.
 
 Para cada dia, o modal busca sozinho o líquido daquele dia na InfinitePay e
 mostra *Vendas R$ X · Salário R$ Y*, com o campo **Pagamento** pré-preenchido
-com o salário (editável, como no painel Gastos Pessoais). O botão *Registrar Pagamento —
+com o salário (editável, como no painel Salário). O botão *Registrar Pagamento —
 R$ Y* grava a venda e o pagamento daquele dia e avança para o próximo, em ordem
 cronológica. Com pagamento `0`, o botão diz *Registrar Sem Pagamento* e grava
 só a venda.
@@ -1475,6 +1475,11 @@ pessoa reduz o total, que pode ficar negativo se os créditos superarem as
 dívidas. Abaixo do valor, uma linha diz quantas pessoas têm saldo devedor
 (*1 Devedor*, *N Devedores* ou *Nenhum Devedor*); quem está
 zerado ou com crédito não conta.
+
+No desktop, ao lado do total, aparece cada devedor (valor em cima, nome
+embaixo), **do maior para o menor** (empate pelo nome), lado a lado como as
+semanas de Contas, só os que cabem numa linha. Zerado ou com crédito não
+aparece. No celular não muda nada.
 
 ### Exclusão
 
