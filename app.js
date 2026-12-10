@@ -806,9 +806,39 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
+// Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
+// manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
+const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
+let telaAtual = null;
+
+// Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
+function telaDoEndereco(search) {
+  return TELAS_POR_ROTA[new URLSearchParams(search).get('tela')] ?? 'home';
+}
+
+// Rota da tela no endereço, ou null para a Home (e telas sem rota).
+function rotaDaTela(tela) {
+  return Object.keys(TELAS_POR_ROTA).find((rota) => TELAS_POR_ROTA[rota] === tela) ?? null;
+}
+
+// Abre a tela pelo clique (aba, card, menu, sininho), grava no endereço e volta ao topo.
+function navegarPara(tela) {
+  showView(tela);
+  const rota = rotaDaTela(tela);
+  const endereco = window.location.pathname + (rota ? `?tela=${rota}` : '');
+  if (endereco !== window.location.pathname + window.location.search) history.pushState(null, '', endereco);
+  window.scrollTo(0, 0);
+}
+
+// Voltar/Avançar do navegador: mostra a tela do endereço, se mudou (logado e fora dos testes).
+window.addEventListener('popstate', () => {
+  const tela = telaDoEndereco(window.location.search);
+  if (!gradeDesktopElemento.hidden && tela !== telaAtual) showView(tela);
+});
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
-  showView('home');
+  showView(telaDoEndereco(window.location.search));
   if (cookie) salvarCookieInfinitepay(cookie);
 }
 
@@ -988,6 +1018,7 @@ function consultarInfinitepaySePrecisar() {
 }
 
 function showView(name) {
+  telaAtual = name;
   Object.entries(views).forEach(([key, el]) => {
     el.hidden = key !== name;
   });
@@ -1017,10 +1048,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
-  el.addEventListener('click', () => {
-    showView(el.dataset.nav);
-    window.scrollTo(0, 0);
-  });
+  el.addEventListener('click', () => navegarPara(el.dataset.nav));
 });
 
 document.getElementById('botao-sair-desktop').addEventListener('click', async () => {
@@ -1124,8 +1152,7 @@ pendenciasListaElemento.addEventListener('click', (e) => {
     abrirAvisoDiasSemVenda();
     return;
   }
-  showView(botao.dataset.modulo);
-  window.scrollTo(0, 0);
+  navegarPara(botao.dataset.modulo);
 });
 
 // ===================== CAIXA CASA =====================
@@ -4185,6 +4212,14 @@ function executarTestes() {
     atualizarPendencias('fiado', []);
     atualizarPendencias('contas-pagar', []);
     igual(document.querySelector('.pendencias-numero').hidden, true);
+  });
+  teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
+    igual(telaDoEndereco('?tela=contas'), 'contas-pagar');
+    igual(telaDoEndereco('?tela=gastos&x=1'), 'salario');
+    igual(telaDoEndereco(''), 'home');
+    igual(telaDoEndereco('?tela=nada'), 'home');
+    igual(rotaDaTela('caixa-casa'), 'caixa-casa');
+    igual(rotaDaTela('home'), null);
   });
   teste('Interface — desktop tem abas na ordem dos painéis e o Início com um card por módulo', () => {
     const ordem = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];

@@ -137,6 +137,14 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   Clicar num card ou numa aba mostra só aquele módulo, numa coluna central,
   com o formulário sempre aberto.
 
+**Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
+(`fiado`, `caixa-casa`, `contas`, `gastos`; a Home fica sem nada), no celular e
+no desktop. Recarregar a página ou abrir esse endereço depois do login volta à
+mesma tela, e o Voltar/Avançar do navegador troca de tela. O GitHub Pages
+entrega sempre o mesmo `index.html` (não há rota no servidor), por isso a rota é
+um parâmetro e não uma pasta; o `#` do endereço fica reservado para o cookie que
+a extensão do Chrome manda.
+
 Cada módulo empilha título, saldo, formulário e lista; cada formulário tem a
 altura do próprio conteúdo (o Salvar vem logo depois do último campo). Nenhum
 painel tem abas grandes: o Fiado troca Venda e
