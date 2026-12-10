@@ -4408,7 +4408,7 @@ function executarTestes() {
   });
 
   teste('Interface — as quatro telas usam ícone para voltar ao início', () => {
-    igual(document.querySelectorAll('button[data-nav="home"] svg').length, 4);
+    igual(document.querySelectorAll('button.botao-inicio[data-nav="home"] img.botao-inicio-logo').length, 4);
   });
   teste('Interface — card do Caixa possui os dois saldos, com o Total em destaque', () => {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
