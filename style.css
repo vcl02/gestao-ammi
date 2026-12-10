@@ -611,6 +611,67 @@ button[type="submit"]:disabled {
   margin-top: var(--espaco-linha);
 }
 
+/* Puxar para atualizar (Home do celular): logo que desce do topo e gira com o dedo */
+.puxar-atualizar {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 20;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+  opacity: 0;
+  transform: translateY(calc(var(--puxado, 0px) - 44px)) rotate(var(--giro, 0deg));
+  transition: transform 0.3s ease, opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.puxar-atualizar.puxar-ativo {
+  transition: none;
+}
+
+.puxar-atualizar.puxar-ativo,
+.puxar-atualizar.puxar-girando {
+  opacity: 1;
+}
+
+.puxar-atualizar-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.puxar-atualizar.puxar-pronto .puxar-atualizar-logo {
+  opacity: 1;
+}
+
+.puxar-atualizar.puxar-girando .puxar-atualizar-logo {
+  animation: puxar-gira 0.8s linear infinite;
+}
+
+@keyframes puxar-gira {
+  to { transform: rotate(360deg); }
+}
+
+@media (min-width: 900px) {
+  .puxar-atualizar {
+    display: none;
+  }
+}
+
+/* Na Home do celular o puxar é nosso: tira o recarregar nativo do navegador */
+@media (max-width: 899.98px) {
+  html:has(#view-home:not([hidden])) {
+    overscroll-behavior-y: contain;
+  }
+}
+
 /* Esqueleto: número ainda carregando ("…") vira um bloco pulsando do tamanho de um valor */
 .esqueleto {
   display: inline-block;
