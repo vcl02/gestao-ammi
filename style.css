@@ -1539,6 +1539,7 @@ input[readonly] {
   margin-top: var(--espaco-item);
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  overflow-anchor: none;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   cursor: grab;
@@ -1554,8 +1555,18 @@ input[readonly] {
   display: none;
 }
 
-.contas-pagar-semanas-extras:empty {
+.contas-pagar-semanas-extras:not(:has(> .saldo-semana-item:not(.copia-proxima-semana))) {
   display: none;
+}
+
+/* Cópia da Próxima Semana na faixa: só aparece no celular, quando o destaque é Esta Semana */
+.contas-pagar-semanas-extras > .copia-proxima-semana {
+  display: none;
+}
+
+.contas-pagar-semanas-extras > .copia-proxima-semana + .saldo-semana-item {
+  padding-left: 0;
+  border-left: 0;
 }
 
 .contas-pagar-semanas-extras.faixa-mais-esquerda {
@@ -1655,6 +1666,46 @@ input[readonly] {
 
   #view-contas-pagar .contas-pagar-semanas-extras {
     margin-top: var(--espaco-secao);
+  }
+
+  /* Igual a Fiado e Salário: só o número em destaque e a faixa embaixo. Semana já paga (verde com
+     check) e o "Pagos De ... No Mês" não aparecem no celular (com tudo pago, as pagas continuam). */
+  #view-contas-pagar:not(.contas-tudo-coberto) .saldo-semana-item:has(> .valor-coberto),
+  #view-contas-pagar .saldo-subtitulo {
+    display: none;
+  }
+
+  /* Destaque em Esta Semana: a Próxima sai de baixo dele e vira o primeiro item da faixa */
+  #view-contas-pagar.contas-destaque-esta-semana .saldo-semanas > .saldo-semana-item:has(#contas-pagar-total-proxima-semana) {
+    display: none;
+  }
+
+  #view-contas-pagar.contas-destaque-esta-semana .contas-pagar-semanas-extras {
+    display: flex;
+  }
+
+  #view-contas-pagar.contas-destaque-esta-semana .contas-pagar-semanas-extras > .copia-proxima-semana:not(:has(> .valor-coberto)) {
+    display: flex;
+  }
+
+  /* Faixa centralizada quando cabe inteira; quando não cabe, rola a partir da primeira. */
+  #view-contas-pagar .contas-pagar-semanas-extras > .saldo-semana-item {
+    padding-left: var(--espaco-secao);
+    border-left: 1px solid var(--borda);
+  }
+
+  #view-contas-pagar .contas-pagar-semanas-extras > .primeiro-da-faixa-celular {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .contas-pagar-semanas-extras > .saldo-semana-item:first-child {
+    margin-left: auto;
+  }
+
+  .contas-pagar-semanas-extras > .saldo-semana-item:last-child {
+    margin-right: auto;
   }
 }
 
