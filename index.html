@@ -285,8 +285,9 @@
         <span id="caixa-casa-abatimento-aluguel" class="caixa-casa-abatimento-aluguel" hidden></span>
       </section>
 
-      <!-- Formulário de novo lançamento -->
-      <form id="caixa-casa-formulario" class="bloco">
+      <!-- Formulário de novo lançamento (no desktop, fica atrás do botão Novo Lançamento) -->
+      <button type="button" class="formulario-abrir-botao" aria-controls="caixa-casa-formulario" aria-expanded="false">Novo Lançamento</button>
+      <form id="caixa-casa-formulario" class="bloco formulario-recolhivel">
         <label for="caixa-casa-valor">Valor</label>
         <!-- Botão + / − define o tipo do lançamento (entrada ou saída) -->
         <div class="caixa-casa-valor-linha">
@@ -432,8 +433,9 @@
         <p id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></p>
       </section>
 
-      <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
-      <form id="salario-pagamento-formulario" class="bloco">
+      <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...); no desktop, atrás do botão -->
+      <button type="button" class="formulario-abrir-botao" aria-controls="salario-pagamento-formulario" aria-expanded="false">Novo Lançamento</button>
+      <form id="salario-pagamento-formulario" class="bloco formulario-recolhivel">
         <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
 
         <label for="salario-pagamento-valor">Valor</label>
