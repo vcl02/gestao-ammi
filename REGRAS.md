@@ -825,8 +825,8 @@ tudo isto:
   ficar quitado com o valor pago (como no [Ajuste de valor](#ajuste-de-valor)).
 - A ocorrência já venceu ou vence **até 10 dias depois** da saída.
 - **Conta de valor estimado** (`contas_pagar.valor_estimado`, sem tela; hoje a
-  **Luz** e a **Internet**, previstas em R$ 100, De/Para `ENEL;ELETROPAULO` e
-  `GIGA MAIS FIBRA`): entra nas
+  **Luz** (R$ 100, De/Para `ENEL;ELETROPAULO`) e a **Internet** (R$ 99,99,
+  De/Para `GIGA MAIS FIBRA`): entra nas
   projeções com o valor previsto e, quando a saída casa pelo nome, paga a
   **primeira ocorrência em aberto** sem olhar valor nem data; a ocorrência é
   ajustada para o valor real pago.
