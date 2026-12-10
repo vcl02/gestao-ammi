@@ -173,6 +173,11 @@ amarela à esquerda com o sol, deslizando com animação. Só troca as cores (to
 do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
 no `<head>` antes de pintar, sem piscar.
 
+**Puxar para atualizar (celular):** na Home, com a tela no topo, puxar para baixo
+desce o logo girando; soltando depois de ~70px aperta o mesmo botão Atualizar (sem
+consulta extra à InfinitePay; nada acontece se já estiver atualizando). O logo gira
+até o Atualizar terminar. O recarregar nativo do navegador fica desligado na Home.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

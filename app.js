@@ -3869,6 +3869,55 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
   });
 });
 
+// Puxar para atualizar na Home do celular: com a tela no topo, arrastar para baixo mostra o logo
+// girando; passou de PUXAR_LIMITE px e soltou, aperta o mesmo botão Atualizar (que respeita as regras
+// da InfinitePay e não faz nada se já estiver atualizando). O logo gira até o Atualizar terminar.
+const PUXAR_LIMITE = 70;
+(function ligarPuxarParaAtualizar() {
+  const home = document.getElementById('view-home');
+  const indicador = home.querySelector('.puxar-atualizar');
+  const botao = home.querySelector('.infinitepay-atualizar-botao');
+  let inicioY = null;
+  let distancia = 0;
+  const mostrar = (px) => {
+    indicador.style.setProperty('--puxado', `${px}px`);
+    indicador.style.setProperty('--giro', `${px * 4}deg`);
+    indicador.classList.toggle('puxar-pronto', px >= PUXAR_LIMITE);
+  };
+  home.addEventListener('touchstart', (e) => {
+    if (window.scrollY > 0 || e.touches.length !== 1 || indicador.classList.contains('puxar-girando')) return;
+    inicioY = e.touches[0].clientY;
+    distancia = 0;
+    indicador.classList.add('puxar-ativo');
+  }, { passive: true });
+  home.addEventListener('touchmove', (e) => {
+    if (inicioY === null) return;
+    const delta = e.touches[0].clientY - inicioY;
+    if (delta <= 0 || window.scrollY > 0) { distancia = 0; mostrar(0); return; }
+    distancia = Math.min(delta * 0.5, 110); // resistência: o logo anda a metade do dedo
+    mostrar(distancia);
+  }, { passive: true });
+  home.addEventListener('touchend', () => {
+    if (inicioY === null) return;
+    inicioY = null;
+    indicador.classList.remove('puxar-ativo');
+    if (distancia >= PUXAR_LIMITE && !botao.disabled) {
+      indicador.classList.add('puxar-girando');
+      mostrar(PUXAR_LIMITE);
+      botao.click();
+      const parar = () => { indicador.classList.remove('puxar-girando', 'puxar-pronto'); mostrar(0); };
+      if (!botao.disabled) setTimeout(parar, 600);
+      else new MutationObserver((_, observador) => {
+        if (botao.disabled) return;
+        observador.disconnect();
+        parar();
+      }).observe(botao, { attributes: true, attributeFilter: ['disabled'] });
+    } else {
+      mostrar(0);
+    }
+  });
+}());
+
 document.getElementById('infinitepay-janela-fechar').addEventListener('click', () => infinitepayJanelaElemento.close());
 
 // Lista os problemas encontrados no cURL (texto puro, sem HTML).
