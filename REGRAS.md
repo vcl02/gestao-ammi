@@ -1360,7 +1360,10 @@ chamada extra à InfinitePay) olha os Pix **recebidos** cujo pagador é o
 foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
 (regra do Victor):
 
-- **Não deve** (saldo zero ou crédito): o Pix é ignorado.
+- **Não deve** (saldo zero ou crédito): a partir de 10/12/2026 15:45, também
+  fica para conferir (como abaixo), qualquer valor, para poder ser marcado
+  **Não É Venda** (ex.: a metade da Internet que a Bruna manda); compra por Pix
+  é só tocar Ignorar. Antes disso, era ignorado.
 - **Quitou exato**: vira pagamento sozinho, descrição `Pagamento` (o ✓ é
   que mostra que veio do Pix).
 - **Qualquer outro valor** (redondo ou com centavos, ex.: 10,00 ou 22,50) que
