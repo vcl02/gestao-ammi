@@ -731,6 +731,70 @@ button[type="submit"]:disabled {
   }
 }
 
+/* Prévia do módulo (toque longo no card do Início): janela que sobe com o resumo do módulo */
+.previa-modulo {
+  width: min(92vw, 720px);
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--fundo);
+  box-shadow: var(--sombra-flutuante);
+  color: var(--texto);
+}
+
+.previa-modulo[open] {
+  animation: previa-sobe 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.previa-modulo::backdrop {
+  background: var(--fundo-sobreposicao);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes previa-sobe {
+  from { opacity: 0; transform: translateY(24px) scale(0.96); }
+}
+
+.previa-modulo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 0;
+}
+
+.previa-modulo-titulo {
+  font-size: var(--fonte-subtitulo);
+}
+
+.previa-modulo-abrir {
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: var(--primaria);
+  color: var(--texto-sobre-primaria);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.previa-modulo-abrir:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.previa-modulo-corpo {
+  padding: 12px 16px 16px;
+}
+
+.previa-modulo-corpo .saldo-bloco {
+  margin: 0;
+}
+
+.inicio-card,
+.menu-opcao {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;
