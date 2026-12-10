@@ -322,6 +322,10 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   disponível, ele vale zero. Aproximação: se o `until` da API não incluir o
   último dia, o acumulado sai menor que o real, e o check pode deixar de
   aparecer, mas nunca aparece a mais.
+- **Número grande na primeira semana pendente:** o tamanho de destaque fica
+  só com a primeira semana ainda não coberta (esta, a próxima ou, no
+  desktop, uma das seguintes); as cobertas e as demais ficam no tamanho
+  menor. Com tudo coberto, nenhuma fica grande.
 - **Sobra no segundo número:** com o check ativo, o que sobra do Saldo + todo o
   A receber depois de pagar o primeiro número é descontado do segundo número,
   que ganha abaixo do rótulo a etiqueta *−R$ X Da Sobra*:
