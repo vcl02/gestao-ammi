@@ -148,6 +148,13 @@ label {
   flex: 1;
 }
 
+/* Telas do celular: título no meio da barra. O logo fica à esquerda; o recuo à direita do mesmo
+   tamanho (logo + espaço) deixa o título no centro da tela. */
+.barra-topo:has(> .botao-inicio) h1 {
+  text-align: center;
+  padding-right: calc(36px + 12px);
+}
+
 .barra-topo-fim {
   justify-content: flex-end;
 }
