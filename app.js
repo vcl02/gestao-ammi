@@ -795,9 +795,9 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
-// Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
+// Rotas: a tela atual fica no endereço (?tela=fiado; ?tela=gastos é o nome antigo do Salário), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
-const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
+const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
 let telaAtual = null;
 
 // Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
@@ -4318,7 +4318,7 @@ function executarTestes() {
     igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
     igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
-  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Gastos Pessoais', () => {
+  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Salário', () => {
     const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
@@ -4348,6 +4348,8 @@ function executarTestes() {
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
     igual(telaDoEndereco('?tela=contas'), 'contas-pagar');
     igual(telaDoEndereco('?tela=gastos&x=1'), 'salario');
+    igual(telaDoEndereco('?tela=salario'), 'salario');
+    igual(rotaDaTela('salario'), 'salario');
     igual(telaDoEndereco(''), 'home');
     igual(telaDoEndereco('?tela=nada'), 'home');
     igual(rotaDaTela('caixa-casa'), 'caixa-casa');
@@ -4392,7 +4394,7 @@ function executarTestes() {
     igual(document.querySelector('.olho-botao').getAttribute('aria-pressed'), 'true');
     aplicarValoresOcultos(antes);
   });
-  teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
+  teste('Interface — listas de Fiado, Caixa Casa e Salário abrem abertas; as de Contas fechadas', () => {
     ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
     document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
   });
@@ -4417,10 +4419,10 @@ function executarTestes() {
   teste('Interface — descrição de Contas a Pagar é obrigatória', () => {
     igual(document.getElementById('contas-pagar-descricao').required, true);
   });
-  teste('Interface — painel Gastos Pessoais mostra o salário de hoje e só tem o formulário de pagamento', () => {
+  teste('Interface — painel Salário mostra o salário de hoje e só tem o formulário de pagamento', () => {
     igual(document.querySelectorAll('.salario-hoje-badge').length, 0);
-    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Gastos Pessoais');
-    igual(document.querySelector('#view-salario .painel-titulo').textContent, 'Gastos Pessoais');
+    igual(document.querySelector('[data-nav="salario"] .menu-titulo').textContent, 'Salário');
+    igual(document.querySelector('#view-salario .painel-titulo').textContent, 'Salário');
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
