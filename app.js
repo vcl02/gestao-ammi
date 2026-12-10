@@ -3445,9 +3445,26 @@ function atualizarContasInicio() {
   }
   const descoberta = primeiraContaSemDinheiro(contasPagarPendenciasTodas, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
   nomeElemento.textContent = descoberta ? `Contas A Partir De ${formatDataBR(descoberta.data)}` : 'Contas';
-  valorElemento.textContent = descoberta
-    ? formatMoney(totalContasAPartirDe(contasPagarPendenciasTodas, descoberta.data))
-    : 'Tudo Coberto';
+  if (!descoberta) {
+    valorElemento.textContent = 'Tudo Coberto';
+    return;
+  }
+  // Como em Contas, o devido à gerente só sai da sobra depois do primeiro card (esta semana).
+  const primeiroCardCoberto = contasPagarCobertas(contasPagarPendenciasPrimeiroCard || [], infinitepaySaldoAtual, infinitepayAReceberAcumulado);
+  const devidoGerente = primeiroCardCoberto ? Math.max(salarioSaldoAtual || 0, 0) : 0;
+  const sobra = Math.max(sobraAntesDaConta(contasPagarPendenciasTodas, descoberta, infinitepaySaldoAtual, infinitepayAReceberAcumulado) - devidoGerente, 0);
+  valorElemento.textContent = formatMoney(Math.max(round2(totalContasAPartirDe(contasPagarPendenciasTodas, descoberta.data) - sobra), 0));
+}
+
+// O que ainda sobra de dinheiro quando chega a conta descoberta: Saldo + A Receber até a data
+// dela, menos as contas anteriores (na mesma ordem de primeiraContaSemDinheiro). Nunca negativo.
+function sobraAntesDaConta(pendencias, conta, saldo, acumuladoAReceber) {
+  const ordenadas = [...pendencias].sort((a, b) => a.data.localeCompare(b.data));
+  const anteriores = ordenadas.slice(0, ordenadas.indexOf(conta));
+  const gasto = anteriores.reduce((total, pendencia) => total + pendencia.valor, 0);
+  const diaAReceber = Object.keys(acumuladoAReceber || {}).sort().filter((dia) => dia <= conta.data).pop();
+  const aReceber = diaAReceber ? acumuladoAReceber[diaAReceber] : 0;
+  return round2(Math.max(Math.max(saldo || 0, 0) + aReceber - gasto, 0));
 }
 
 // Soma das contas em aberto da data até o fim da semana dela (a mesma semana do mês usada nos
@@ -4528,6 +4545,15 @@ function executarTestes() {
     igual(Boolean(document.getElementById('fiado-pessoas-datalist')), true);
     igual(pessoa.type, 'text');
     igual(pessoa.readOnly, false);
+  });
+  teste('Contas — Início desconta a sobra antes da primeira conta sem dinheiro', () => {
+    const pendencias = [
+      { data: '2026-12-10', valor: 100 }, { data: '2026-12-12', valor: 300 }, { data: '2026-12-13', valor: 50 },
+    ];
+    const conta = primeiraContaSemDinheiro(pendencias, 250, {});
+    igual(conta.data, '2026-12-12');
+    igual(sobraAntesDaConta(pendencias, conta, 250, {}), 150);
+    igual(sobraAntesDaConta(pendencias, conta, 250, { '2026-12-11': 20, '2026-12-20': 999 }), 170);
   });
   teste('Fiado — devedores do maior para o menor, só quem deve', () => {
     igualJson(devedoresFiadoOrdenados([
