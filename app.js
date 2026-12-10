@@ -792,10 +792,53 @@ const views = {
 };
 
 const gradeDesktopElemento = document.getElementById('grade-desktop');
+const desktopInicioElemento = document.getElementById('desktop-inicio');
+
+// Início do desktop: cada [data-espelho] copia o texto (e o vermelho de negativo) do elemento do
+// módulo com aquele id, sempre que ele muda. Assim os cards mostram os mesmos números dos módulos.
+document.querySelectorAll('[data-espelho]').forEach((copia) => {
+  const original = document.getElementById(copia.dataset.espelho);
+  const copiar = () => {
+    copia.textContent = original.textContent;
+    copia.classList.toggle('negativo', original.classList.contains('negativo'));
+  };
+  copiar();
+  new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+});
+
+// Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
+// manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
+const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
+let telaAtual = null;
+
+// Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
+function telaDoEndereco(search) {
+  return TELAS_POR_ROTA[new URLSearchParams(search).get('tela')] ?? 'home';
+}
+
+// Rota da tela no endereço, ou null para a Home (e telas sem rota).
+function rotaDaTela(tela) {
+  return Object.keys(TELAS_POR_ROTA).find((rota) => TELAS_POR_ROTA[rota] === tela) ?? null;
+}
+
+// Abre a tela pelo clique (aba, card, menu, sininho), grava no endereço e volta ao topo.
+function navegarPara(tela) {
+  showView(tela);
+  const rota = rotaDaTela(tela);
+  const endereco = window.location.pathname + (rota ? `?tela=${rota}` : '');
+  if (endereco !== window.location.pathname + window.location.search) history.pushState(null, '', endereco);
+  window.scrollTo(0, 0);
+}
+
+// Voltar/Avançar do navegador: mostra a tela do endereço, se mudou (logado e fora dos testes).
+window.addEventListener('popstate', () => {
+  const tela = telaDoEndereco(window.location.search);
+  if (!gradeDesktopElemento.hidden && tela !== telaAtual) showView(tela);
+});
 
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
-  showView('home');
+  showView(telaDoEndereco(window.location.search));
   if (cookie) salvarCookieInfinitepay(cookie);
 }
 
@@ -975,12 +1018,18 @@ function consultarInfinitepaySePrecisar() {
 }
 
 function showView(name) {
+  telaAtual = name;
   Object.entries(views).forEach(([key, el]) => {
     el.hidden = key !== name;
   });
 
   const logado = name !== 'login' && name !== 'testes';
   gradeDesktopElemento.hidden = !logado;
+  // No desktop, a Home é o Início; a aba da tela atual fica destacada.
+  desktopInicioElemento.hidden = name !== 'home';
+  document.querySelectorAll('.desktop-aba').forEach((aba) => {
+    aba.setAttribute('aria-current', aba.dataset.nav === name ? 'page' : 'false');
+  });
   if (!logado) limparSelecaoContasPagar();
   // Depois de sair, o próximo login consulta de novo.
   if (name === 'login') infinitepayUltimaConsultaMs = null;
@@ -999,7 +1048,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
-  el.addEventListener('click', () => showView(el.dataset.nav));
+  el.addEventListener('click', () => navegarPara(el.dataset.nav));
 });
 
 document.getElementById('botao-sair-desktop').addEventListener('click', async () => {
@@ -1093,7 +1142,7 @@ document.querySelectorAll('.pendencias-botao').forEach((botao) => {
   botao.addEventListener('click', () => pendenciasJanelaElemento.showModal());
 });
 document.getElementById('pendencias-janela-fechar').addEventListener('click', () => pendenciasJanelaElemento.close());
-// Item da lista: fecha a janela e leva ao módulo (no desktop, rola até o painel). Dias sem
+// Item da lista: fecha a janela e leva ao módulo, do topo. Dias sem
 // pagamento abrem direto o aviso Pagamentos Não Registrados.
 pendenciasListaElemento.addEventListener('click', (e) => {
   const botao = e.target.closest('.pendencias-item');
@@ -1103,17 +1152,7 @@ pendenciasListaElemento.addEventListener('click', (e) => {
     abrirAvisoDiasSemVenda();
     return;
   }
-  showView(botao.dataset.modulo);
-  views[botao.dataset.modulo].scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
-// Desktop: o botão Novo Lançamento mostra ou esconde o formulário de Caixa Casa e Gastos Pessoais.
-document.querySelectorAll('.formulario-abrir-botao').forEach((botao) => {
-  botao.addEventListener('click', () => {
-    const aberto = document.getElementById(botao.getAttribute('aria-controls')).classList.toggle('formulario-aberto');
-    botao.setAttribute('aria-expanded', String(aberto));
-    botao.textContent = aberto ? 'Fechar' : 'Novo Lançamento';
-  });
+  navegarPara(botao.dataset.modulo);
 });
 
 // ===================== CAIXA CASA =====================
@@ -4174,11 +4213,19 @@ function executarTestes() {
     atualizarPendencias('contas-pagar', []);
     igual(document.querySelector('.pendencias-numero').hidden, true);
   });
-  teste('Interface — Caixa Casa e Gastos Pessoais têm o botão Novo Lançamento logo antes do formulário', () => {
-    ['caixa-casa-formulario', 'salario-pagamento-formulario'].forEach((id) => {
-      const botao = document.getElementById(id).previousElementSibling;
-      igual(botao.classList.contains('formulario-abrir-botao') && botao.getAttribute('aria-controls') === id, true);
-    });
+  teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
+    igual(telaDoEndereco('?tela=contas'), 'contas-pagar');
+    igual(telaDoEndereco('?tela=gastos&x=1'), 'salario');
+    igual(telaDoEndereco(''), 'home');
+    igual(telaDoEndereco('?tela=nada'), 'home');
+    igual(rotaDaTela('caixa-casa'), 'caixa-casa');
+    igual(rotaDaTela('home'), null);
+  });
+  teste('Interface — desktop tem abas na ordem dos painéis e o Início com um card por módulo', () => {
+    const ordem = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
+    igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
+    igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
+    document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
   });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
     ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
@@ -4242,8 +4289,8 @@ function executarTestes() {
   });
   teste('Interface — CNPJ aparece no início do mobile e no topo do desktop', () => {
     igual(document.querySelector('#view-home .empresa-cnpj').textContent, '47.154.673/0001-60');
-    igual(document.querySelector('#grade-desktop .desktop-cabecalho > .desktop-empresa').textContent, '47.154.673/0001-60');
-    igual(document.querySelector('.desktop-cabecalho > .infinitepay-blocos-desktop + .desktop-empresa') !== null, true);
+    igual(document.querySelector('#desktop-inicio .desktop-empresa').textContent, '47.154.673/0001-60');
+    igual(document.querySelector('.desktop-cabecalho > .infinitepay-blocos-desktop + .desktop-abas + .desktop-acoes') !== null, true);
   });
   teste('Valores — janela de valor aceita zero só quando permitido', () => {
     igual(valorInformadoValido(0, true), true);
@@ -4532,7 +4579,7 @@ function executarTestes() {
   });
   teste('Interface — atualizar saldo fica ao lado do Sair, fora do bloco do saldo', () => {
     igual(document.querySelector('#view-home .barra-topo .infinitepay-atualizar-botao + #botao-sair') !== null, true);
-    igual(document.querySelector('#grade-desktop > .desktop-atualizar + #botao-sair-desktop') !== null, true);
+    igual(document.querySelector('.desktop-acoes > .desktop-atualizar + #botao-sair-desktop') !== null, true);
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));

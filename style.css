@@ -1408,7 +1408,6 @@ input[readonly] {
 .desktop-logout,
 .desktop-atualizar,
 .desktop-pendencias,
-.formulario-abrir-botao,
 .infinitepay-blocos-desktop {
   display: none;
 }
@@ -1432,7 +1431,8 @@ input[readonly] {
 }
 
 .desktop-empresa,
-.desktop-cabecalho {
+.desktop-cabecalho,
+.desktop-inicio {
   display: none;
 }
 
@@ -1442,89 +1442,180 @@ input[readonly] {
   }
 
   .grade-desktop:not([hidden]) {
-    position: relative;
-    display: grid;
-    /* Fiado e Contas (onde mais se mexe) mais largos que Caixa Casa e Gastos Pessoais */
-    grid-template-columns: 1.4fr 1fr 1.4fr 1fr;
-    /* Linha 1: CNPJ. Linha 2: os quatro painéis, cada um uma coluna. */
-    grid-template-rows: auto auto;
-    gap: var(--espaco-secao);
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 32px var(--espaco-pagina) 48px;
+    display: block;
+    padding-bottom: 48px;
   }
 
-  /* Faixa do topo: os três blocos da InfinitePay à esquerda e o CNPJ à direita */
+  /* Cabeçalho fixo no topo de todas as telas: resumos à esquerda, abas no meio, ações à direita */
   .desktop-cabecalho {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--espaco-secao);
-    grid-column: 1 / -1;
-    min-height: 76px;
+    gap: var(--espaco-pagina) var(--espaco-secao);
+    padding: var(--espaco-pagina) 32px;
+    background: color-mix(in srgb, var(--fundo) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--borda);
   }
 
-  /* margin-left: auto empurra para a direita; a margem da direita deixa livres
-     os botões Pendências, Atualizar e Sair (36px cada + folgas) */
-  .desktop-empresa {
-    display: block;
-    width: auto;
-    margin: 0 140px 0 auto;
-    /* No topo da faixa, na mesma altura dos botões Atualizar e Sair */
-    align-self: flex-start;
-    line-height: 36px;
-    font-size: var(--fonte-titulo);
-    color: var(--texto);
-    text-align: left;
-  }
-
-  .desktop-logout {
+  .desktop-abas {
     display: flex;
-    position: absolute;
-    top: 32px;
-    right: var(--espaco-pagina);
-    z-index: 1;
+    gap: var(--espaco-minimo);
+    margin: 0 auto;
+    padding: var(--espaco-minimo);
+    border-radius: var(--raio-pilula);
+    background: var(--fundo-bloco);
+    box-shadow: var(--sombra);
   }
 
-  /* À esquerda do botão Sair (36px de largura + folga) */
-  .desktop-atualizar {
-    display: flex;
-    position: absolute;
-    top: 32px;
-    right: calc(var(--espaco-pagina) + 44px);
-    z-index: 1;
-  }
-
-  /* Caixa Casa e Gastos Pessoais: formulário atrás do botão Novo Lançamento. O aviso amarelo do
-     Salário (dentro do formulário) mantém o formulário à vista. */
-  .formulario-abrir-botao {
-    display: block;
-    width: 100%;
-    padding: var(--espaco-linha);
-    border: 1px dashed var(--borda);
-    border-radius: var(--raio-pequeno);
+  .desktop-aba {
+    padding: var(--espaco-item) 18px;
+    border: none;
+    border-radius: var(--raio-pilula);
     background: none;
-    color: var(--primaria-clara);
+    color: var(--texto-suave);
     font-family: inherit;
     font-size: var(--fonte-texto);
     font-weight: 600;
     cursor: pointer;
+    transition: color var(--duracao-rapida) ease, background var(--duracao-rapida) ease;
   }
 
-  .formulario-abrir-botao:hover {
-    border-color: var(--primaria);
+  .desktop-aba:hover {
+    color: var(--texto);
   }
 
-  .formulario-recolhivel:not(.formulario-aberto):not(:has(.salario-hoje-aviso:not([hidden]))) {
-    display: none;
+  .desktop-aba[aria-current="page"] {
+    background: var(--primaria);
+    color: var(--texto-sobre-primaria);
   }
 
-  /* À esquerda do Atualizar */
+  .desktop-acoes {
+    display: flex;
+    align-items: center;
+    gap: var(--espaco-minimo);
+  }
+
+  .desktop-logout,
+  .desktop-atualizar,
   .desktop-pendencias {
     display: flex;
-    position: absolute;
-    top: 32px;
-    right: calc(var(--espaco-pagina) + 88px);
-    z-index: 1;
+  }
+
+  /* Início: título e CNPJ em cima, um card por módulo em grade 2 × 2 */
+  .desktop-inicio:not([hidden]) {
+    display: block;
+    max-width: 1100px;
+    margin: 40px auto 0;
+    padding: 0 32px;
+  }
+
+  .desktop-inicio-cabecalho {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--espaco-pagina);
+    margin-bottom: var(--espaco-secao);
+  }
+
+  .desktop-inicio-cabecalho h1 {
+    margin: 0;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  .desktop-empresa {
+    display: block;
+    width: auto;
+    margin: 0;
+    font-size: var(--fonte-texto);
+  }
+
+  .inicio-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espaco-bloco);
+  }
+
+  /* Cada card tem a cor do módulo (--cor-card) no ícone, no brilho do fundo e na borda ao passar o mouse */
+  .inicio-card {
+    --cor-card: var(--primaria);
+    display: flex;
+    flex-direction: column;
+    gap: var(--espaco-linha);
+    min-height: 180px;
+    padding: var(--espaco-secao);
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--cor-card) 16%, var(--fundo-bloco)), var(--fundo-bloco) 65%);
+    box-shadow: var(--sombra);
+    color: var(--texto);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform var(--duracao-padrao) ease, border-color var(--duracao-padrao) ease, box-shadow var(--duracao-padrao) ease;
+  }
+
+  .inicio-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--cor-card);
+    box-shadow: var(--sombra-flutuante);
+  }
+
+  .inicio-card-caixa-casa { --cor-card: var(--sucesso); }
+  .inicio-card-contas { --cor-card: var(--alerta); }
+  .inicio-card-gastos { --cor-card: var(--primaria-clara); }
+
+  .inicio-card-topo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: auto;
+  }
+
+  .inicio-card-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--raio-medio);
+    background: color-mix(in srgb, var(--cor-card) 20%, transparent);
+    color: var(--cor-card);
+  }
+
+  .inicio-card-nome {
+    flex: 1;
+    font-size: var(--fonte-base);
+    font-weight: 600;
+  }
+
+  .inicio-card-seta {
+    color: var(--texto-suave);
+    transition: transform var(--duracao-padrao) ease, color var(--duracao-padrao) ease;
+  }
+
+  .inicio-card:hover .inicio-card-seta {
+    transform: translateX(3px);
+    color: var(--cor-card);
+  }
+
+  .inicio-card-valor {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .inicio-card-valor.negativo {
+    color: var(--perigo);
+  }
+
+  .inicio-card-detalhe {
+    font-size: var(--fonte-rotulo);
+    color: var(--texto-suave);
   }
 
   .infinitepay-blocos-desktop {
@@ -1539,20 +1630,14 @@ input[readonly] {
     padding: var(--espaco-item) var(--espaco-pagina);
   }
 
-  /* !important: no desktop todos os painéis aparecem, mesmo com o atributo hidden */
-  /* Cada painel empilha título, saldo, formulário e lista: cada parte vem logo
-     abaixo da anterior, sem buraco quando o formulário é curto. Títulos e saldos
-     ficam alinhados entre as colunas porque têm a mesma altura (saldo com
-     min-height de 160px). */
-  .grade-desktop .painel {
-    display: flex !important;
+  /* Módulo da aba atual: uma coluna centralizada que empilha título, saldo, formulário e lista */
+  .grade-desktop .painel:not([hidden]) {
+    display: flex;
     flex-direction: column;
-    align-self: start;
-    grid-row: 2;
     gap: var(--espaco-pagina);
-    max-width: none;
-    margin: 0;
-    padding: 0;
+    max-width: 820px;
+    margin: 40px auto 0;
+    padding: 0 32px;
   }
 
   .grade-desktop .painel > * {
@@ -1566,7 +1651,8 @@ input[readonly] {
 
   .grade-desktop .painel .painel-titulo {
     display: block;
-    font-size: var(--fonte-titulo);
+    font-size: 28px;
+    letter-spacing: -0.02em;
     margin: 0;
     text-align: left;
   }
