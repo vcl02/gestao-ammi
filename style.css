@@ -1762,6 +1762,23 @@ input[readonly] {
     display: none;
   }
 
+  /* Etiqueta "−R$ X Da Sobra": fica logo abaixo do rótulo, mas fora do fluxo, para não
+     mudar a altura da semana nem desalinhar os números; o resumo ganha espaço embaixo */
+  .grade-desktop #view-contas-pagar .saldo-semana-item {
+    position: relative;
+  }
+
+  .grade-desktop #view-contas-pagar .saldo-semana-item > .contas-pagar-abatimento-sobra {
+    position: absolute;
+    top: 100%;
+    margin-top: 6px;
+    white-space: nowrap;
+  }
+
+  .grade-desktop #view-contas-pagar > .saldo-bloco:has(.contas-pagar-abatimento-sobra:not([hidden])) {
+    padding-bottom: 56px;
+  }
+
   .grade-desktop .contas-pagar-semanas-extras .saldo-semana-item {
     padding-left: 40px;
     border-left: 1px solid var(--borda);
