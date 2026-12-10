@@ -991,6 +991,103 @@ document.addEventListener('keydown', (evento) => {
   }
 });
 
+// Busca rápida (Ctrl+K ou lupa): procura nas listas dos quatro módulos; escolher abre o módulo e pisca o item.
+const MODULOS_DA_BUSCA = [['fiado', 'Fiado'], ['caixa-casa', 'Caixa Casa'], ['contas-pagar', 'Contas'], ['salario', 'Salário']];
+const buscaElemento = document.getElementById('busca');
+const buscaCampo = document.getElementById('busca-campo');
+const buscaResultados = document.getElementById('busca-resultados');
+let buscaItens = [];
+
+function textoDeBusca(texto) {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function abrirBusca() {
+  if (gradeDesktopElemento.hidden || buscaElemento.open) return;
+  buscaItens = MODULOS_DA_BUSCA.flatMap(([tela, nome]) =>
+    [...document.querySelectorAll(`#view-${tela} ul.lancamentos > li`)].map((item) => {
+      const texto = item.textContent.replace(/\s+/g, ' ').trim();
+      return { tela, nome, item, texto, chave: textoDeBusca(texto) };
+    }).filter(({ texto }) => texto));
+  buscaCampo.value = '';
+  mostrarResultadosBusca();
+  buscaElemento.showModal();
+  buscaCampo.focus();
+}
+
+function mostrarResultadosBusca() {
+  const termos = textoDeBusca(buscaCampo.value).split(' ').filter(Boolean);
+  buscaResultados.replaceChildren();
+  if (!termos.length) return;
+  buscaItens.filter(({ chave }) => termos.every((termo) => chave.includes(termo))).slice(0, 30)
+    .forEach((achado, posicao) => {
+      const linha = document.createElement('li');
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.className = 'busca-resultado';
+      if (posicao === 0) botao.classList.add('busca-resultado-ativo');
+      const modulo = document.createElement('span');
+      modulo.className = `busca-modulo busca-modulo-${achado.tela}`;
+      modulo.textContent = achado.nome;
+      const texto = document.createElement('span');
+      texto.className = 'busca-texto';
+      texto.textContent = achado.texto;
+      botao.append(modulo, texto);
+      botao.addEventListener('click', () => irParaAchado(achado));
+      linha.append(botao);
+      buscaResultados.append(linha);
+    });
+  if (!buscaResultados.children.length) {
+    const vazio = document.createElement('li');
+    vazio.className = 'busca-vazio';
+    vazio.textContent = 'Nada Encontrado';
+    buscaResultados.append(vazio);
+  }
+}
+
+function irParaAchado({ tela, item }) {
+  buscaElemento.close();
+  if (tela !== telaAtual) navegarPara(tela);
+  setTimeout(() => {
+    for (let pai = item.parentElement; pai; pai = pai.parentElement) {
+      if (pai.tagName === 'DETAILS') pai.open = true;
+    }
+    item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    item.classList.remove('busca-achado');
+    void item.offsetWidth;
+    item.classList.add('busca-achado');
+    setTimeout(() => item.classList.remove('busca-achado'), 2000);
+  }, 350);
+}
+
+buscaCampo.addEventListener('input', mostrarResultadosBusca);
+buscaCampo.addEventListener('keydown', (evento) => {
+  const botoes = [...buscaResultados.querySelectorAll('.busca-resultado')];
+  const atual = botoes.findIndex((botao) => botao.classList.contains('busca-resultado-ativo'));
+  if (evento.key === 'Enter') {
+    evento.preventDefault();
+    botoes[Math.max(atual, 0)]?.click();
+    return;
+  }
+  const passo = { ArrowDown: 1, ArrowUp: -1 }[evento.key];
+  if (!passo || !botoes.length) return;
+  evento.preventDefault();
+  const proximo = (atual + passo + botoes.length) % botoes.length;
+  botoes[atual]?.classList.remove('busca-resultado-ativo');
+  botoes[proximo].classList.add('busca-resultado-ativo');
+  botoes[proximo].scrollIntoView({ block: 'nearest' });
+});
+buscaElemento.addEventListener('click', (evento) => {
+  if (evento.target === buscaElemento) buscaElemento.close();
+});
+document.querySelectorAll('.busca-botao').forEach((botao) => botao.addEventListener('click', abrirBusca));
+document.addEventListener('keydown', (evento) => {
+  if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {
+    evento.preventDefault();
+    abrirBusca();
+  }
+});
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
