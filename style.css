@@ -199,6 +199,17 @@ label {
   color: var(--texto-suave);
 }
 
+/* Botão de voltar à Home nas telas do celular: o logo da Ammi Store no lugar da casinha */
+.botao-inicio:has(.botao-inicio-logo) {
+  padding: 0;
+}
+
+.botao-inicio-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
 .botao-inicio {
   color: var(--primaria);
 }

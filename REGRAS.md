@@ -221,7 +221,8 @@ cria uma base de dados local nem permite registrar alterações offline. Os
 ícones instaláveis usam versões quadradas de 192 e 512 px do logo da Ammi; a
 versão de 192 px também é usada como favicon no navegador, na tela de login
 no ícone da extensão do Chrome e no cabeçalho (à esquerda: no desktop antes
-do Saldo, clicável para o Início; no celular, na barra da Home). Desde 10/12/2026 o logo é o **Ammi Store**
+do Saldo, clicável para o Início; no celular, na barra da Home). No celular,
+o botão de voltar à Home de cada tela também é o logo (no lugar da casinha). Desde 10/12/2026 o logo é o **Ammi Store**
 (elipse roxa com "AMMI STORE"), recortado sem o slogan "Soluções em
 embalagens...", que fica ilegível em tamanho de ícone.
 
