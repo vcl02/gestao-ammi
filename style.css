@@ -733,6 +733,42 @@ button[type="submit"]:disabled {
   margin-bottom: 0;
 }
 
+/* Barrinha fina nos cards do Início/Home: Contas = quanto da semana em destaque está coberto;
+   Salário = quanto do devido de hoje já foi pago. Cor do módulo, enche com animação. */
+.inicio-progresso {
+  display: block;
+  align-self: stretch;
+  height: 4px;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--cor-card, var(--primaria)) 18%, transparent);
+  overflow: hidden;
+}
+
+.inicio-progresso-barra {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--cor-card, var(--primaria));
+  transform-origin: left;
+  transform: scaleX(var(--progresso, 0));
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Na Lista, a barrinha vira a linha de baixo do card */
+.inicio-lista .menu-opcao,
+.inicio-lista .inicio-card {
+  position: relative;
+}
+
+.inicio-lista .inicio-progresso {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  left: 14px;
+  height: 3px;
+}
+
 /* ===================== SALDO ===================== */
 /* Todos os cards do topo seguem o mesmo padrão: valor em cima, rótulo cinza
    embaixo, etiqueta (se houver) abaixo do rótulo, mesma altura mínima e

@@ -132,6 +132,10 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 - **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
   à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
   escolha fica salva no aparelho (localStorage `inicioVisao`).
+- **Barrinha nos cards de Contas e Salário** (Início/Home): linha fina na cor do
+  módulo, sem texto. Contas = quanto da semana em destaque já está coberto
+  (cheia com Tudo Coberto); Salário = pago hoje ÷ (pago hoje + falta pagar).
+  Some quando não há o que medir.
 - **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
   os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
   (*Início* e os quatro módulos, a atual destacada) no meio e CNPJ, Pendências,
