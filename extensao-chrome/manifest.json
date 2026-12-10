@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sessão InfinitePay",
-  "version": "1.2",
+  "version": "1.3",
   "description": "Manda a sessão da InfinitePay para o Gestão Ammi com um clique.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0j26Ql7VXFpa/OH4CoeyYSA6a7EYjYKPNjvs+ppG+qHLuby78WnAMT8apPM0eF/ac+E0y0hJ3Fhb6XvtyhYmbojJCO7K+AZzMwDI8Mfl6hcvy6qd4BFZ1zXr504fRTW8aTnIxegHfhnlqO43JzIXyRJ3Q43FhGupo0fD7zvV3Lfq1mqpkhyh0Y5FnUw7GwoMbYl4piyjPDMvTPcN59ts+8Y+tu8JAZbj/omKoC7Z9A3ZwZbbdVRIphZk8oSxoY0WrUSvaRt1djog6Nb4J84F0h0etxnPXWdXW4eK+vUu9ayuR/mVQskl8a4+1H+1NywvOjWdyYIws7yihq0Zfp7NEQIDAQAB",
   "permissions": [
