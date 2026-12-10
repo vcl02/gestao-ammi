@@ -3725,6 +3725,27 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Saudação no topo (Home do celular e Início do desktop): Bom Dia / Boa Tarde / Boa Noite, Isabella, e a
+// data de hoje no horário de São Paulo. Atualiza a cada minuto (vira sozinha à meia-noite e ao meio-dia).
+const SAUDACAO_NOME = 'Isabella';
+function textoSaudacao(hora) {
+  if (hora >= 5 && hora < 12) return 'Bom Dia';
+  if (hora >= 12 && hora < 18) return 'Boa Tarde';
+  return 'Boa Noite';
+}
+function emTitleCase(texto) {
+  return texto.replace(/(^|\s)(\p{L})/gu, (_, espaco, letra) => espaco + letra.toUpperCase());
+}
+function atualizarSaudacao() {
+  const agora = new Date();
+  const hora = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(agora));
+  const data = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(agora);
+  document.querySelectorAll('.saudacao-texto').forEach((elemento) => { elemento.textContent = `${textoSaudacao(hora)}, ${SAUDACAO_NOME}`; });
+  document.querySelectorAll('.saudacao-data').forEach((elemento) => { elemento.textContent = emTitleCase(data.replace('-feira', '')); });
+}
+atualizarSaudacao();
+setInterval(atualizarSaudacao, 60 * 1000);
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
