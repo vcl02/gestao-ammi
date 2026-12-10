@@ -137,7 +137,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: o título vira "Contas A Partir De DD/MM/AAAA", com a data da
   primeira conta sem dinheiro, e o valor abaixo é a soma das contas em aberto
-  dessa data em diante. A primeira conta sem dinheiro é a primeira em aberto,
+  dessa data até o fim da semana dela (a mesma semana dos grupos de Contas). A primeira conta sem dinheiro é a primeira em aberto,
   na ordem da data, cuja soma com as anteriores passa do Saldo InfinitePay
   mais o A Receber até o vencimento dela (a mesma conta do ✅ do módulo, mas
   olhando todas as contas geradas); com tudo coberto, título "Contas" e

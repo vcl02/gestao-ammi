@@ -3422,9 +3422,13 @@ function atualizarContasInicio() {
     : 'Tudo Coberto';
 }
 
-// Soma das contas em aberto com vencimento na data ou depois dela.
+// Soma das contas em aberto da data até o fim da semana dela (a mesma semana do mês usada nos
+// grupos de Contas, de domingo a sábado e sem passar para o mês seguinte).
 function totalContasAPartirDe(pendencias, data) {
-  return round2(pendencias.filter((pendencia) => pendencia.data >= data).reduce((total, pendencia) => total + pendencia.valor, 0));
+  const semana = semanaDoMes(data);
+  return round2(pendencias
+    .filter((pendencia) => pendencia.data >= data && pendencia.data.slice(0, 7) === data.slice(0, 7) && semanaDoMes(pendencia.data) === semana)
+    .reduce((total, pendencia) => total + pendencia.valor, 0));
 }
 
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
@@ -4625,7 +4629,10 @@ function executarTestes() {
     igual(primeiraContaSemDinheiro(contas, 600, null).data, '2027-01-01');
     igual(primeiraContaSemDinheiro(contas, 300, null).data, '2026-12-15');
     igual(primeiraContaSemDinheiro(contas, 600, { '2026-12-20': 300 }), null);
-    igual(totalContasAPartirDe(contas, '2026-12-15'), 900);
+    // Valor do card: da data até o fim da semana dela (12/12/2026 é sábado; 13/12 já é outra semana)
+    const semana = [{ data: '2026-12-08', valor: 100 }, { data: '2026-12-10', valor: 40 }, { data: '2026-12-12', valor: 60 }, { data: '2026-12-13', valor: 500 }];
+    igual(totalContasAPartirDe(semana, '2026-12-10'), 100);
+    igual(totalContasAPartirDe(semana, '2026-12-13'), 500);
     igual(totalContasAPartirDe(contas, '2027-01-01'), 500);
     igual(contasPagarCobertas([], null, null), true);
   });
