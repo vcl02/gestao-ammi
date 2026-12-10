@@ -2051,7 +2051,7 @@ input[readonly] {
   }
 
   .grade-desktop .saldo-semana-item + .saldo-semana-item {
-    padding-left: 28px;
+    padding-left: 48px;
     border-left: 1px solid var(--borda);
   }
 
