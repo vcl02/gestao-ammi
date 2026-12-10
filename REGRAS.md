@@ -150,7 +150,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
   "−R$ X Da Sobra", ou verde com o check (valor cheio) quando fica toda
-  coberta. Nada de emoji: o visual é o do próprio app; a página de Contas usa
+  coberta. No desktop a etiqueta fica abaixo do rótulo sem mudar a altura da
+  semana, para os números e rótulos ficarem alinhados. Nada de emoji: o visual é o do próprio app; a página de Contas usa
   mais da largura da tela para caber mais semanas.
   Clicar num card ou numa aba mostra só aquele módulo como página: título com
   o ícone na cor do módulo, o resumo com os números grandes alinhados à
