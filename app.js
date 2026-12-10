@@ -419,6 +419,25 @@ function calcularSaldoFiado(lancamentos) {
   }, 0));
 }
 
+// Quanto a pessoa já pagou desde a última vez que ficou quitada (saldo zero ou a favor dela), na ordem
+// em que os lançamentos aconteceram. Base da barrinha do Fiado no Início.
+function pagoDesdeUltimaQuitacaoFiado(lancamentos) {
+  const ordenados = [...lancamentos].sort((a, b) => (a.data + (a.created_at || '')).localeCompare(b.data + (b.created_at || '')));
+  let saldo = 0;
+  let pago = 0;
+  ordenados.forEach((item) => {
+    const valor = Number(item.valor);
+    if (item.tipo === 'venda') {
+      if (saldo <= 0) pago = 0; // nova dívida depois de quitada: começa outra rodada
+      saldo = round2(saldo + valor);
+    } else {
+      saldo = round2(saldo - valor);
+      pago = round2(pago + valor);
+    }
+  });
+  return saldo > 0 ? pago : 0;
+}
+
 // Frase do card do Fiado com quantas pessoas devem (saldo positivo).
 function textoPessoasDevendoFiado(saldos) {
   const quantidade = saldos.filter((saldo) => saldo > 0).length;
@@ -1230,6 +1249,8 @@ const caixaCasaAbatimentoAluguelElemento = document.getElementById('caixa-casa-a
 
 // Mostra o saldo do caixa após o aluguel aberto e, na etiqueta, quanto do aluguel foi descontado.
 function exibirSaldoAposAluguelCaixaCasa(saldoCaixa, valorAluguel) {
+  // Barrinha do Caixa Casa no Início: quanto do aluguel em aberto o caixa já junta (cheia quando bate).
+  definirProgressoInicio('caixa-casa', valorAluguel > 0 ? Math.max(saldoCaixa, 0) / valorAluguel : null);
   caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(calcularSaldoAposAluguel(saldoCaixa, valorAluguel));
   const abatimento = valorAluguel ? calcularAbatimentoAluguel(saldoCaixa, valorAluguel) : 0;
   caixaCasaAbatimentoAluguelElemento.hidden = abatimento <= 0;
@@ -3316,6 +3337,17 @@ async function carregarFiado() {
     `;
   }).join('');
 
+  // Barrinha do Fiado no Início: quanto do que está em aberto já voltou, desde a última quitação de cada um.
+  let pagoNaRodada = 0;
+  let devendo = 0;
+  pessoas.forEach((nome) => {
+    const chave = chavePessoaFiado(nome);
+    const saldoPessoa = saldosPorPessoa.get(chave);
+    if (saldoPessoa <= 0) return;
+    devendo += saldoPessoa;
+    pagoNaRodada += pagoDesdeUltimaQuitacaoFiado(lancamentos.filter((lancamento) => chavePessoaFiado(lancamento.pessoa_nome) === chave));
+  });
+  definirProgressoInicio('fiado', devendo > 0 ? pagoNaRodada / (pagoNaRodada + devendo) : null);
   fiadoTotalElemento.textContent = formatMoney(round2(totalGeral));
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
   renderizarDevedoresFiado(pessoas.map((nome) => ({ nome, saldo: saldosPorPessoa.get(chavePessoaFiado(nome)) })));
