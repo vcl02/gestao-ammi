@@ -204,6 +204,13 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Aviso flutuante (toast):** balãozinho embaixo da tela que some sozinho: "Salvo"
+(verde) ao salvar Fiado, Caixa Casa, Contas e Salário; erros em vermelho (no lugar
+dos alert). Remover lançamento do Fiado ou do Salário apaga direto e mostra
+**Desfazer** por 6 s, que recoloca a mesma linha (Salário não pergunta mais
+antes). Caixa Casa e Contas continuam perguntando, porque desfazem pagamentos
+ligados.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

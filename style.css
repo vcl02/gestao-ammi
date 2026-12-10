@@ -731,6 +731,52 @@ button[type="submit"]:disabled {
   }
 }
 
+/* Aviso flutuante (toast): sobe de baixo, some sozinho; verde (ok) ou vermelho (erro), com Desfazer */
+.aviso-flutuante {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(92vw, 460px);
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--sucesso);
+  border-radius: var(--raio-grande);
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+  color: var(--texto);
+  font-size: var(--fonte-texto);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 16px) scale(0.96);
+  transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.aviso-flutuante.aviso-erro {
+  border-left-color: var(--perigo);
+}
+
+.aviso-flutuante.aviso-visivel {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.aviso-desfazer {
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--primaria) 22%, transparent);
+  color: var(--primaria-clara);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;
