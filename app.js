@@ -1036,6 +1036,8 @@ function showView(name) {
 
   if (name === 'caixa-casa' || name === 'home') carregarCaixaCasa();
   if (name === 'salario' || name === 'home') carregarSalario();
+  // A faixa de semanas de Contas só tem tamanho com a tela visível; recalcula as que cabem.
+  if (name === 'contas-pagar') esconderSemanasExtrasQueNaoCabem();
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (logado) consultarInfinitepaySePrecisar();
@@ -1798,6 +1800,9 @@ let contasPagarPendenciasPrimeiroCard = [];
 let contasPagarPendenciasTodas = [];
 // Valor bruto do segundo card, antes do desconto da sobra.
 let contasPagarTotalSegundoCard = 0;
+// Desktop: semanas da projeção depois da próxima ({ total, rotulo }) e a sobra que passou da Próxima Semana.
+let contasPagarSemanasExtras = [];
+let contasPagarSobraAposSegundoCard = 0;
 const contasPagarCobertoElemento = document.getElementById('contas-pagar-coberto');
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
@@ -2464,6 +2469,7 @@ async function carregarContasPagar() {
     contasPagarPendenciasPrimeiroCard = [];
     contasPagarPendenciasTodas = [];
     contasPagarTotalSegundoCard = 0;
+    contasPagarSemanasExtras = [];
     atualizarAbatimentoInfinitepayContasPagar();
     contasPagarRotuloSemanaAtualElemento.textContent = 'Esta Semana';
     contasPagarRotuloProximaSemanaElemento.textContent = 'Próxima Semana';
@@ -2614,11 +2620,8 @@ async function carregarContasPagar() {
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
-  document.getElementById('contas-pagar-semanas-extras').innerHTML = semanasExtras.map((semana) => `
-    <span class="saldo-semana-item">
-      <span class="saldo-valor-secundario">${formatMoney(round2(semana.total))}</span>
-      <span class="saldo-rotulo">${rotuloDistanciaSemana(semana.saltos)}</span>
-    </span>`).join('');
+  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloDistanciaSemana(semana.saltos) }));
+  renderizarSemanasExtrasContasPagar();
 
   const anoHoje = semanaAtual.ano;
   const mesHoje = semanaAtual.mes;
@@ -3510,7 +3513,46 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   contasPagarTotalProximaSemanaElemento.textContent = formatMoney(round2(contasPagarTotalSegundoCard - abatimentoSobra));
   sobraElemento.hidden = abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
+  contasPagarSobraAposSegundoCard = round2(sobra - abatimentoSobra);
+  renderizarSemanasExtrasContasPagar();
 }
+
+// A sobra escorre em cascata: cobre a primeira semana, o que sobrar cobre a seguinte, e assim por diante.
+// Devolve, para cada semana, quanto a sobra cobriu e quanto ainda falta.
+function distribuirSobraSemanas(totais, sobra) {
+  let restanteSobra = Math.max(sobra || 0, 0);
+  return totais.map((total) => {
+    const abatimento = round2(Math.min(restanteSobra, total));
+    restanteSobra = round2(restanteSobra - abatimento);
+    return { abatimento, restante: round2(total - abatimento) };
+  });
+}
+
+// Desktop: semanas seguintes da projeção, com o que restou da sobra descontado em cascata.
+// Semana toda coberta mostra o ✅. Só ficam as que cabem na primeira linha da faixa.
+function renderizarSemanasExtrasContasPagar() {
+  const faixa = document.getElementById('contas-pagar-semanas-extras');
+  const distribuicao = distribuirSobraSemanas(contasPagarSemanasExtras.map((semana) => semana.total), contasPagarSobraAposSegundoCard);
+  faixa.innerHTML = contasPagarSemanasExtras.map((semana, indice) => {
+    const { abatimento, restante } = distribuicao[indice];
+    const valor = restante <= 0
+      ? '<span class="contas-pagar-coberto" aria-label="Coberta">✅</span>'
+      : `<span class="saldo-valor-secundario">${formatMoney(restante)}</span>`;
+    const etiqueta = abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
+    return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo">${semana.rotulo}</span>${etiqueta}</span>`;
+  }).join('');
+  esconderSemanasExtrasQueNaoCabem();
+}
+
+function esconderSemanasExtrasQueNaoCabem() {
+  const itens = [...document.querySelectorAll('#contas-pagar-semanas-extras > .saldo-semana-item')];
+  itens.forEach((item) => { item.hidden = false; });
+  // Na mesma linha os itens ficam alinhados por baixo; o que desceu de linha tem a base mais abaixo.
+  const base = (item) => item.offsetTop + item.offsetHeight;
+  const primeiraBase = itens[0] ? base(itens[0]) : 0;
+  itens.forEach((item) => { item.hidden = base(item) > primeiraBase + 1; });
+}
+window.addEventListener('resize', esconderSemanasExtrasQueNaoCabem);
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
@@ -4299,6 +4341,14 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Contas — a sobra escorre em cascata pelas semanas seguintes', () => {
+    igualJson(distribuirSobraSemanas([100, 200, 300], 250), [
+      { abatimento: 100, restante: 0 },
+      { abatimento: 150, restante: 50 },
+      { abatimento: 0, restante: 300 },
+    ]);
+    igualJson(distribuirSobraSemanas([100], 0), [{ abatimento: 0, restante: 100 }]);
   });
   teste('Interface — Contas tem a faixa das semanas seguintes dentro do resumo (desktop)', () => {
     igual(document.getElementById('contas-pagar-semanas-extras').parentElement.classList.contains('saldo-semanas'), true);
