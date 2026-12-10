@@ -164,6 +164,12 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
 
+**Tema claro/escuro:** chavinha antes do olhinho (Home do celular e cabeçalho do
+desktop). Escuro (padrão) = bolinha roxa à direita com a lua; claro = bolinha
+amarela à esquerda com o sol, deslizando com animação. Só troca as cores (tokens
+do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
+no `<head>` antes de pintar, sem piscar.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

@@ -3511,6 +3511,28 @@ function totalContasAPartirDe(pendencias, data) {
     .reduce((total, pendencia) => total + pendencia.valor, 0));
 }
 
+// Tema claro/escuro: a chavinha troca data-tema no <html> e a cor da barra do navegador. Salvo no aparelho;
+// o <head> já aplica o salvo antes de pintar a tela.
+const TEMA_CHAVE = 'tema';
+const COR_BARRA_POR_TEMA = { escuro: '#1c1a26', claro: '#f6f4fb' };
+function aplicarTema(tema) {
+  if (tema === 'claro') document.documentElement.dataset.tema = 'claro';
+  else delete document.documentElement.dataset.tema;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_BARRA_POR_TEMA[tema]);
+  document.querySelectorAll('.tema-botao').forEach((botao) => {
+    const rotulo = tema === 'claro' ? 'Tema Escuro' : 'Tema Claro';
+    botao.setAttribute('aria-checked', String(tema === 'claro'));
+    botao.setAttribute('aria-label', rotulo);
+    botao.title = rotulo;
+  });
+}
+aplicarTema(localStorage.getItem(TEMA_CHAVE) === 'claro' ? 'claro' : 'escuro');
+document.querySelectorAll('.tema-botao').forEach((botao) => botao.addEventListener('click', () => {
+  const tema = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
+  localStorage.setItem(TEMA_CHAVE, tema);
+  aplicarTema(tema);
+}));
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
