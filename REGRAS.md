@@ -154,7 +154,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
   no canto.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
-esconde e mostra os valores em dinheiro de todas as telas (ficam borrados).
+esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`

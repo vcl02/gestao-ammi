@@ -1395,13 +1395,36 @@ input[readonly] {
   text-align: left;
 }
 
-/* Olhinho: com os valores escondidos, todo valor em dinheiro fica borrado e não dá para selecionar */
+/* Olhinho: com os valores escondidos, o texto de cada valor em dinheiro some (fica transparente,
+   guardando o lugar) e no lugar aparecem asteriscos, na mesma cor e alinhamento do valor. */
 .valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
   .salario-hoje-situacao) {
-  filter: blur(10px);
+  position: relative;
+  -webkit-text-fill-color: transparent;
   user-select: none;
+}
+
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+  .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total)::after {
+  content: "R$ ****";
+}
+
+.valores-ocultos :is(.saldo-subtitulo, .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay,
+  .contas-pagar-abatimento-sobra, .salario-hoje-situacao)::after {
+  content: "****";
+}
+
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .lancamento-valor,
+  .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
+  .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
+  .salario-hoje-situacao)::after {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  text-align: inherit;
+  -webkit-text-fill-color: currentColor;
 }
 
 /* ===================== DESKTOP (a partir de 900px) ===================== */
