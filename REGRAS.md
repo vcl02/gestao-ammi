@@ -124,7 +124,7 @@ Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
 Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
 os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis, nesta ordem (no desktop e no menu do celular): Fiado, Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais (pelo uso, pedido do Victor em 10/12/2026). No desktop, Fiado e Contas ocupam colunas mais largas (1,4 vez) que Caixa Casa e Gastos Pessoais, por serem onde mais se mexe. Cada coluna empilha título, saldo,
+quatro painéis, nesta ordem (no desktop e no menu do celular): Fiado, Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais (pelo uso, pedido do Victor em 10/12/2026). No desktop, Fiado e Contas ocupam colunas mais largas (1,4 vez) que Caixa Casa e Gastos Pessoais, por serem onde mais se mexe; em Caixa Casa e Gastos Pessoais o formulário fica atrás do botão **Novo Lançamento** (que vira *Fechar*), exceto quando o aviso amarelo do Salário está à vista. No celular os formulários aparecem sempre. Cada coluna empilha título, saldo,
 formulário e lista: títulos e saldos ficam alinhados entre as colunas, cada
 formulário tem a altura do próprio conteúdo (o Salvar vem logo depois do último
 campo) e a lista vem logo abaixo do formulário da própria coluna. Nenhum painel tem abas grandes: o Fiado troca Venda e
