@@ -204,6 +204,11 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Vibração (celular):** toque curto ao trocar de tela, nas chavinhas (tema,
+olhinho, Blocos/Lista) e ao salvar; toque quando o puxar para atualizar passa do
+ponto; dois toques quando aparece erro. Só em tela de toque e onde o navegador
+permite (Android sim; iPhone não vibra por site).
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
