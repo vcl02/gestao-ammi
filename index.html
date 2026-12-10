@@ -95,6 +95,8 @@
   <!-- ===================== HOME (mobile) ===================== -->
   <main id="view-home" class="pagina" hidden>
     <header class="barra-topo barra-topo-fim">
+      <!-- Logo da Ammi Store, à esquerda (os botões ficam à direita) -->
+      <img src="pwa-icon-192.png" alt="Ammi Store" class="cabecalho-logo cabecalho-logo-celular">
       <!-- Olhinho: esconde e mostra os valores em todas as telas (fica salvo no aparelho) -->
       <button type="button" class="botao-icone botao-icone-neutro olho-botao" aria-label="Esconder Valores" title="Esconder Valores" aria-pressed="false">
         <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-olho"></use></svg>
@@ -163,6 +165,10 @@
     <!-- Cabeçalho do desktop, fixo no topo de todas as telas: resumos da InfinitePay à esquerda,
          abas no meio e Pendências, Atualizar e Sair à direita -->
     <header class="desktop-cabecalho">
+      <!-- Logo da Ammi Store: leva ao Início -->
+      <button type="button" class="cabecalho-logo-botao" data-nav="home" aria-label="Início" title="Início">
+        <img src="pwa-icon-192.png" alt="" class="cabecalho-logo">
+      </button>
       <div class="infinitepay-blocos infinitepay-blocos-desktop">
         <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
           <span class="infinitepay-saldo-rotulo">Saldo</span>
