@@ -3464,8 +3464,9 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
   }) ?? null;
 }
 
-// Card de Contas no Início: "A Partir De" e a data da primeira conta sem dinheiro.
-// Sem o saldo ainda, reticências; com tudo coberto (até onde as contas estão geradas), "Tudo Coberto".
+// Card de Contas no Início: espelho do número em destaque do módulo (a primeira semana ainda não
+// coberta, já com o Saldo, o A Receber e a sobra descontados), com o rótulo dessa semana no título.
+// Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
 function atualizarContasInicio() {
   const nomeElemento = document.getElementById('inicio-contas-nome');
   const valorElemento = document.getElementById('inicio-contas-valor');
@@ -3474,17 +3475,17 @@ function atualizarContasInicio() {
     valorElemento.textContent = '…';
     return;
   }
-  const descoberta = primeiraContaSemDinheiro(contasPagarPendenciasTodas, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
-  nomeElemento.textContent = descoberta ? `Contas A Partir De ${formatDataBR(descoberta.data)}` : 'Contas';
-  if (!descoberta) {
-    valorElemento.textContent = 'Tudo Coberto';
-    return;
-  }
-  // Como em Contas, o devido à gerente só sai da sobra depois do primeiro card (esta semana).
-  const primeiroCardCoberto = contasPagarCobertas(contasPagarPendenciasPrimeiroCard || [], infinitepaySaldoAtual, infinitepayAReceberAcumulado);
-  const devidoGerente = primeiroCardCoberto ? Math.max(salarioSaldoAtual || 0, 0) : 0;
-  const sobra = Math.max(sobraAntesDaConta(contasPagarPendenciasTodas, descoberta, infinitepaySaldoAtual, infinitepayAReceberAcumulado) - devidoGerente, 0);
-  valorElemento.textContent = formatMoney(Math.max(round2(totalContasAPartirDe(contasPagarPendenciasTodas, descoberta.data) - sobra), 0));
+  const destaque = semanaEmDestaqueContasPagar();
+  nomeElemento.textContent = destaque ? `Contas ${destaque.rotulo}` : 'Contas';
+  valorElemento.textContent = destaque ? destaque.valor : 'Tudo Coberto';
+}
+
+// Número grande do módulo Contas e o rótulo da semana dele (ou null se todas estão cobertas).
+function semanaEmDestaqueContasPagar() {
+  const valor = document.querySelector('#view-contas-pagar .saldo-semanas .saldo-valor');
+  if (!valor) return null;
+  const rotulo = valor.parentElement.querySelector('.saldo-rotulo');
+  return { valor: valor.textContent, rotulo: rotulo ? rotulo.textContent : '' };
 }
 
 // O que ainda sobra de dinheiro quando chega a conta descoberta: Saldo + A Receber até a data
@@ -3553,7 +3554,6 @@ function formatarDataHoraCurta(iso) {
 // As contas têm prioridade: o devido à gerente só sai da sobra, depois do primeiro card.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
-  atualizarContasInicio();
   const abatimentoElemento = document.getElementById('contas-pagar-abatimento-infinitepay');
   const sobraElemento = document.getElementById('contas-pagar-abatimento-sobra');
   const devidoGerente = Math.max(salarioSaldoAtual, 0);
@@ -3629,6 +3629,8 @@ function destacarPrimeiraSemanaPendente() {
     valor.classList.toggle('saldo-valor', indice === destaque);
     valor.classList.toggle('saldo-valor-secundario', indice !== destaque);
   });
+  // O card do Início copia esse número.
+  atualizarContasInicio();
 }
 
 function esconderSemanasExtrasQueNaoCabem() {

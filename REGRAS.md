@@ -135,15 +135,11 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   encostar nas bordas, em qualquer tamanho (fonte e espaços acompanham a tela),
   cada um na cor do módulo, com um só valor, sem subtítulo e sem cálculo
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
-  Contas: o título vira "Contas A Partir De DD/MM/AAAA", com a data da
-  primeira conta sem dinheiro, e o valor abaixo é a soma das contas em aberto
-  dessa data até o fim da semana dela (a mesma semana dos grupos de Contas),
-  **já descontada a sobra**: o Saldo + A Receber até essa data menos as contas
-  anteriores (e menos o devido à gerente, quando esta semana já está coberta,
-  como no módulo). A primeira conta sem dinheiro é a primeira em aberto,
-  na ordem da data, cuja soma com as anteriores passa do Saldo InfinitePay
-  mais o A Receber até o vencimento dela (a mesma conta do check verde do módulo, mas
-  olhando todas as contas geradas); com tudo coberto, título "Contas" e
+  Contas: **espelho do número em destaque do módulo** (a primeira semana ainda
+  não coberta, já com Saldo, A Receber e sobra descontados), com o rótulo dessa
+  semana no título (ex.: "Contas Próxima Semana", "Contas Em 3 Semanas"; desde
+  10/12/2026, a pedido do Victor, para o Início bater sempre com o módulo); com
+  todas as semanas cobertas, título "Contas" e
   valor "Tudo Coberto"; Salário: devido). Ao entrar, as listas de Fiado (Pessoas),
   Caixa Casa e Salário (Últimos Lançamentos) já vêm abertas; as de
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
