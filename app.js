@@ -1778,11 +1778,14 @@ document.querySelectorAll('.empresa-cnpj').forEach((botao) => {
   botao.addEventListener('click', async () => {
     await navigator.clipboard.writeText(cnpj);
     botao.blur();
+    // Trava a largura para o "Copiado" (mais curto) não mexer o resto do cabeçalho.
+    botao.style.width = `${botao.getBoundingClientRect().width}px`;
     botao.textContent = 'Copiado';
     botao.classList.add('cnpj-copiado');
     setTimeout(() => {
       botao.textContent = cnpj;
       botao.classList.remove('cnpj-copiado');
+      botao.style.width = '';
     }, 1500);
   });
 });
@@ -2213,7 +2216,8 @@ function renderizarSalarioDias(dias, hoje) {
   const ontemIso = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;
   const rotulo = (data) => (data === hoje ? 'Hoje' : data === ontemIso ? 'Ontem' : formatDataBR(data).slice(0, 5));
   // Hoje ainda está correndo: a faixa começa em Ontem.
-  faixa.innerHTML = dias.filter((dia) => dia.data < hoje).map((dia) => `
+  // Só os últimos 7 dias (pedido do Victor): a faixa não carrega o histórico todo.
+  faixa.innerHTML = dias.filter((dia) => dia.data < hoje).slice(0, 7).map((dia) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
       <span class="saldo-rotulo">${rotulo(dia.data)}</span>
@@ -3087,12 +3091,13 @@ async function carregarContasPagar() {
     : rotuloDistanciaSemana(semanaAtual.saltos);
   contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
 
-  // Projeção das semanas seguintes com conta, depois da próxima (até 26), numa faixa que se arrasta.
+  // Projeção das semanas seguintes com conta, depois da próxima (até 8 semanas à frente), numa faixa que se arrasta.
   const semanasExtras = [];
   let semanaAnterior = proximaSemana;
   while (semanasExtras.length < 26 && semanaAnterior.total > 0) {
     const seguinte = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAnterior.dataRef).data, semanaAnterior.saltos + 1);
-    if (seguinte.total <= 0) break;
+    // Só até daqui 8 semanas (pedido do Victor).
+    if (seguinte.total <= 0 || seguinte.saltos > 8) break;
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
@@ -4453,7 +4458,16 @@ function destacarPrimeiraSemanaPendente() {
   view.classList.toggle('contas-tudo-coberto', destaque === -1);
   // Primeiro item que aparece na faixa do celular (sem as semanas pagas): sem traço e começa centralizado.
   const itensFaixa = [...document.querySelectorAll('#contas-pagar-semanas-extras > .saldo-semana-item')];
+  // Mesma semana não aparece duas vezes: item da faixa com o rótulo de um card ou de um item anterior some.
+  const rotulosVistos = new Set([contasPagarRotuloSemanaAtualElemento.textContent, contasPagarRotuloProximaSemanaElemento.textContent]);
+  itensFaixa.forEach((item) => {
+    if (item.classList.contains('copia-proxima-semana')) return;
+    const rotulo = item.querySelector('.saldo-rotulo')?.textContent;
+    item.classList.toggle('semana-repetida', rotulosVistos.has(rotulo));
+    rotulosVistos.add(rotulo);
+  });
   const visiveis = itensFaixa.filter((item) => (!item.classList.contains('copia-proxima-semana') || destaque === 0)
+    && !item.classList.contains('semana-repetida')
     && (destaque === -1 || !item.firstElementChild.classList.contains('valor-coberto')));
   itensFaixa.forEach((item) => item.classList.toggle('primeiro-da-faixa-celular', item === visiveis[0]));
   // Barrinha do card de Contas no Início: quanto da semana em destaque já está coberto.

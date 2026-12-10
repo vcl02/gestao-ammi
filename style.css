@@ -2586,8 +2586,13 @@ input[readonly] {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 45%, transparent);
 }
 
+#contas-pagar-semanas-extras > .semana-repetida {
+  display: none !important;
+}
+
 .empresa-cnpj.cnpj-copiado {
   color: var(--sucesso);
+  text-align: center;
   opacity: 1;
 }
 
