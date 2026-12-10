@@ -1027,6 +1027,7 @@ function showView(name) {
   if (name === 'salario' || name === 'home') carregarSalario();
   // A faixa de semanas de Contas só tem tamanho com a tela visível; recalcula as que cabem.
   if (name === 'contas-pagar') esconderSemanasExtrasQueNaoCabem();
+  if (name === 'fiado') esconderItensQueNaoCabem('fiado-devedores');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
   if (logado) consultarInfinitepaySePrecisar();
@@ -3100,6 +3101,7 @@ async function carregarFiado() {
     fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
     fiadoTotalElemento.textContent = formatMoney(0);
     fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([]);
+    renderizarDevedoresFiado([]);
     fiadoPagamentoPessoaSeletorElemento.innerHTML = `<option value="">Nenhuma Pessoa</option>`;
     return;
   }
@@ -3163,6 +3165,26 @@ async function carregarFiado() {
 
   fiadoTotalElemento.textContent = formatMoney(round2(totalGeral));
   fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([...saldosPorPessoa.values()]);
+  renderizarDevedoresFiado(pessoas.map((nome) => ({ nome, saldo: saldosPorPessoa.get(chavePessoaFiado(nome)) })));
+}
+
+// Quem deve (saldo positivo), do maior para o menor; empate pelo nome.
+function devedoresFiadoOrdenados(pessoas) {
+  return pessoas
+    .filter((pessoa) => pessoa.saldo > 0)
+    .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+// Desktop: ao lado do total, cada devedor com o valor, até onde couber na linha.
+function renderizarDevedoresFiado(pessoas) {
+  const faixa = document.getElementById('fiado-devedores');
+  if (!faixa) return;
+  faixa.innerHTML = devedoresFiadoOrdenados(pessoas).map((pessoa) => `
+    <span class="saldo-semana-item">
+      <span class="saldo-valor-secundario">${formatMoney(pessoa.saldo)}</span>
+      <span class="saldo-rotulo">${pessoa.nome}</span>
+    </span>`).join('');
+  esconderItensQueNaoCabem('fiado-devedores');
 }
 
 // Lista os Pix que esperam confirmação, com os botões Venda, Não Venda e Abatimento.
@@ -3562,14 +3584,19 @@ function destacarPrimeiraSemanaPendente() {
 }
 
 function esconderSemanasExtrasQueNaoCabem() {
-  const itens = [...document.querySelectorAll('#contas-pagar-semanas-extras > .saldo-semana-item')];
+  esconderItensQueNaoCabem('contas-pagar-semanas-extras');
+}
+
+// Faixa de uma linha só (semanas de Contas, devedores do Fiado): esconde o que desceu de linha.
+function esconderItensQueNaoCabem(idFaixa) {
+  const itens = [...document.querySelectorAll(`#${idFaixa} > .saldo-semana-item`)];
   itens.forEach((item) => { item.hidden = false; });
   // Na mesma linha os itens ficam alinhados por baixo; o que desceu de linha tem a base mais abaixo.
   const base = (item) => item.offsetTop + item.offsetHeight;
   const primeiraBase = itens[0] ? base(itens[0]) : 0;
   itens.forEach((item) => { item.hidden = base(item) > primeiraBase + 1; });
 }
-window.addEventListener('resize', esconderSemanasExtrasQueNaoCabem);
+window.addEventListener('resize', () => { esconderSemanasExtrasQueNaoCabem(); esconderItensQueNaoCabem('fiado-devedores'); });
 
 // Saldo, A receber e Vendas hoje só abrem a janela da sessão quando é preciso trocar os tokens: a consulta deu
 // errado (sessão expirada, sem sessão, bloqueio, erro) ou a sessão vence em até 3 dias.
@@ -4499,6 +4526,12 @@ function executarTestes() {
     igual(Boolean(document.getElementById('fiado-pessoas-datalist')), true);
     igual(pessoa.type, 'text');
     igual(pessoa.readOnly, false);
+  });
+  teste('Fiado — devedores do maior para o menor, só quem deve', () => {
+    igualJson(devedoresFiadoOrdenados([
+      { nome: 'Bruna', saldo: 50 }, { nome: 'Rose', saldo: 0 }, { nome: 'Simone', saldo: 320.5 },
+      { nome: 'Thais', saldo: -10 }, { nome: 'Alessandra', saldo: 50 },
+    ]).map((p) => p.nome), ['Simone', 'Alessandra', 'Bruna']);
   });
   teste('Interface — Cartão de Crédito é só leitura e mostra a fatura da InfinitePay', () => {
     const fixture = document.createElement('ul');

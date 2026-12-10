@@ -1798,6 +1798,15 @@ input[readonly] {
     white-space: nowrap;
   }
 
+  /* Fiado: os devedores ao lado do total, no mesmo estilo das semanas de Contas */
+  .grade-desktop #view-fiado:not([hidden]) {
+    max-width: min(1600px, 92vw);
+  }
+
+  .grade-desktop .fiado-devedores .saldo-rotulo {
+    white-space: nowrap;
+  }
+
   /* Contas: a primeira semana pendente fica maior que as outras, mas sem exagero. */
   .grade-desktop #view-contas-pagar .saldo-valor {
     font-size: 36px;
