@@ -779,6 +779,16 @@ button[type="submit"]:disabled {
   }
 }
 
+/* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
+.confete {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
 /* Tremidinha no erro: formulário com mensagem de erro e campo obrigatório vazio tremem de leve */
 .tremendo {
   animation: tremer 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);

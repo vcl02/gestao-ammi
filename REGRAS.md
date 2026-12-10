@@ -207,6 +207,11 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Confete:** chuva curta de papeizinhos quando algo zera: a barrinha de Contas,
+Caixa Casa ou Salário enche (estava incompleta e completou) ou um devedor do
+Fiado fica quitado. Só a partir da segunda leitura (nunca ao abrir o app) e
+desligado com movimento reduzido. Celular e desktop.
+
 **Vibração (celular):** toque curto ao trocar de tela, nas chavinhas (tema,
 olhinho, Blocos/Lista) e ao salvar; toque quando o puxar para atualizar passa do
 ponto; dois toques quando aparece erro. Só em tela de toque e onde o navegador
