@@ -3725,6 +3725,30 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Tremidinha no erro: quando a mensagem de erro de um formulário aparece, o formulário treme de leve;
+// campo obrigatório vazio (validação do navegador) treme e fica com a borda vermelha até ser editado.
+function tremer(elemento) {
+  elemento.classList.remove('tremendo');
+  void elemento.offsetWidth; // reinicia a animação se tremer de novo
+  elemento.classList.add('tremendo');
+}
+document.addEventListener('animationend', (e) => {
+  if (e.animationName === 'tremer') e.target.classList.remove('tremendo');
+});
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const erro = mudanca.target;
+    if (erro.hidden || !erro.matches('[id$="-erro"]')) return;
+    tremer(erro.closest('form, dialog') || erro);
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('invalid', (e) => {
+  const campo = e.target;
+  campo.classList.add('campo-com-erro');
+  tremer(campo);
+  campo.addEventListener('input', () => campo.classList.remove('campo-com-erro'), { once: true });
+}, true);
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
