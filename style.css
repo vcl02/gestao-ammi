@@ -1819,10 +1819,35 @@ input[readonly] {
     margin-top: 0;
   }
 
-  /* Seletor pequeno (Venda/Pagamento, Repetir/Dividir/Mensal) longe do canto mais redondo */
+  /* Seletor (Venda/Pagamento, Repetir/Dividir/Mensal): sai do canto e vira um
+     seletor largo no topo do formulário, acima do Valor */
+  .grade-desktop .rotulo-com-alternador {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--espaco-bloco);
+  }
+
   .grade-desktop .alternador-mini {
-    top: 14px;
-    right: 14px;
+    position: relative;
+    top: auto;
+    right: auto;
+    padding: var(--espaco-minimo);
+  }
+
+  .grade-desktop .alternador-mini label {
+    padding: var(--espaco-linha) var(--espaco-item);
+    font-size: var(--fonte-texto);
+  }
+
+  .grade-desktop .alternador-mini .alternador-indicador {
+    top: var(--espaco-minimo);
+    left: var(--espaco-minimo);
+    width: calc((100% - 2 * var(--espaco-minimo)) / 2);
+    height: calc(100% - 2 * var(--espaco-minimo));
+  }
+
+  .grade-desktop .alternador-mini.alternador-triplo .alternador-indicador {
+    width: calc((100% - 2 * var(--espaco-minimo)) / 3);
   }
 
   .grade-desktop .fiado-lista-area {
