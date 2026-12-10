@@ -85,21 +85,21 @@
     </div>
 
     <nav class="menu">
-      <button class="menu-opcao" data-nav="caixa-casa">
-        <span class="menu-titulo">Caixa Casa</span>
-        <span class="menu-subtitulo">Dinheiro Em Casa</span>
-      </button>
-      <button class="menu-opcao" data-nav="salario">
-        <span class="menu-titulo">Gastos Pessoais</span>
-        <span class="menu-subtitulo">Salário Da Gerente</span>
-      </button>
       <button class="menu-opcao" data-nav="fiado">
         <span class="menu-titulo">Fiado</span>
         <span class="menu-subtitulo">Vendas E Pagamentos</span>
       </button>
+      <button class="menu-opcao" data-nav="caixa-casa">
+        <span class="menu-titulo">Caixa Casa</span>
+        <span class="menu-subtitulo">Dinheiro Em Casa</span>
+      </button>
       <button class="menu-opcao" data-nav="contas-pagar">
         <span class="menu-titulo">Contas</span>
         <span class="menu-subtitulo">Mensal Ou Parcelado</span>
+      </button>
+      <button class="menu-opcao" data-nav="salario">
+        <span class="menu-titulo">Gastos Pessoais</span>
+        <span class="menu-subtitulo">Salário Da Gerente</span>
       </button>
     </nav>
 
@@ -139,109 +139,6 @@
 
       <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
     </div>
-
-    <!-- ===================== CAIXA CASA =====================
-         Dinheiro retirado do caixa da loja e guardado em casa. -->
-    <section id="view-caixa-casa" class="pagina painel" aria-label="Caixa Casa" hidden>
-
-      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
-      <header class="barra-topo">
-        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
-          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
-        </button>
-        <h1>Caixa Casa</h1>
-      </header>
-      <h2 class="painel-titulo">Caixa Casa</h2>
-
-      <!-- Saldos: principal (após abater o aluguel) e total no caixa -->
-      <section class="saldo-bloco">
-        <div class="saldo-semanas">
-          <span class="saldo-semana-item">
-            <span id="caixa-casa-saldo-apos-aluguel" class="saldo-valor">R$ 0,00</span>
-            <span class="saldo-rotulo">Após Aluguel</span>
-          </span>
-          <span class="saldo-semana-item">
-            <span id="caixa-casa-saldo-total" class="saldo-valor-secundario">R$ 0,00</span>
-            <span class="saldo-rotulo">Total</span>
-          </span>
-        </div>
-        <!-- Rodapé: quanto do aluguel aberto já foi descontado do valor principal -->
-        <span id="caixa-casa-abatimento-aluguel" class="caixa-casa-abatimento-aluguel" hidden></span>
-      </section>
-
-      <!-- Formulário de novo lançamento -->
-      <form id="caixa-casa-formulario" class="bloco">
-        <label for="caixa-casa-valor">Valor</label>
-        <!-- Botão + / − define o tipo do lançamento (entrada ou saída) -->
-        <div class="caixa-casa-valor-linha">
-          <button type="button" id="caixa-casa-tipo-botao" class="caixa-casa-tipo-botao" data-tipo="entrada" aria-label="Entrada (toque para mudar para saída)" title="Entrada">+</button>
-          <input type="text" id="caixa-casa-valor" inputmode="decimal" placeholder="0,00" required>
-        </div>
-
-        <label for="caixa-casa-descricao">Descrição <span id="caixa-casa-descricao-obrigatoria" class="campo-obrigatorio" hidden>*</span></label>
-        <input type="text" id="caixa-casa-descricao" placeholder="Sangria">
-
-        <label for="caixa-casa-data">Data</label>
-        <input type="date" id="caixa-casa-data" required>
-
-        <button type="submit">Salvar</button>
-        <p id="caixa-casa-formulario-erro" class="erro" hidden></p>
-      </form>
-
-      <!-- Histórico dos últimos lançamentos -->
-      <details class="lista">
-        <summary>Últimos Lançamentos</summary>
-        <ul id="caixa-casa-lista-lancamentos" class="lancamentos"></ul>
-      </details>
-    </section>
-
-    <!-- ===================== SALÁRIO (painel "Gastos Pessoais") =====================
-         Pagamento da gerente: 15% das vendas do dia na InfinitePay. Vendas e Pix para a gerente entram sozinhos. -->
-    <section id="view-salario" class="pagina painel" aria-label="Gastos Pessoais" hidden>
-
-      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
-      <header class="barra-topo">
-        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
-          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
-        </button>
-        <h1>Gastos Pessoais</h1>
-      </header>
-      <h2 class="painel-titulo">Gastos Pessoais</h2>
-
-      <!-- Quanto está devido à gerente agora e quanto já foi pago hoje -->
-      <section class="saldo-bloco">
-        <div class="saldo-semanas">
-          <span class="saldo-semana-item">
-            <span id="salario-hoje-valor" class="saldo-valor">…</span>
-          </span>
-        </div>
-        <p id="salario-hoje-situacao" class="salario-hoje-situacao"></p>
-        <p id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></p>
-      </section>
-
-      <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
-      <form id="salario-pagamento-formulario" class="bloco">
-        <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
-
-        <label for="salario-pagamento-valor">Valor</label>
-        <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
-
-        <label for="salario-pagamento-descricao">Descrição</label>
-        <input type="text" id="salario-pagamento-descricao" placeholder="Mercado" value="Mercado">
-
-        <label for="salario-pagamento-data">Data</label>
-        <input type="date" id="salario-pagamento-data" required>
-
-        <button type="submit" id="salario-pagamento-salvar">Salvar</button>
-        <p id="salario-pagamento-erro" class="erro" hidden></p>
-      </form>
-
-      <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
-      <details class="lista">
-        <summary>Últimos Lançamentos</summary>
-        <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
-      </details>
-    </section>
 
     <!-- ===================== FIADO =====================
          Vendas fiadas e pagamentos por pessoa, sem ligação com os outros módulos. -->
@@ -346,6 +243,61 @@
       </div>
     </section>
 
+    <!-- ===================== CAIXA CASA =====================
+         Dinheiro retirado do caixa da loja e guardado em casa. -->
+    <section id="view-caixa-casa" class="pagina painel" aria-label="Caixa Casa" hidden>
+
+      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
+      <header class="barra-topo">
+        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
+        </button>
+        <h1>Caixa Casa</h1>
+      </header>
+      <h2 class="painel-titulo">Caixa Casa</h2>
+
+      <!-- Saldos: principal (após abater o aluguel) e total no caixa -->
+      <section class="saldo-bloco">
+        <div class="saldo-semanas">
+          <span class="saldo-semana-item">
+            <span id="caixa-casa-saldo-apos-aluguel" class="saldo-valor">R$ 0,00</span>
+            <span class="saldo-rotulo">Após Aluguel</span>
+          </span>
+          <span class="saldo-semana-item">
+            <span id="caixa-casa-saldo-total" class="saldo-valor-secundario">R$ 0,00</span>
+            <span class="saldo-rotulo">Total</span>
+          </span>
+        </div>
+        <!-- Rodapé: quanto do aluguel aberto já foi descontado do valor principal -->
+        <span id="caixa-casa-abatimento-aluguel" class="caixa-casa-abatimento-aluguel" hidden></span>
+      </section>
+
+      <!-- Formulário de novo lançamento -->
+      <form id="caixa-casa-formulario" class="bloco">
+        <label for="caixa-casa-valor">Valor</label>
+        <!-- Botão + / − define o tipo do lançamento (entrada ou saída) -->
+        <div class="caixa-casa-valor-linha">
+          <button type="button" id="caixa-casa-tipo-botao" class="caixa-casa-tipo-botao" data-tipo="entrada" aria-label="Entrada (toque para mudar para saída)" title="Entrada">+</button>
+          <input type="text" id="caixa-casa-valor" inputmode="decimal" placeholder="0,00" required>
+        </div>
+
+        <label for="caixa-casa-descricao">Descrição <span id="caixa-casa-descricao-obrigatoria" class="campo-obrigatorio" hidden>*</span></label>
+        <input type="text" id="caixa-casa-descricao" placeholder="Sangria">
+
+        <label for="caixa-casa-data">Data</label>
+        <input type="date" id="caixa-casa-data" required>
+
+        <button type="submit">Salvar</button>
+        <p id="caixa-casa-formulario-erro" class="erro" hidden></p>
+      </form>
+
+      <!-- Histórico dos últimos lançamentos -->
+      <details class="lista">
+        <summary>Últimos Lançamentos</summary>
+        <ul id="caixa-casa-lista-lancamentos" class="lancamentos"></ul>
+      </details>
+    </section>
+
     <!-- ===================== CONTAS A PAGAR =====================
          Contas futuras: mensais (regra que se repete) ou parceladas (datas escolhidas). -->
     <section id="view-contas-pagar" class="pagina painel" aria-label="Contas" hidden>
@@ -441,6 +393,54 @@
           <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
         </details>
       </div>
+    </section>
+
+    <!-- ===================== SALÁRIO (painel "Gastos Pessoais") =====================
+         Pagamento da gerente: 15% das vendas do dia na InfinitePay. Vendas e Pix para a gerente entram sozinhos. -->
+    <section id="view-salario" class="pagina painel" aria-label="Gastos Pessoais" hidden>
+
+      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
+      <header class="barra-topo">
+        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-inicio"></use></svg>
+        </button>
+        <h1>Gastos Pessoais</h1>
+      </header>
+      <h2 class="painel-titulo">Gastos Pessoais</h2>
+
+      <!-- Quanto está devido à gerente agora e quanto já foi pago hoje -->
+      <section class="saldo-bloco">
+        <div class="saldo-semanas">
+          <span class="saldo-semana-item">
+            <span id="salario-hoje-valor" class="saldo-valor">…</span>
+          </span>
+        </div>
+        <p id="salario-hoje-situacao" class="salario-hoje-situacao"></p>
+        <p id="salario-hoje-devolvido" class="salario-hoje-situacao" hidden></p>
+      </section>
+
+      <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
+      <form id="salario-pagamento-formulario" class="bloco">
+        <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
+
+        <label for="salario-pagamento-valor">Valor</label>
+        <input type="text" id="salario-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
+
+        <label for="salario-pagamento-descricao">Descrição</label>
+        <input type="text" id="salario-pagamento-descricao" placeholder="Mercado" value="Mercado">
+
+        <label for="salario-pagamento-data">Data</label>
+        <input type="date" id="salario-pagamento-data" required>
+
+        <button type="submit" id="salario-pagamento-salvar">Salvar</button>
+        <p id="salario-pagamento-erro" class="erro" hidden></p>
+      </form>
+
+      <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
+      <details class="lista">
+        <summary>Últimos Lançamentos</summary>
+        <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
+      </details>
     </section>
   </div>
 
