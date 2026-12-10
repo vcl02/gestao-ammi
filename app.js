@@ -4058,8 +4058,8 @@ function executarTestes() {
     igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
     igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
-  teste('Interface — painéis e menu na ordem Caixa Casa, Gastos Pessoais, Fiado e Contas', () => {
-    const ordem = ['caixa-casa', 'salario', 'fiado', 'contas-pagar'];
+  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Gastos Pessoais', () => {
+    const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
     igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
   });
