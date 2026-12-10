@@ -132,6 +132,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
 - **Visão do Início** (celular e desktop): seletor Blocos / Lista acima dos cards,
   à direita. Lista = um módulo por linha (nome à esquerda, valor à direita). A
   escolha fica salva no aparelho (localStorage `inicioVisao`).
+- **Saudação:** acima dos cards, à esquerda do seletor (celular e desktop):
+  "Bom Dia / Boa Tarde / Boa Noite, Isabella" (5h–12h, 12h–18h, resto; horário de
+  São Paulo) e a data ("Quinta, 10 De Dezembro"). Atualiza a cada minuto.
 - **Barrinha nos cards** (Início/Home): linha fina na cor do
   módulo, sem texto. Contas = quanto da semana em destaque já está coberto
   (cheia com Tudo Coberto); Salário = pago hoje ÷ (pago hoje + falta pagar).
@@ -207,6 +210,18 @@ módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 **Tremidinha no erro:** quando aparece a mensagem de erro de um formulário
 (ids `*-erro`), o formulário treme de leve; campo obrigatório vazio treme e fica
 com borda vermelha até ser editado. Vale no celular e no desktop.
+
+**Deslizar para apagar (celular):** arrastar um lançamento do Fiado, Caixa Casa
+ou Salário para a esquerda revela "Apagar" em vermelho; passando de ~35% da
+largura e soltando, o item sai e aciona o mesmo X (mesmo fluxo de cada módulo).
+Em telas de toque o X fica escondido; no desktop continua o X.
+
+**Aviso flutuante (toast):** balãozinho embaixo da tela que some sozinho: "Salvo"
+(verde) ao salvar Fiado, Caixa Casa, Contas e Salário; erros em vermelho (no lugar
+dos alert). Remover lançamento do Fiado ou do Salário apaga direto e mostra
+**Desfazer** por 6 s, que recoloca a mesma linha (Salário não pergunta mais
+antes). Caixa Casa e Contas continuam perguntando, porque desfazem pagamentos
+ligados.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
