@@ -731,6 +731,57 @@ button[type="submit"]:disabled {
   }
 }
 
+/* Deslizar para apagar (celular): o lançamento anda para a esquerda e revela "Apagar" em vermelho */
+.lancamentos {
+  overflow-x: clip;
+}
+
+.lancamento-item:has(:is(.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento)) {
+  position: relative;
+  touch-action: pan-y;
+  transform: translateX(var(--arrasto, 0px));
+  transition: transform 0.25s ease;
+}
+
+.lancamento-item.deslizando {
+  transition: none;
+}
+
+.lancamento-item:has(:is(.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento))::after {
+  content: "Apagar";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  width: 200px;
+  padding-left: 18px;
+  border-radius: var(--raio-medio);
+  background: color-mix(in srgb, var(--perigo) 35%, var(--fundo-bloco));
+  color: var(--texto);
+  font-size: var(--fonte-texto);
+  font-weight: 600;
+  visibility: hidden;
+  transition: background-color 0.15s ease;
+}
+
+.lancamento-item.deslizando::after {
+  visibility: visible;
+}
+
+.lancamento-item.deslizar-pronto::after {
+  background: var(--perigo);
+  color: #ffffff;
+}
+
+/* No celular (toque) o X some: apaga-se deslizando */
+@media (pointer: coarse) {
+  .botao-icone:is(.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento) {
+    display: none;
+  }
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;

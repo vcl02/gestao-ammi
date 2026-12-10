@@ -204,6 +204,11 @@ olhinho esconde o gráfico.
 do tamanho de um valor (cards do Início/Home, blocos da InfinitePay e números dos
 módulos). Fiado e Caixa Casa começam em "…" em vez de R$ 0,00.
 
+**Deslizar para apagar (celular):** arrastar um lançamento do Fiado, Caixa Casa
+ou Salário para a esquerda revela "Apagar" em vermelho; passando de ~35% da
+largura e soltando, o item sai e aciona o mesmo X (mesmo fluxo de cada módulo).
+Em telas de toque o X fica escondido; no desktop continua o X.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

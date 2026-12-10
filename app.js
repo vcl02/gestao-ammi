@@ -3725,6 +3725,59 @@ new MutationObserver((mudancas) => {
   });
 }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+// Deslizar para apagar (celular): arrastar um lançamento do Fiado, Caixa Casa ou Salário para a
+// esquerda mostra "Apagar" em vermelho; passou de ~35% da largura e soltou, o item sai e aperta o X
+// dele (o mesmo fluxo: Fiado e Salário com Desfazer, Caixa Casa com a pergunta). No celular o X some.
+const SELETOR_APAGAR_LANCAMENTO = '.fiado-remover-lancamento-botao, .salario-excluir-lancamento, .caixa-casa-excluir-lancamento';
+(function ligarDeslizarParaApagar() {
+  let item = null;
+  let inicio = null;
+  let horizontal = null;
+  let dx = 0;
+  const soltar = (animar) => {
+    if (!item) return;
+    const atual = item;
+    atual.classList.remove('deslizando');
+    atual.style.setProperty('--arrasto', animar ? '-110%' : '0px');
+    item = null;
+    return atual;
+  };
+  document.addEventListener('touchstart', (e) => {
+    const alvo = e.target.closest('.lancamento-item');
+    if (!alvo || !alvo.querySelector(SELETOR_APAGAR_LANCAMENTO) || e.touches.length !== 1) return;
+    item = alvo;
+    inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    horizontal = null;
+    dx = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!item) return;
+    const deltaX = e.touches[0].clientX - inicio.x;
+    const deltaY = e.touches[0].clientY - inicio.y;
+    if (horizontal === null && (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8)) horizontal = Math.abs(deltaX) > Math.abs(deltaY);
+    if (!horizontal) return;
+    dx = Math.min(0, deltaX);
+    item.classList.add('deslizando');
+    item.classList.toggle('deslizar-pronto', -dx > item.offsetWidth * 0.35);
+    item.style.setProperty('--arrasto', `${dx}px`);
+  }, { passive: true });
+  const terminar = () => {
+    if (!item) return;
+    const apagar = horizontal && -dx > item.offsetWidth * 0.35;
+    const atual = soltar(apagar);
+    atual.classList.remove('deslizar-pronto');
+    if (!apagar) return;
+    const botao = atual.querySelector(SELETOR_APAGAR_LANCAMENTO);
+    setTimeout(() => {
+      botao.click();
+      // Se a pergunta do Caixa Casa for cancelada, o item volta.
+      setTimeout(() => { if (atual.isConnected) atual.style.setProperty('--arrasto', '0px'); }, 300);
+    }, 220);
+  };
+  document.addEventListener('touchend', terminar);
+  document.addEventListener('touchcancel', () => { const atual = soltar(false); atual?.classList.remove('deslizar-pronto'); });
+}());
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
