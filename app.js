@@ -806,27 +806,6 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
-// Card de Contas no Início: só um valor, o da primeira semana com valor (esta ou a próxima),
-// com o rótulo dela. Sem valor nas duas, mostra esta semana zerada.
-function destaqueContasInicio(atual, proxima) {
-  const zero = formatMoney(0);
-  return atual.valor === zero && proxima.valor !== zero ? proxima : atual;
-}
-
-const contasInicioOrigens = ['contas-pagar-total-semana-atual', 'contas-pagar-rotulo-semana-atual', 'contas-pagar-total-proxima-semana', 'contas-pagar-rotulo-proxima-semana']
-  .map((id) => document.getElementById(id));
-const atualizarContasInicio = () => {
-  const [valorAtual, rotuloAtual, valorProxima, rotuloProxima] = contasInicioOrigens;
-  const destaque = destaqueContasInicio(
-    { valor: valorAtual.textContent, rotulo: rotuloAtual.textContent },
-    { valor: valorProxima.textContent, rotulo: rotuloProxima.textContent },
-  );
-  document.getElementById('inicio-contas-valor').textContent = destaque.valor;
-  document.getElementById('inicio-contas-rotulo').textContent = destaque.rotulo;
-};
-atualizarContasInicio();
-contasInicioOrigens.forEach((origem) => new MutationObserver(atualizarContasInicio).observe(origem, { childList: true, characterData: true, subtree: true }));
-
 // Rotas: a tela atual fica no endereço (?tela=fiado), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
 const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', gastos: 'salario' };
@@ -1815,6 +1794,8 @@ const contasPagarTotalSemanaAtualElemento = document.getElementById('contas-paga
 let contasPagarTotalPrimeiroCard = null;
 // Pendências do primeiro card ({ data, valor } já com o Caixa Casa no aluguel), para o check de contas cobertas.
 let contasPagarPendenciasPrimeiroCard = [];
+// Todas as ocorrências em aberto (vencidas e futuras), para achar a primeira sem dinheiro no Início.
+let contasPagarPendenciasTodas = [];
 // Valor bruto do segundo card, antes do desconto da sobra.
 let contasPagarTotalSegundoCard = 0;
 const contasPagarCobertoElemento = document.getElementById('contas-pagar-coberto');
@@ -2481,6 +2462,7 @@ async function carregarContasPagar() {
     contasPagarTotalSemanaAtualElemento.textContent = formatMoney(0);
     contasPagarTotalPrimeiroCard = 0;
     contasPagarPendenciasPrimeiroCard = [];
+    contasPagarPendenciasTodas = [];
     contasPagarTotalSegundoCard = 0;
     atualizarAbatimentoInfinitepayContasPagar();
     contasPagarRotuloSemanaAtualElemento.textContent = 'Esta Semana';
@@ -2614,6 +2596,7 @@ async function carregarContasPagar() {
 
   const grupoPrimeiroCard = gruposSemanaTodos.find((g) => g.ano === semanaAtual.ano && g.mes === semanaAtual.mes && g.semana === semanaAtual.semana);
   contasPagarPendenciasPrimeiroCard = pendenciasPrimeiroCardContasPagar(ocorrenciasResumoSemanal, grupoPrimeiroCard?.itens ?? [], hoje);
+  contasPagarPendenciasTodas = pendenciasPrimeiroCardContasPagar(ocorrenciasResumoSemanal, ocorrenciasResumoSemanal, hoje);
   contasPagarTotalPrimeiroCard = round2(contasPagarPendenciasPrimeiroCard.reduce((total, pendencia) => total + pendencia.valor, 0));
   contasPagarTotalSegundoCard = round2(proximaSemana.total);
   atualizarAbatimentoInfinitepayContasPagar();
@@ -3406,14 +3389,35 @@ function calcularContasPagarAposSaldoInfinitepay(totalContas, saldo) {
 // na ordem da data, cabe no Saldo InfinitePay mais o que entra de amanhã até o vencimento
 // dela. O aluguel já chega com o Caixa Casa descontado; vencidas e de hoje usam só o saldo.
 function contasPagarCobertas(pendencias, saldo, acumuladoAReceber) {
+  return primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) === null;
+}
+
+// Primeira conta, na ordem da data, que não cabe no Saldo InfinitePay mais o que entra de amanhã
+// até o vencimento dela (somando as anteriores). Devolve a pendência ou null se todas cabem.
+function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
   const dias = Object.keys(acumuladoAReceber || {}).sort();
   let necessario = 0;
-  return [...pendencias].sort((a, b) => a.data.localeCompare(b.data)).every((pendencia) => {
+  return [...pendencias].sort((a, b) => a.data.localeCompare(b.data)).find((pendencia) => {
     necessario += pendencia.valor;
     const diaAReceber = dias.filter((dia) => dia <= pendencia.data).pop();
     const aReceber = diaAReceber ? acumuladoAReceber[diaAReceber] : 0;
-    return round2(necessario) <= round2(Math.max(saldo || 0, 0) + aReceber);
-  });
+    return round2(necessario) > round2(Math.max(saldo || 0, 0) + aReceber);
+  }) ?? null;
+}
+
+// Card de Contas no Início: "A Partir De" e a data da primeira conta sem dinheiro.
+// Sem o saldo ainda, reticências; com tudo coberto (até onde as contas estão geradas), "Tudo Coberto".
+function atualizarContasInicio() {
+  const valorElemento = document.getElementById('inicio-contas-valor');
+  const rotuloElemento = document.getElementById('inicio-contas-rotulo');
+  if (infinitepaySaldoAtual === null || infinitepaySaldoAtual === undefined) {
+    rotuloElemento.textContent = 'A Partir De';
+    valorElemento.textContent = '…';
+    return;
+  }
+  const descoberta = primeiraContaSemDinheiro(contasPagarPendenciasTodas, infinitepaySaldoAtual, infinitepayAReceberAcumulado);
+  rotuloElemento.textContent = descoberta ? 'A Partir De' : 'Sem Falta';
+  valorElemento.textContent = descoberta ? formatDataBR(descoberta.data) : 'Tudo Coberto';
 }
 
 // Quanto sobra do Saldo InfinitePay + todo o A receber depois de pagar o primeiro card
@@ -3442,6 +3446,7 @@ function formatarDataHoraCurta(iso) {
 // As contas têm prioridade: o devido à gerente só sai da sobra, depois do primeiro card.
 function atualizarAbatimentoInfinitepayContasPagar() {
   if (contasPagarTotalPrimeiroCard === null) return;
+  atualizarContasInicio();
   const abatimentoElemento = document.getElementById('contas-pagar-abatimento-infinitepay');
   const sobraElemento = document.getElementById('contas-pagar-abatimento-sobra');
   const devidoGerente = Math.max(salarioSaldoAtual, 0);
@@ -4248,13 +4253,6 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
   });
-  teste('Início — card de Contas mostra a primeira semana com valor, com o rótulo dela', () => {
-    const atual = { valor: formatMoney(0), rotulo: 'Esta Semana' };
-    const proxima = { valor: formatMoney(120), rotulo: 'Próxima Semana' };
-    igualJson(destaqueContasInicio(atual, proxima), proxima);
-    igualJson(destaqueContasInicio({ valor: formatMoney(50), rotulo: 'Esta Semana' }, proxima).rotulo, 'Esta Semana');
-    igualJson(destaqueContasInicio(atual, { valor: formatMoney(0), rotulo: 'Próxima Semana' }), atual);
-  });
   teste('Interface — listas de Fiado, Caixa Casa e Gastos Pessoais abrem abertas; as de Contas fechadas', () => {
     ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
     document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
@@ -4588,6 +4586,11 @@ function executarTestes() {
     igual(contasPagarCobertas(pendencias, 568.95, null), false);
     // Dinheiro que entra depois não cobre a conta que vence antes.
     igual(contasPagarCobertas([{ data: '2026-11-29', valor: 600 }], 568.95, acumulado), false);
+    // Início: a primeira conta sem dinheiro é a que estoura a soma
+    const contas = [{ data: '2027-01-01', valor: 500 }, { data: '2026-12-15', valor: 400 }];
+    igual(primeiraContaSemDinheiro(contas, 600, null).data, '2027-01-01');
+    igual(primeiraContaSemDinheiro(contas, 300, null).data, '2026-12-15');
+    igual(primeiraContaSemDinheiro(contas, 600, { '2026-12-20': 300 }), null);
     igual(contasPagarCobertas([], null, null), true);
   });
   teste('InfinitePay — botão do saldo só abre a sessão quando precisa trocar os tokens', () => {
