@@ -51,7 +51,7 @@ O CNPJ da empresa aparece só como número (`47.154.673/0001-60`, sem o prefixo
 "CNPJ"), em negrito e itálico: no desktop, no cabeçalho, antes do sino; no
 mobile, abaixo do menu da tela inicial.
 É só exibição, sem uso em cálculos. Um clique no CNPJ copia o número (como
-aparece, com pontos, barra e traço) e o texto vira *Copiado!* por um instante.
+aparece, com pontos, barra e traço) e o texto vira *Copiado* em verde por um instante, sem o destaque azul de seleção do navegador.
 
 ### Textos da interface
 

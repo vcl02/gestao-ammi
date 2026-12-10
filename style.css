@@ -1601,7 +1601,14 @@ input[readonly] {
 }
 
 .empresa-cnpj {
-  /* É um botão (clique copia), mas com cara de texto */
+  /* É um botão (clique copia), mas com cara de texto. Sem o azul de seleção/toque do navegador:
+     o retorno é discreto, o texto vira "Copiado" em verde por um instante. */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  border-radius: var(--raio-pequeno);
+  transition: color var(--duracao-rapida) ease, opacity var(--duracao-rapida) ease;
   display: block;
   width: 100%;
   padding: 0;
@@ -1616,6 +1623,19 @@ input[readonly] {
   letter-spacing: 0.04em;
   text-align: center;
   color: var(--texto-suave);
+}
+
+.empresa-cnpj:hover {
+  opacity: 0.8;
+}
+
+.empresa-cnpj:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 45%, transparent);
+}
+
+.empresa-cnpj.cnpj-copiado {
+  color: var(--sucesso);
+  opacity: 1;
 }
 
 .desktop-empresa,
