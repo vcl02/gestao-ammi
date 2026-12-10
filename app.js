@@ -795,6 +795,63 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
+// Números que contam: quando um valor dos cards do Início/Home ou dos blocos da InfinitePay muda, ele
+// sobe ou desce até o novo número (~0,6 s) e pisca verde (subiu) ou vermelho (desceu). Só nesses
+// elementos de exibição: ninguém lê o texto deles, então os números intermediários não afetam contas.
+const SELETOR_NUMERO_ANIMADO = '.inicio-card-valor, .menu-valor, .infinitepay-saldo-valor, .infinitepay-receber-valor';
+const numeroAnimadoEscrito = new WeakMap();
+const numeroAnimadoQuadro = new WeakMap();
+
+function lerReais(texto) {
+  const casamento = /^([-−])?\s*R\$\s*([\d.]+,\d{2})$/.exec((texto || '').replace(/\u00a0/g, ' ').trim());
+  if (!casamento) return null;
+  const numero = Number(casamento[2].replace(/\./g, '').replace(',', '.'));
+  return casamento[1] ? -numero : numero;
+}
+
+function animarNumero(elemento, de, para, textoFinal) {
+  cancelAnimationFrame(numeroAnimadoQuadro.get(elemento));
+  if (de !== null && de !== para) {
+    elemento.classList.remove('valor-subiu', 'valor-desceu');
+    void elemento.offsetWidth; // reinicia o brilho se mudar de novo
+    elemento.classList.add(para > de ? 'valor-subiu' : 'valor-desceu');
+  }
+  const inicio = performance.now();
+  const duracao = 600;
+  const partida = de ?? 0;
+  const quadro = (agora) => {
+    const t = Math.min((agora - inicio) / duracao, 1);
+    const suave = 1 - (1 - t) ** 3;
+    const texto = t < 1 ? formatMoney(round2(partida + (para - partida) * suave)) : textoFinal;
+    numeroAnimadoEscrito.set(elemento, texto);
+    elemento.textContent = texto;
+    if (t < 1) numeroAnimadoQuadro.set(elemento, requestAnimationFrame(quadro));
+  };
+  numeroAnimadoQuadro.set(elemento, requestAnimationFrame(quadro));
+}
+
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const anteriores = new WeakMap();
+  document.querySelectorAll(SELETOR_NUMERO_ANIMADO).forEach((elemento) => anteriores.set(elemento, elemento.textContent));
+  new MutationObserver((mudancas) => {
+    const vistos = new Set();
+    mudancas.forEach((mudanca) => {
+      const alvo = mudanca.target.nodeType === Node.TEXT_NODE ? mudanca.target.parentElement : mudanca.target;
+      const elemento = alvo?.closest?.(SELETOR_NUMERO_ANIMADO);
+      if (elemento) vistos.add(elemento);
+    });
+    vistos.forEach((elemento) => {
+      const texto = elemento.textContent;
+      if (numeroAnimadoEscrito.get(elemento) === texto) return; // fomos nós
+      const antes = anteriores.get(elemento);
+      anteriores.set(elemento, texto);
+      const para = lerReais(texto);
+      if (para === null || antes === texto) return;
+      animarNumero(elemento, lerReais(antes), para, texto);
+    });
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+}
+
 // Rotas: a tela atual fica no endereço (?tela=fiado; ?tela=gastos é o nome antigo do Salário), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
 const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
@@ -1476,6 +1533,9 @@ function desenharGraficoVendas() {
 // Painel Pagamento: o valor grande é o que está devido agora (negativo = pago adiantado), com
 // quanto já foi pago hoje e o aviso amarelo se a leitura da InfinitePay falhou.
 function exibirSalarioHoje() {
+  // Barrinha do card de Salário no Início: quanto do devido de hoje já foi pago.
+  const devidoComPagoHoje = salarioPagoHoje + Math.max(salarioSaldoAtual, 0);
+  definirProgressoInicio('salario', devidoComPagoHoje > 0 ? salarioPagoHoje / devidoComPagoHoje : null);
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
@@ -1865,6 +1925,9 @@ let contasPagarTotalSegundoCard = 0;
 // Desktop: semanas da projeção depois da próxima ({ total, rotulo }) e a sobra que passou da Próxima Semana.
 let contasPagarSemanasExtras = [];
 let contasPagarSobraAposSegundoCard = 0;
+// Total e quanto falta de Esta Semana e da Próxima (para a barrinha do card de Contas no Início).
+let contasPagarCoberturaDuasPrimeiras = [];
+let contasPagarCoberturaExtras = [];
 const contasPagarTotalProximaSemanaElemento = document.getElementById('contas-pagar-total-proxima-semana');
 const contasPagarRotuloSemanaAtualElemento = document.getElementById('contas-pagar-rotulo-semana-atual');
 const contasPagarRotuloProximaSemanaElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
@@ -3508,6 +3571,14 @@ function primeiraContaSemDinheiro(pendencias, saldo, acumuladoAReceber) {
 // Card de Contas no Início: espelho do número em destaque do módulo (a primeira semana ainda não
 // coberta, já com o Saldo, o A Receber e a sobra descontados), com o rótulo dessa semana no título.
 // Sem o saldo ainda, reticências; com todas as semanas cobertas, "Tudo Coberto".
+// Barrinha fina na cor do módulo nos cards do Início/Home (0 a 1; null esconde).
+function definirProgressoInicio(modulo, fracao) {
+  document.querySelectorAll(`[data-progresso="${modulo}"]`).forEach((barra) => {
+    barra.hidden = fracao === null || fracao === undefined || Number.isNaN(fracao);
+    barra.style.setProperty('--progresso', String(Math.min(Math.max(fracao || 0, 0), 1)));
+  });
+}
+
 function atualizarContasInicio() {
   // Mesmo card no Início do desktop e na Home do celular.
   const nomes = document.querySelectorAll('[data-contas-inicio="nome"]');
@@ -3589,6 +3660,21 @@ document.querySelectorAll('.inicio-visao-botao').forEach((botao) => botao.addEve
   aplicarVisaoInicio(botao.dataset.visao);
 }));
 
+// Esqueleto: enquanto um número ainda está "…" (carregando), ele vira um bloco cinza pulsando do
+// tamanho de um valor, para a tela não pular quando o dado chega.
+const SELETOR_ESQUELETO = '.inicio-card-valor, .menu-valor, .infinitepay-saldo-valor, .infinitepay-receber-valor, .saldo-valor, .saldo-valor-secundario';
+function marcarEsqueleto(elemento) {
+  elemento.classList.toggle('esqueleto', elemento.textContent.trim() === '…');
+}
+document.querySelectorAll(SELETOR_ESQUELETO).forEach(marcarEsqueleto);
+new MutationObserver((mudancas) => {
+  mudancas.forEach((mudanca) => {
+    const alvo = mudanca.target.nodeType === Node.TEXT_NODE ? mudanca.target.parentElement : mudanca.target;
+    const elemento = alvo?.closest?.(SELETOR_ESQUELETO);
+    if (elemento) marcarEsqueleto(elemento);
+  });
+}).observe(document.body, { childList: true, characterData: true, subtree: true });
+
 // Olhinho: esconde (borra) os valores em dinheiro de todas as telas. A escolha fica salva no aparelho.
 const VALORES_OCULTOS_CHAVE = 'valoresOcultos';
 function aplicarValoresOcultos(ocultos) {
@@ -3655,6 +3741,10 @@ function atualizarAbatimentoInfinitepayContasPagar() {
   sobraElemento.hidden = segundoCoberto || abatimentoSobra <= 0;
   sobraElemento.textContent = `−${formatMoney(abatimentoSobra)} Da Sobra`;
   contasPagarSobraAposSegundoCard = round2(sobra - abatimentoSobra);
+  contasPagarCoberturaDuasPrimeiras = [
+    { total: contasPagarTotalPrimeiroCard, restante: cobertas ? 0 : restante },
+    { total: contasPagarTotalSegundoCard, restante: segundoCoberto ? 0 : round2(contasPagarTotalSegundoCard - abatimentoSobra) },
+  ];
   renderizarSemanasExtrasContasPagar();
 }
 
@@ -3680,6 +3770,7 @@ function marcarValorCoberto(elemento, coberto) {
 function renderizarSemanasExtrasContasPagar() {
   const faixa = document.getElementById('contas-pagar-semanas-extras');
   const distribuicao = distribuirSobraSemanas(contasPagarSemanasExtras.map((semana) => semana.total), contasPagarSobraAposSegundoCard);
+  contasPagarCoberturaExtras = contasPagarSemanasExtras.map((semana, indice) => ({ total: semana.total, restante: distribuicao[indice].restante }));
   faixa.innerHTML = copiaProximaSemanaParaFaixa() + contasPagarSemanasExtras.map((semana, indice) => {
     const { abatimento, restante } = distribuicao[indice];
     const coberta = restante <= 0;
@@ -3730,6 +3821,9 @@ function destacarPrimeiraSemanaPendente() {
   const visiveis = itensFaixa.filter((item) => (!item.classList.contains('copia-proxima-semana') || destaque === 0)
     && (destaque === -1 || !item.firstElementChild.classList.contains('valor-coberto')));
   itensFaixa.forEach((item) => item.classList.toggle('primeiro-da-faixa-celular', item === visiveis[0]));
+  // Barrinha do card de Contas no Início: quanto da semana em destaque já está coberto.
+  const cobertura = [...contasPagarCoberturaDuasPrimeiras, ...contasPagarCoberturaExtras][destaque];
+  definirProgressoInicio('contas', destaque === -1 ? 1 : (cobertura && cobertura.total > 0 ? (cobertura.total - cobertura.restante) / cobertura.total : null));
   // O card do Início copia esse número.
   atualizarContasInicio();
 }
