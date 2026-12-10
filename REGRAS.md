@@ -173,6 +173,11 @@ amarela à esquerda com o sol, deslizando com animação. Só troca as cores (to
 do `:root`); a escolha fica salva no aparelho (localStorage `tema`) e é aplicada
 no `<head>` antes de pintar, sem piscar.
 
+**Mini gráfico de Vendas:** o bloco Vendas tem a linha das vendas dos últimos 7
+dias (soma de `venda_base` do Salário por dia; hoje = líquido da InfinitePay
+quando já chegou). Só desenho, sem números; no desktop fica de fundo, apagado. O
+olhinho esconde o gráfico.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

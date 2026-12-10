@@ -1538,6 +1538,39 @@ input[readonly] {
   cursor: pointer;
 }
 
+/* Mini gráfico das vendas dos últimos 7 dias, à direita do bloco Vendas (só desenho) */
+.infinitepay-vendas-hoje {
+  position: relative;
+}
+
+.vendas-grafico {
+  position: absolute;
+  right: var(--espaco-pagina);
+  bottom: var(--espaco-linha);
+  width: 44%;
+  max-width: 180px;
+  height: 60%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.vendas-grafico-area {
+  fill: color-mix(in srgb, var(--primaria) 18%, transparent);
+}
+
+.vendas-grafico-linha {
+  fill: none;
+  stroke: var(--primaria-clara);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.valores-ocultos .vendas-grafico {
+  visibility: hidden;
+}
+
 /* Com a sessão em dia, os blocos são só leitura: sem mãozinha e sem o cinza de desabilitado */
 .infinitepay-sessao-botao:disabled {
   cursor: default;
@@ -2116,6 +2149,26 @@ input[readonly] {
   .inicio-card-detalhe {
     font-size: clamp(13px, 1.1vw, 18px);
     color: var(--texto-suave);
+  }
+
+  /* Desktop: o bloco Vendas é estreito, então o gráfico fica de fundo, na parte de baixo e mais apagado */
+  .infinitepay-blocos-desktop .infinitepay-vendas-hoje {
+    overflow: hidden;
+  }
+
+  .infinitepay-blocos-desktop .infinitepay-vendas-hoje > span {
+    position: relative;
+    z-index: 1;
+  }
+
+  .infinitepay-blocos-desktop .vendas-grafico {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 45%;
+    opacity: 0.35;
   }
 
   .infinitepay-blocos-desktop {
