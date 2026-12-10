@@ -1022,6 +1022,55 @@ button[type="submit"]:disabled {
 .linha-paga::before { background: var(--sucesso); }
 .linha-atrasada::before { background: var(--perigo); }
 
+/* Hoje no Início: chips numa linha que se arrasta, com bolinha da situação */
+.inicio-hoje {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inicio-hoje::-webkit-scrollbar {
+  display: none;
+}
+
+.inicio-hoje[hidden] {
+  display: none;
+}
+
+.inicio-hoje-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: var(--fundo-bloco);
+  white-space: nowrap;
+}
+
+.inicio-hoje-item::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primaria);
+}
+
+.inicio-hoje-item.linha-paga::before { background: var(--sucesso); }
+.inicio-hoje-item.linha-atrasada::before { background: var(--perigo); }
+
+.inicio-hoje-quando {
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+}
+
+.desktop-inicio > .inicio-hoje {
+  grid-column: 1 / -1;
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
@@ -2334,7 +2383,7 @@ input[readonly] {
 
 /* Olhinho: com os valores escondidos, o texto de cada valor em dinheiro some (fica transparente,
    guardando o lugar) e no lugar aparecem asteriscos, na mesma cor e alinhamento do valor. */
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
   .salario-hoje-situacao) {
@@ -2343,7 +2392,7 @@ input[readonly] {
   user-select: none;
 }
 
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total)::after {
   content: "R$ ****";
 }
@@ -2353,7 +2402,7 @@ input[readonly] {
   content: "****";
 }
 
-.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .lancamento-valor,
+.valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
   .salario-hoje-situacao)::after {

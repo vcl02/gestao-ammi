@@ -242,6 +242,8 @@ ligados.
 
 **Calendário de Contas:** primeira lista do módulo Contas; mostra este mês e os dois seguintes numa faixa arrastável. Dia com conta ganha bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia abaixo (começa em hoje).
 
+**Hoje no Início:** abaixo dos 4 cards (celular e desktop), chips arrastáveis com o pago à Isabella hoje e as contas que vencem hoje e amanhã (bolinha verde paga, roxa em aberto, vermelha atrasada). Sem nada, some.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

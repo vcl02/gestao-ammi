@@ -1134,6 +1134,7 @@ function renderizarCalendarioContas(ocorrencias, hoje) {
   calendario.innerHTML = html;
   const selecionado = document.querySelector('.contas-calendario-selecionado')?.dataset.data;
   mostrarDiaCalendarioContas(selecionado ?? hoje);
+  atualizarHojeInicio();
 }
 
 function mostrarDiaCalendarioContas(data) {
@@ -1167,6 +1168,36 @@ function mostrarDiaCalendarioContas(data) {
   calendario?.addEventListener('click', escolher);
   calendario?.addEventListener('mouseover', (evento) => {
     if (window.matchMedia('(hover: hover)').matches) escolher(evento);
+  });
+}
+
+// Hoje no Início: chips com as contas de hoje e de amanhã (cor da situação) e o pago à Isabella hoje.
+// Usa os dados que o calendário de Contas e o Salário já têm; sem nada para hoje ou amanhã, some.
+function itensHojeInicio(porDia, pagoHoje, hoje) {
+  const [ano, mes, dia] = hoje.split('-').map(Number);
+  const depois = new Date(ano, mes - 1, dia + 1);
+  const amanha = `${depois.getFullYear()}-${String(depois.getMonth() + 1).padStart(2, '0')}-${String(depois.getDate()).padStart(2, '0')}`;
+  const itens = [];
+  if (pagoHoje > 0) itens.push({ quando: 'Hoje', texto: 'Pago À Isabella', valor: pagoHoje, situacao: 'paga' });
+  [[hoje, 'Hoje'], [amanha, 'Amanhã']].forEach(([data, quando]) => {
+    (porDia.get(data) ?? []).forEach((conta) => itens.push({ quando, texto: conta.nome, valor: conta.valor, situacao: conta.situacao }));
+  });
+  return itens;
+}
+
+function atualizarHojeInicio() {
+  const itens = itensHojeInicio(contasCalendarioPorDia, salarioPagoHoje, hojeISO());
+  document.querySelectorAll('.inicio-hoje').forEach((faixa) => {
+    faixa.hidden = itens.length === 0;
+    faixa.replaceChildren(...itens.map(({ quando, texto, valor, situacao }) => {
+      const item = document.createElement('span');
+      item.className = `inicio-hoje-item linha-${situacao}`;
+      item.innerHTML = '<span class="inicio-hoje-quando"></span><span class="inicio-hoje-texto"></span><strong class="inicio-hoje-valor"></strong>';
+      item.querySelector('.inicio-hoje-quando').textContent = quando;
+      item.querySelector('.inicio-hoje-texto').textContent = texto;
+      item.querySelector('.inicio-hoje-valor').textContent = formatMoney(valor);
+      return item;
+    }));
   });
 }
 
@@ -1827,6 +1858,7 @@ function exibirSalarioHoje() {
   // Barrinha do card de Salário no Início: quanto do devido de hoje já foi pago.
   const devidoComPagoHoje = salarioPagoHoje + Math.max(salarioSaldoAtual, 0);
   definirProgressoInicio('salario', devidoComPagoHoje > 0 ? salarioPagoHoje / devidoComPagoHoje : null);
+  atualizarHojeInicio();
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
