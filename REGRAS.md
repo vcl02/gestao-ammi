@@ -824,6 +824,11 @@ tudo isto:
   para menos). Havendo diferença, o valor da ocorrência é **ajustado** para
   ficar quitado com o valor pago (como no [Ajuste de valor](#ajuste-de-valor)).
 - A ocorrência já venceu ou vence **até 10 dias depois** da saída.
+- **Conta de valor estimado** (`contas_pagar.valor_estimado`, sem tela; hoje só
+  a **Luz**, prevista em R$ 100, De/Para `ENEL;ELETROPAULO`): entra nas
+  projeções com o valor previsto e, quando a saída casa pelo nome, paga a
+  **primeira ocorrência em aberto** sem olhar valor nem data; a ocorrência é
+  ajustada para o valor real pago.
 
 O pagamento entra com origem **Saldo**, e a ocorrência paga assim ganha o
 [✓ de automático](#sinal-de-automático) ao lado do nome; o Aluguel pago pelo Pix
