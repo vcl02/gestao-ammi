@@ -2605,6 +2605,21 @@ async function carregarContasPagar() {
     : rotuloDistanciaSemana(semanaAtual.saltos);
   contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
 
+  // Desktop: projeção das semanas seguintes com conta, depois da próxima (até 8; o CSS mostra as que couberem).
+  const semanasExtras = [];
+  let semanaAnterior = proximaSemana;
+  while (semanasExtras.length < 8 && semanaAnterior.total > 0) {
+    const seguinte = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAnterior.dataRef).data, semanaAnterior.saltos + 1);
+    if (seguinte.total <= 0) break;
+    semanasExtras.push(seguinte);
+    semanaAnterior = seguinte;
+  }
+  document.getElementById('contas-pagar-semanas-extras').innerHTML = semanasExtras.map((semana) => `
+    <span class="saldo-semana-item">
+      <span class="saldo-valor-secundario">${formatMoney(round2(semana.total))}</span>
+      <span class="saldo-rotulo">${rotuloDistanciaSemana(semana.saltos)}</span>
+    </span>`).join('');
+
   const anoHoje = semanaAtual.ano;
   const mesHoje = semanaAtual.mes;
   const semanaHoje = semanaAtual.semana;
@@ -4284,6 +4299,9 @@ function executarTestes() {
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
     igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Interface — Contas tem a faixa das semanas seguintes dentro do resumo (desktop)', () => {
+    igual(document.getElementById('contas-pagar-semanas-extras').parentElement.classList.contains('saldo-semanas'), true);
   });
   teste('Interface — olhinho no celular e no desktop esconde e mostra os valores', () => {
     igual(document.querySelectorAll('#view-home .olho-botao, .desktop-acoes .olho-botao').length, 2);
