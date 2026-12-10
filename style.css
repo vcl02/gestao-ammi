@@ -611,6 +611,42 @@ button[type="submit"]:disabled {
   margin-top: var(--espaco-linha);
 }
 
+/* Transição entre telas (View Transitions): abrir desliza da direita, voltar desliza para a direita.
+   O cabeçalho do desktop fica parado (nome próprio na transição). */
+.desktop-cabecalho {
+  view-transition-name: cabecalho;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-direcao="avancar"]::view-transition-old(root) { animation-name: tela-sai-esquerda; }
+[data-direcao="avancar"]::view-transition-new(root) { animation-name: tela-entra-direita; }
+[data-direcao="voltar"]::view-transition-old(root) { animation-name: tela-sai-direita; }
+[data-direcao="voltar"]::view-transition-new(root) { animation-name: tela-entra-esquerda; }
+
+@keyframes tela-sai-esquerda { to { transform: translateX(-30%); opacity: 0; } }
+@keyframes tela-entra-direita { from { transform: translateX(100%); } }
+@keyframes tela-sai-direita { to { transform: translateX(100%); } }
+@keyframes tela-entra-esquerda { from { transform: translateX(-30%); opacity: 0; } }
+
+/* Voltar: a tela que sai fica por cima, deslizando para fora */
+[data-direcao="voltar"]::view-transition-old(root) { z-index: 1; }
+
+/* Desktop: só um deslize curto com esmaecer (a tela é larga) */
+@media (min-width: 900px) {
+  [data-direcao="avancar"]::view-transition-new(root) { animation-name: tela-entra-curta; }
+  [data-direcao="voltar"]::view-transition-new(root) { animation-name: tela-entra-curta-esquerda; }
+  [data-direcao]::view-transition-old(root) { animation-name: tela-sai-esmaece; }
+
+  @keyframes tela-entra-curta { from { transform: translateX(24px); opacity: 0; } }
+  @keyframes tela-entra-curta-esquerda { from { transform: translateX(-24px); opacity: 0; } }
+  @keyframes tela-sai-esmaece { to { opacity: 0; } }
+}
+
 /* ===================== MENU (HOME) ===================== */
 .menu {
   display: grid;

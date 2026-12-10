@@ -812,17 +812,35 @@ function rotaDaTela(tela) {
 
 // Abre a tela pelo clique (aba, card, menu, sininho), grava no endereço e volta ao topo.
 function navegarPara(tela) {
-  showView(tela);
+  trocarTelaComTransicao(tela, () => {
+    showView(tela);
+    window.scrollTo(0, 0);
+  });
   const rota = rotaDaTela(tela);
   const endereco = window.location.pathname + (rota ? `?tela=${rota}` : '');
   if (endereco !== window.location.pathname + window.location.search) history.pushState(null, '', endereco);
-  window.scrollTo(0, 0);
+}
+
+// Transição entre telas, como app nativo: abrir um módulo desliza da direita; voltar ao Início desliza
+// para a direita. Usa a View Transitions do navegador; sem ela (ou com menos movimento), troca direto.
+function trocarTelaComTransicao(tela, trocar) {
+  const semAnimacao = !document.startViewTransition
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    || tela === telaAtual;
+  if (semAnimacao) {
+    trocar();
+    return;
+  }
+  document.documentElement.dataset.direcao = tela === 'home' ? 'voltar' : 'avancar';
+  document.startViewTransition(trocar).finished.finally(() => {
+    delete document.documentElement.dataset.direcao;
+  });
 }
 
 // Voltar/Avançar do navegador: mostra a tela do endereço, se mudou (logado e fora dos testes).
 window.addEventListener('popstate', () => {
   const tela = telaDoEndereco(window.location.search);
-  if (!gradeDesktopElemento.hidden && tela !== telaAtual) showView(tela);
+  if (!gradeDesktopElemento.hidden && tela !== telaAtual) trocarTelaComTransicao(tela, () => showView(tela));
 });
 
 function abrirTelaInicialAposLogin() {
