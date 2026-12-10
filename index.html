@@ -32,6 +32,30 @@
       <polyline points="23 4 23 10 17 10"></polyline>
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
     </symbol>
+    <symbol id="icone-fiado" viewBox="0 0 24 24">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+      <circle cx="9" cy="7" r="4"></circle>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+    </symbol>
+    <symbol id="icone-caixa-casa" viewBox="0 0 24 24">
+      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+      <path d="M18 12a2 2 0 0 0 0 4h4v-4z"></path>
+    </symbol>
+    <symbol id="icone-contas" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+      <line x1="16" y1="2" x2="16" y2="6"></line>
+      <line x1="8" y1="2" x2="8" y2="6"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+    </symbol>
+    <symbol id="icone-gastos" viewBox="0 0 24 24">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+      <circle cx="12" cy="7" r="4"></circle>
+    </symbol>
+    <symbol id="icone-seta" viewBox="0 0 24 24">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </symbol>
     <symbol id="icone-sino" viewBox="0 0 24 24">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
       <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -115,25 +139,15 @@
     <button type="button" class="empresa-cnpj" title="Copiar CNPJ">47.154.673/0001-60</button>
   </main>
 
-  <!-- ===================== DESKTOP: as duas lado a lado =====================
+  <!-- ===================== DESKTOP: cabeçalho com abas, Início e um módulo por vez =====================
        Mobile e desktop compartilham este mesmo HTML. No mobile, #grade-desktop usa
-       `display: contents` (style.css) e some do layout; acima de 900px vira grid de
-       4 colunas. Cuidado ao mexer: já causou tela em branco no mobile. -->
+       `display: contents` (style.css) e some do layout; acima de 900px mostra o cabeçalho
+       fixo e só a tela da aba atual. Cuidado ao mexer: já causou tela em branco no mobile. -->
 
   <div id="grade-desktop" class="grade-desktop" hidden>
-    <button type="button" class="botao-icone pendencias-botao desktop-pendencias" aria-label="Pendências" title="Pendências">
-      <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sino"></use></svg>
-      <span class="pendencias-numero" hidden></span>
-    </button>
-    <button class="botao-icone infinitepay-atualizar-botao desktop-atualizar" aria-label="Atualizar saldo" title="Atualizar saldo">
-      <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
-    </button>
-    <button id="botao-sair-desktop" class="botao-icone desktop-logout" aria-label="Sair" title="Sair">
-      <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sair"></use></svg>
-    </button>
-
-    <!-- Cabeçalho do desktop: blocos da InfinitePay à esquerda e CNPJ à direita, ao lado de Atualizar e Sair -->
-    <div class="desktop-cabecalho">
+    <!-- Cabeçalho do desktop, fixo no topo de todas as telas: resumos da InfinitePay à esquerda,
+         abas no meio e Pendências, Atualizar e Sair à direita -->
+    <header class="desktop-cabecalho">
       <div class="infinitepay-blocos infinitepay-blocos-desktop">
         <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
           <span class="infinitepay-saldo-rotulo">Saldo</span>
@@ -150,8 +164,74 @@
         </button>
       </div>
 
-      <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
-    </div>
+      <nav class="desktop-abas" aria-label="Módulos">
+        <button type="button" class="desktop-aba" data-nav="home">Início</button>
+        <button type="button" class="desktop-aba" data-nav="fiado">Fiado</button>
+        <button type="button" class="desktop-aba" data-nav="caixa-casa">Caixa Casa</button>
+        <button type="button" class="desktop-aba" data-nav="contas-pagar">Contas</button>
+        <button type="button" class="desktop-aba" data-nav="salario">Gastos Pessoais</button>
+      </nav>
+
+      <div class="desktop-acoes">
+        <button type="button" class="botao-icone pendencias-botao desktop-pendencias" aria-label="Pendências" title="Pendências">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sino"></use></svg>
+          <span class="pendencias-numero" hidden></span>
+        </button>
+        <button class="botao-icone infinitepay-atualizar-botao desktop-atualizar" aria-label="Atualizar saldo" title="Atualizar saldo">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
+        </button>
+        <button id="botao-sair-desktop" class="botao-icone desktop-logout" aria-label="Sair" title="Sair">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sair"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Início do desktop: um card por módulo com os números que o próprio módulo mostra
+         (data-espelho copia o texto do elemento com esse id). O clique abre o módulo. -->
+    <section id="desktop-inicio" class="desktop-inicio" aria-label="Início" hidden>
+      <div class="desktop-inicio-cabecalho">
+        <h1>Gestão Ammi</h1>
+        <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
+      </div>
+      <div class="inicio-cards">
+        <button type="button" class="inicio-card inicio-card-fiado" data-nav="fiado">
+          <span class="inicio-card-topo">
+            <span class="inicio-card-icone"><svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-fiado"></use></svg></span>
+            <span class="inicio-card-nome">Fiado</span>
+            <svg class="icone inicio-card-seta" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#icone-seta"></use></svg>
+          </span>
+          <span class="inicio-card-valor" data-espelho="fiado-total">R$ 0,00</span>
+          <span class="inicio-card-detalhe" data-espelho="fiado-pessoas-devendo"></span>
+        </button>
+        <button type="button" class="inicio-card inicio-card-caixa-casa" data-nav="caixa-casa">
+          <span class="inicio-card-topo">
+            <span class="inicio-card-icone"><svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-caixa-casa"></use></svg></span>
+            <span class="inicio-card-nome">Caixa Casa</span>
+            <svg class="icone inicio-card-seta" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#icone-seta"></use></svg>
+          </span>
+          <span class="inicio-card-valor" data-espelho="caixa-casa-saldo-apos-aluguel">R$ 0,00</span>
+          <span class="inicio-card-detalhe">Após Aluguel · Total <span data-espelho="caixa-casa-saldo-total">R$ 0,00</span></span>
+        </button>
+        <button type="button" class="inicio-card inicio-card-contas" data-nav="contas-pagar">
+          <span class="inicio-card-topo">
+            <span class="inicio-card-icone"><svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-contas"></use></svg></span>
+            <span class="inicio-card-nome">Contas</span>
+            <svg class="icone inicio-card-seta" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#icone-seta"></use></svg>
+          </span>
+          <span class="inicio-card-valor" data-espelho="contas-pagar-total-semana-atual">R$ 0,00</span>
+          <span class="inicio-card-detalhe"><span data-espelho="contas-pagar-rotulo-semana-atual">Esta Semana</span> · <span data-espelho="contas-pagar-rotulo-proxima-semana">Próxima Semana</span> <span data-espelho="contas-pagar-total-proxima-semana">R$ 0,00</span></span>
+        </button>
+        <button type="button" class="inicio-card inicio-card-gastos" data-nav="salario">
+          <span class="inicio-card-topo">
+            <span class="inicio-card-icone"><svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-gastos"></use></svg></span>
+            <span class="inicio-card-nome">Gastos Pessoais</span>
+            <svg class="icone inicio-card-seta" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#icone-seta"></use></svg>
+          </span>
+          <span class="inicio-card-valor" data-espelho="salario-hoje-valor">…</span>
+          <span class="inicio-card-detalhe" data-espelho="salario-hoje-situacao"></span>
+        </button>
+      </div>
+    </section>
 
     <!-- ===================== FIADO =====================
          Vendas fiadas e pagamentos por pessoa, sem ligação com os outros módulos. -->

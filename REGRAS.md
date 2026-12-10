@@ -48,9 +48,8 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
 ### Identificação da empresa
 
 O CNPJ da empresa aparece só como número (`47.154.673/0001-60`, sem o prefixo
-"CNPJ"), em negrito e itálico: no desktop, na faixa do topo acima dos painéis,
-em tamanho do título, no canto direito ao lado dos botões Atualizar e Sair,
-com os três blocos da InfinitePay (Saldo, Amanhã e Vendas) à esquerda; no mobile, abaixo do menu da tela inicial.
+"CNPJ"), em negrito e itálico: no desktop, no Início, à direita do título; no
+mobile, abaixo do menu da tela inicial.
 É só exibição, sem uso em cálculos. Um clique no CNPJ copia o número (como
 aparece, com pontos, barra e traço) e o texto vira *Copiado!* por um instante.
 
@@ -122,12 +121,27 @@ A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 *Authentication → Sessions → Time-box user sessions*). Sem esse ajuste, o
 Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
 
-Após entrar ou restaurar uma sessão, a tela inicial é a Home: no mobile, com
-os blocos do topo (incluindo *Vendas hoje*) e o menu; no desktop, com os
-quatro painéis, nesta ordem (no desktop e no menu do celular): Fiado, Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais (pelo uso, pedido do Victor em 10/12/2026). No desktop, Fiado e Contas ocupam colunas mais largas (1,4 vez) que Caixa Casa e Gastos Pessoais, por serem onde mais se mexe; em Caixa Casa e Gastos Pessoais o formulário fica atrás do botão **Novo Lançamento** (que vira *Fechar*), exceto quando o aviso amarelo do Salário está à vista. No celular os formulários aparecem sempre. Cada coluna empilha título, saldo,
-formulário e lista: títulos e saldos ficam alinhados entre as colunas, cada
-formulário tem a altura do próprio conteúdo (o Salvar vem logo depois do último
-campo) e a lista vem logo abaixo do formulário da própria coluna. Nenhum painel tem abas grandes: o Fiado troca Venda e
+Após entrar ou restaurar uma sessão, a tela inicial é a Home. Os quatro
+módulos seguem esta ordem (pelo uso, pedido do Victor em 10/12/2026): Fiado,
+Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Gastos Pessoais.
+
+- **Celular:** a Home tem os blocos do topo (incluindo *Vendas hoje*) e o menu;
+  cada módulo abre numa tela própria.
+- **Desktop** (a partir de 900px): um **cabeçalho fixo** em todas as telas, com
+  os blocos da InfinitePay (Saldo, Amanhã, Vendas) à esquerda, as **abas**
+  (*Início* e os quatro módulos, a atual destacada) no meio e Pendências,
+  Atualizar e Sair à direita. O **Início** tem um card clicável por módulo,
+  cada um na cor do módulo, com os mesmos números que o módulo mostra no topo
+  (Fiado: total e devedores; Caixa Casa: após aluguel e total; Contas: esta
+  semana e a próxima; Gastos Pessoais: devido e pago hoje), sem cálculo novo.
+  Clicar num card ou numa aba mostra só aquele módulo, numa coluna central.
+  Em Caixa Casa e Gastos Pessoais o formulário fica atrás do botão **Novo
+  Lançamento** (que vira *Fechar*), exceto quando o aviso amarelo do Salário
+  está à vista; no celular os formulários aparecem sempre.
+
+Cada módulo empilha título, saldo, formulário e lista; cada formulário tem a
+altura do próprio conteúdo (o Salvar vem logo depois do último campo). Nenhum
+painel tem abas grandes: o Fiado troca Venda e
 Pagamento por um seletor pequeno ao lado do Valor (como o Repetir/Dividir/Mensal
 de Contas a Pagar), e o formulário ocupa também a linha que era das abas.
 
@@ -139,7 +153,7 @@ Em todos os formulários dos painéis a ordem dos campos começa por **Valor** e
 Um **sininho** fica ao lado do Atualizar (na Home do celular e no topo do
 desktop). O número vermelho é a soma do que pede ação de alguém; sem nada
 pendente, o número some. O toque abre a lista, na ordem dos painéis, e cada
-item leva ao módulo (no desktop, rola até o painel):
+item leva ao módulo:
 
 - **Fiado:** *N Pix Para Conferir*, os Pix que esperam Venda, Não Venda ou Abatimento.
 - **Contas:** *N Contas Atrasadas*, ocorrências vencidas antes de hoje e ainda
