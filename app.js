@@ -3676,6 +3676,14 @@ async function carregarContasPagar() {
     }
   }
 
+  // Primeiro dia (domingo) da semana da data, em DD/MM, para a dica "A Partir De" das semanas futuras.
+  function inicioSemanaBR(isoData) {
+    const [ano, mes, dia] = isoData.split('-').map(Number);
+    const domingo = new Date(ano, mes - 1, dia - new Date(ano, mes - 1, dia).getDay());
+    return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}`;
+  }
+  const dicaSemana = (semana) => (semana.saltos > 0 ? `${rotuloDistanciaSemana(semana.saltos)} (A Partir De ${inicioSemanaBR(semana.dataRef)})` : '');
+
   function rotuloDistanciaSemana(saltos) {
     if (saltos === 0) return 'Esta Semana';
     if (saltos === 1) return 'Próxima Semana';
@@ -3696,6 +3704,8 @@ async function carregarContasPagar() {
     ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos)}`
     : rotuloDistanciaSemana(semanaAtual.saltos);
   contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
+  contasPagarRotuloSemanaAtualElemento.title = dicaSemana(semanaAtual);
+  contasPagarRotuloProximaSemanaElemento.title = dicaSemana(proximaSemana);
 
   // Projeção das semanas seguintes com conta, depois da próxima (até 8 semanas à frente), numa faixa que se arrasta.
   const semanasExtras = [];
@@ -3707,7 +3717,7 @@ async function carregarContasPagar() {
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
-  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloDistanciaSemana(semana.saltos) }));
+  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloDistanciaSemana(semana.saltos), dica: dicaSemana(semana) }));
   renderizarSemanasExtrasContasPagar();
 
   const anoHoje = semanaAtual.ano;
@@ -5050,7 +5060,7 @@ function renderizarSemanasExtrasContasPagar() {
       ? `<span class="saldo-valor-secundario valor-coberto" title="Coberta Pelo Saldo E A Receber">${formatMoney(semana.total)}</span>`
       : `<span class="saldo-valor-secundario">${formatMoney(restante)}</span>`;
     const etiqueta = !coberta && abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
-    return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo">${semana.rotulo}</span>${etiqueta}</span>`;
+    return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo" title="${semana.dica || ''}">${semana.rotulo}</span>${etiqueta}</span>`;
   }).join('');
   destacarPrimeiraSemanaPendente();
   esconderSemanasExtrasQueNaoCabem();
@@ -5068,8 +5078,9 @@ function copiaProximaSemanaParaFaixa() {
   const coberto = valor.classList.contains('valor-coberto') ? ' valor-coberto' : '';
   const sobra = document.getElementById('contas-pagar-abatimento-sobra');
   const etiqueta = sobra.hidden ? '' : `<span class="contas-pagar-abatimento-sobra">${sobra.textContent}</span>`;
-  const rotulo = document.getElementById('contas-pagar-rotulo-proxima-semana').textContent;
-  return `<span class="saldo-semana-item copia-proxima-semana"><span class="saldo-valor-secundario${coberto}">${valor.textContent}</span><span class="saldo-rotulo">${rotulo}</span>${etiqueta}</span>`;
+  const rotuloElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
+  const rotulo = rotuloElemento.textContent;
+  return `<span class="saldo-semana-item copia-proxima-semana"><span class="saldo-valor-secundario${coberto}">${valor.textContent}</span><span class="saldo-rotulo" title="${rotuloElemento.title}">${rotulo}</span>${etiqueta}</span>`;
 }
 
 function destacarPrimeiraSemanaPendente() {
