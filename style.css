@@ -2278,6 +2278,61 @@ input[readonly] {
   cursor: pointer;
 }
 
+/* Saldo e Amanhã num card só, 2 linhas: rótulo à esquerda, valor à direita, fio entre elas.
+   Os botões continuam os mesmos (a sessão e os valores são lidos por eles). */
+.infinitepay-card-duplo {
+  display: flex;
+  flex: 2 1 200px;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--fundo-bloco);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra);
+}
+
+.infinitepay-card-duplo > button {
+  display: grid;
+  flex: 1 1 auto;
+  /* Coluna do rótulo de largura fixa: os "R$" das duas linhas começam no mesmo ponto */
+  grid-template-columns: 4em 1fr;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 14px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.infinitepay-card-duplo > button + button {
+  border-top: 1px solid var(--borda);
+}
+
+.infinitepay-card-duplo .infinitepay-saldo-valor,
+.infinitepay-card-duplo .infinitepay-receber-valor {
+  font-size: 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.infinitepay-blocos:not(.infinitepay-blocos-desktop) .infinitepay-vendas-hoje .infinitepay-receber-valor {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+/* Vendas: rótulo e valor no meio do card (que fica da altura do Saldo + Amanhã) */
+.infinitepay-blocos:not(.infinitepay-blocos-desktop) .infinitepay-vendas-hoje {
+  justify-content: center;
+}
+
+.saldo-semana-item[hidden] {
+  display: none;
+}
+
+.infinitepay-card-duplo .infinitepay-validade {
+  grid-column: 1 / -1;
+}
+
 /* Mini gráfico das vendas dos últimos 7 dias, à direita do bloco Vendas (só desenho) */
 .infinitepay-vendas-hoje {
   position: relative;
@@ -2946,6 +3001,12 @@ input[readonly] {
   }
 
   /* Desktop: o bloco Vendas é estreito, então o gráfico fica de fundo, na parte de baixo e mais apagado */
+  .infinitepay-blocos-desktop > .infinitepay-card-duplo {
+    flex: 0 0 auto;
+    min-width: 200px;
+    padding: 0;
+  }
+
   .infinitepay-blocos-desktop .infinitepay-vendas-hoje {
     overflow: hidden;
   }

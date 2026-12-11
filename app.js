@@ -1581,7 +1581,10 @@ const caixaCasaAbatimentoAluguelElemento = document.getElementById('caixa-casa-a
 function exibirSaldoAposAluguelCaixaCasa(saldoCaixa, valorAluguel) {
   // Barrinha do Caixa Casa no Início: quanto do aluguel em aberto o caixa já junta (cheia quando bate).
   definirProgressoInicio('caixa-casa', valorAluguel > 0 ? Math.max(saldoCaixa, 0) / valorAluguel : null);
-  caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(calcularSaldoAposAluguel(saldoCaixa, valorAluguel));
+  const aposAluguel = calcularSaldoAposAluguel(saldoCaixa, valorAluguel);
+  caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(aposAluguel);
+  // Após Aluguel zerado não aparece no resumo: só o Total.
+  caixaCasaSaldoAposAluguelElemento.closest('.saldo-semana-item').hidden = aposAluguel <= 0;
   const abatimento = valorAluguel ? calcularAbatimentoAluguel(saldoCaixa, valorAluguel) : 0;
   caixaCasaAbatimentoAluguelElemento.hidden = abatimento <= 0;
   caixaCasaAbatimentoAluguelElemento.textContent = `−${formatMoney(abatimento)} Do Aluguel`;
@@ -2337,7 +2340,8 @@ function renderizarSalarioDias(dias, hoje) {
   const rotulo = (data) => (data === hoje ? 'Hoje' : data === ontemIso ? 'Ontem' : formatDataBR(data).slice(0, 5));
   // Hoje ainda está correndo: a faixa começa em Ontem.
   // Só os últimos 7 dias (pedido do Victor): a faixa não carrega o histórico todo.
-  faixa.innerHTML = dias.filter((dia) => dia.data < hoje).slice(0, 7).map((dia) => `
+  // Dia com comissão zero não aparece no resumo.
+  faixa.innerHTML = dias.filter((dia) => dia.data < hoje && Math.abs(dia.valor) >= 0.005).slice(0, 7).map((dia) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
       <span class="saldo-rotulo">${rotulo(dia.data)}</span>
