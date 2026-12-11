@@ -1,22 +1,37 @@
 /* ===================== TOKENS ===================== */
+/* Cores com light-dark(claro, escuro): o tema vem do color-scheme do <html> (escuro por padrão;
+   a chavinha sol/lua põe data-tema="claro"). Toda cor da interface sai daqui, nunca fixa no CSS. */
 :root {
+  color-scheme: dark;
+
   /* Cores */
-  --fundo: #1c1a26;
-  --fundo-bloco: #26232f;
-  --fundo-sobreposicao: rgba(0, 0, 0, 0.6);
-  --texto: #eeecf4;
-  --texto-suave: #a29cb8;
-  --primaria: #9163f2;
-  --primaria-clara: #b294f5;
+  --fundo: light-dark(#f3f1f8, #1c1a26);
+  --fundo-bloco: light-dark(#ffffff, #26232f);
+  --fundo-sobreposicao: light-dark(rgba(28, 26, 38, 0.45), rgba(0, 0, 0, 0.6));
+  --texto: light-dark(#17151f, #eeecf4);
+  --texto-suave: light-dark(#55506a, #a29cb8);
+  --primaria: light-dark(#6d3fd6, #9163f2);
+  --primaria-clara: light-dark(#5b32bf, #b294f5);
   --texto-sobre-primaria: #ffffff;
-  --sucesso: #4ade80;
-  --perigo: #f87171;
-  --alerta: #facc15;
-  --borda: #3a3646;
+  --sucesso: light-dark(#15803d, #4ade80);
+  --perigo: light-dark(#c62828, #f87171);
+  --alerta: light-dark(#a16207, #facc15);
+  --borda: light-dark(#d9d4e6, #3a3646);
+
+  /* Fundos e bordas suaves derivados das cores acima (seguem o tema sozinhos) */
+  --sucesso-fundo: color-mix(in srgb, var(--sucesso) 14%, transparent);
+  --sucesso-borda: color-mix(in srgb, var(--sucesso) 45%, transparent);
+  --perigo-fundo: color-mix(in srgb, var(--perigo) 14%, transparent);
+  --perigo-fundo-leve: color-mix(in srgb, var(--perigo) 10%, transparent);
+  --perigo-borda: color-mix(in srgb, var(--perigo) 45%, transparent);
+  --primaria-fundo: color-mix(in srgb, var(--primaria) 16%, transparent);
+  --neutro-fundo: color-mix(in srgb, var(--texto) 8%, transparent);
+  --neutro-fundo-forte: color-mix(in srgb, var(--texto) 14%, transparent);
 
   /* Sombras */
-  --sombra: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --sombra-flutuante: 0 12px 36px rgba(0, 0, 0, 0.5);
+  --sombra: light-dark(0 1px 3px rgba(40, 30, 80, 0.1), 0 1px 3px rgba(0, 0, 0, 0.35));
+  --sombra-flutuante: light-dark(0 12px 36px rgba(40, 30, 80, 0.18), 0 12px 36px rgba(0, 0, 0, 0.5));
+  --sombra-pequena: light-dark(0 1px 4px rgba(40, 30, 80, 0.2), 0 1px 4px rgba(0, 0, 0, 0.3));
 
   /* Cantos arredondados */
   --raio-grande: 12px;
@@ -49,24 +64,8 @@
   --duracao-padrao: 0.2s;
 }
 
-/* Tema claro (chavinha sol/lua): só troca as cores; o resto segue igual */
+/* Tema claro (chavinha sol/lua): só troca o esquema; as cores acima seguem sozinhas */
 :root[data-tema="claro"] {
-  --fundo: #f6f4fb;
-  --fundo-bloco: #ffffff;
-  --fundo-sobreposicao: rgba(28, 26, 38, 0.45);
-  --texto: #1c1a26;
-  --texto-suave: #6b6580;
-  --primaria: #7c4ddb;
-  --primaria-clara: #8f63e8;
-  --sucesso: #16a34a;
-  --perigo: #dc2626;
-  --alerta: #ca8a04;
-  --borda: #e3dfee;
-  --sombra: 0 1px 3px rgba(40, 30, 80, 0.08);
-  --sombra-flutuante: 0 12px 36px rgba(40, 30, 80, 0.16);
-}
-
-:root[data-tema="claro"] body {
   color-scheme: light;
 }
 
@@ -111,8 +110,8 @@ body,
   height: 18px;
   border-radius: 50%;
   background: var(--primaria);
-  color: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  color: var(--texto-sobre-primaria);
+  box-shadow: var(--sombra-pequena);
   transform: translateX(20px);
   transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
 }
@@ -180,7 +179,6 @@ body,
 
 body {
   margin: 0;
-  color-scheme: dark;
   background: var(--fundo);
   color: var(--texto);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -381,8 +379,8 @@ select {
   font-weight: 700;
   line-height: 1;
   color: var(--sucesso);
-  background: rgba(74, 222, 128, 0.14);
-  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: var(--sucesso-fundo);
+  border: 1px solid var(--sucesso-borda);
   border-radius: var(--raio-pequeno);
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
@@ -419,8 +417,8 @@ select {
 
 .caixa-casa-tipo-botao[data-tipo="saida"] {
   color: var(--perigo);
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(248, 113, 113, 0.45);
+  background: var(--perigo-fundo);
+  border-color: var(--perigo-borda);
 }
 
 .caixa-casa-tipo-botao:active {
@@ -483,7 +481,7 @@ button[type="submit"]:disabled {
   margin: 14px 0 var(--espaco-bloco);
   padding: var(--espaco-minimo) var(--espaco-item);
   color: var(--perigo);
-  background: rgba(248, 113, 113, 0.1);
+  background: var(--perigo-fundo-leve);
   border-left: 3px solid var(--perigo);
   border-radius: var(--raio-minimo);
   font-size: var(--fonte-pequena);
@@ -887,14 +885,14 @@ button[type="submit"]:disabled {
 
 .busca-resultado-ativo,
 .busca-resultado:hover {
-  background: var(--fundo-elevado, rgba(127, 127, 127, 0.12));
+  background: var(--neutro-fundo);
 }
 
 .busca-modulo {
   flex: none;
   padding: 2px 8px;
   border-radius: var(--raio-pilula);
-  background: rgba(127, 127, 127, 0.18);
+  background: var(--neutro-fundo-forte);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -1081,15 +1079,11 @@ button[type="submit"]:disabled {
   margin-right: 10px;
   border-radius: 50%;
   background: hsl(var(--avatar-matiz) 55% 50% / 0.22);
-  color: hsl(var(--avatar-matiz) 70% 72%);
+  color: light-dark(hsl(var(--avatar-matiz) 60% 34%), hsl(var(--avatar-matiz) 70% 72%));
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   vertical-align: middle;
-}
-
-:root[data-tema="claro"] .avatar-fiado {
-  color: hsl(var(--avatar-matiz) 60% 36%);
 }
 
 .saldo-rotulo .avatar-fiado {
@@ -1252,7 +1246,7 @@ button[type="submit"]:disabled {
 
 .lancamento-item.deslizar-pronto::after {
   background: var(--perigo);
-  color: #ffffff;
+  color: var(--texto-sobre-primaria);
 }
 
 /* No celular (toque) o X some: apaga-se deslizando */
@@ -2638,14 +2632,14 @@ input[readonly] {
   font-size: var(--fonte-pequena);
   font-weight: 600;
   color: var(--primaria-clara);
-  background: rgba(145, 99, 242, 0.16);
+  background: var(--primaria-fundo);
   border-radius: var(--raio-pilula);
 }
 
 /* A sobra é o que fica de lucro da semana: etiqueta verde */
 .contas-pagar-abatimento-sobra {
   color: var(--sucesso);
-  background: rgba(74, 222, 128, 0.14);
+  background: var(--sucesso-fundo);
 }
 
 /* Cores da validade: amarelo perto de vencer, vermelho vencida (verde só na janela) */
