@@ -282,7 +282,7 @@ ligados.
 
 **Formulário em folha (celular):** o botão + no canto abre o formulário do módulo subindo de baixo; fecha tocando fora, puxando para baixo, ao salvar ou ao trocar de tela. No PC o formulário continua fixo à direita.
 
-**Menu do avatar e pendências fixas (PC):** no cabeçalho do PC ficam só a lupa, o sino, o Atualizar e o círculo com a inicial; o círculo abre um menu com CNPJ, Tema Claro, Esconder Valores e Sair (fecha tocando fora ou no Esc). Em tela larga (1280px ou mais), o Início mostra as pendências numa coluna fixa à direita, a mesma lista do sino.
+**Menu do avatar e pendências fixas (PC):** no cabeçalho do PC ficam só a lupa, o sino, o Atualizar e o círculo com a inicial; o círculo abre um menu com CNPJ, Tema Claro, Esconder Valores e Sair (fecha tocando fora ou no Esc). Só em monitor grande (1600px ou mais), o Início mostra as pendências numa coluna fixa à direita, a mesma lista do sino.
 
 **Listas que carregam ao rolar:** os lançamentos do Caixa Casa, do Salário e as semanas fechadas de Contas mostram 30 itens; ao rolar até o fim aparecem mais 30. A busca continua achando todos (abre a lista até o achado).
 

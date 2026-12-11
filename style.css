@@ -3916,7 +3916,7 @@ body {
 }
 
 /* PC largo: pendências fixas à direita do Início, como a coluna de avisos das redes sociais */
-@media (min-width: 1280px) {
+@media (min-width: 1600px) {
   .desktop-inicio:not([hidden]) {
     --largura-inicio: min(1300px, calc(100vw - 440px));
     width: var(--largura-inicio);
