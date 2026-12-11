@@ -264,15 +264,17 @@ ligados.
 
 **Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
 
-**Fiado, pessoas zeradas:** na lista de pessoas, quem tem saldo (devendo ou com crédito) vem primeiro, do maior valor para o menor sem olhar o sinal (crédito de R$ 80 vem antes de dívida de R$ 50); os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
+**Fiado, pessoas zeradas:** na lista de pessoas, quem tem crédito com a loja vem primeiro (maior crédito antes), depois quem deve (do maior para o menor); os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
 
 **Rótulos do Salário:** comissão sem descrição aparece como "Comissão · Venda R$ X".
 
-**Salário, Hoje na faixa:** quando o salário do dia já está todo pago (falta pagar zero), a faixa de dias começa em Hoje com a comissão do dia; antes disso começa em Ontem.
+**Salário quitado:** quando o salário do dia já está todo pago (falta pagar zero), o destaque mostra o salário de hoje em verde com check (o card do Início copia); a faixa de dias começa sempre em Ontem.
 
 **Pendências (sininho):** a lista abre logo abaixo do sino tocado, como notificação (setinha apontando para ele, bolinha na cor do módulo em cada item), sem botão de fechar: fecha tocando de novo no sino, fora da lista, no Esc ou escolhendo um item. No celular ocupa a tela toda, com a setinha de voltar ao lado do título.
 
 **Cores e tema:** toda cor sai das variáveis do topo do style.css, escritas com `light-dark(claro, escuro)`; o tema vem do `color-scheme` do `<html>` (escuro por padrão, `data-tema="claro"` liga o claro). Fundos suaves (`--sucesso-fundo`, `--perigo-fundo`, `--primaria-fundo`, `--neutro-fundo`) derivam das cores. Não escrever cor fixa no CSS. Tema claro com contraste revisto (texto suave, roxo, verde, vermelho e amarelo mais escuros).
+
+**Fiado, crédito no resumo:** a faixa de devedores do resumo começa por quem tem crédito com a loja, com o valor em verde.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
