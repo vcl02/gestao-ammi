@@ -1099,6 +1099,18 @@ button[type="submit"]:disabled {
   font-size: 0.55rem;
 }
 
+/* Repetir Último: botão discreto acima do Salvar */
+.repetir-ultimo {
+  margin-bottom: 8px;
+  border: 1px dashed var(--borda);
+  background: transparent;
+  color: var(--texto-suave);
+}
+
+.repetir-ultimo[hidden] {
+  display: none;
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
