@@ -947,12 +947,17 @@ dividido, nem "recalcular" alterando o total.
 Tocar no bloco **Vendas** do topo (com a sessão em dia; com a sessão vencida ele
 continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
 
-- **Média Das Últimas 4 Semanas** por dia da semana (Dom a Sáb), a mesma da
-  Previsão de Contas.
+- **Média Por Dia** (últimas 4 semanas, a mesma da Previsão de Contas) num
+  gráfico de 7 barras, Dom a Sáb, com o valor sem centavos; o dia de hoje em roxo.
 - **Semanas** de domingo a sábado, das 3 à frente até 8 para trás (mais nova em
-  cima; Esta Semana aberta). Cada uma abre com o valor de cada dia. Dia até
-  ontem = vendido (`venda_base` do Salário); hoje = líquido da InfinitePay
-  (ou o registrado); depois de hoje = média, com a etiqueta *Previsão*.
+  cima; Esta Semana aberta). Cada linha tem um mini gráfico dos 7 dias (barra
+  tracejada = previsão), o total e a variação contra a semana de baixo. No
+  celular (até 480px) o mini gráfico some.
+- Abrir uma semana mostra cada dia com uma barra proporcional, o valor e a % contra
+  a média daquele dia da semana (verde acima, vermelho abaixo). Dia até ontem =
+  vendido (`venda_base` do Salário); hoje = líquido da InfinitePay (ou o
+  registrado); depois de hoje = média, marcado *Previsão*.
+- A janela é mais larga que as outras (até 640px) e não rola para o lado.
 
 ### Previsão e Simulação De Compra
 

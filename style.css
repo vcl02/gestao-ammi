@@ -2308,42 +2308,81 @@ input[readonly] {
   min-width: 0;
 }
 
-/* Janela Vendas: médias por dia da semana numa grade e semanas que abrem com os dias */
-.vendas-detalhe-janela {
-  width: min(440px, 92vw);
-  max-height: 85vh;
+/* Janela Vendas: mais larga que as outras janelas, sem rolagem para o lado e com barra de rolagem fina */
+.modal-aviso.vendas-detalhe-janela {
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(88vh, 820px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--borda) transparent;
 }
 
-.vendas-detalhe-subtitulo {
-  margin: 0 0 var(--espaco-minimo);
+.modal-aviso .vendas-detalhe-subtitulo {
+  margin: var(--espaco-item) 0 var(--espaco-linha);
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+}
+
+/* Gráfico da média por dia: 7 colunas com valor em cima, barra e dia embaixo; o dia de hoje em roxo */
+.vendas-barras {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--espaco-linha);
+  padding: var(--espaco-item);
+  border-radius: var(--raio-medio);
+  background: var(--neutro-fundo);
+}
+
+.vendas-barra-coluna {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-minimo);
+  min-width: 0;
+}
+
+.vendas-barra-valor {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+.vendas-barra-trilho {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 36px;
+  height: 90px;
+}
+
+.vendas-barra {
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--primaria) 45%, transparent);
+  transition: height 0.4s var(--mola);
+}
+
+.vendas-barra-dia {
   color: var(--texto-suave);
   font-size: var(--fonte-pequena);
 }
 
-.vendas-detalhe-medias {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--espaco-minimo);
-  margin-bottom: var(--espaco-item);
+.vendas-barra-hoje .vendas-barra {
+  background: var(--primaria);
 }
 
-.vendas-detalhe-media {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 6px 2px;
-  border-radius: var(--raio-pequeno);
-  background: var(--neutro-fundo);
-  color: var(--texto-suave);
-  font-size: var(--fonte-minuscula);
+.vendas-barra-hoje .vendas-barra-dia {
+  color: var(--primaria-clara);
+  font-weight: 700;
 }
 
-.vendas-detalhe-media strong {
-  color: var(--texto);
-  font-size: var(--fonte-minuscula);
-  white-space: nowrap;
-}
-
+/* Semanas: nome, mini gráfico dos 7 dias e total com a variação contra a semana anterior */
 .vendas-detalhe-semanas,
 .vendas-detalhe-semana ul {
   margin: 0;
@@ -2354,17 +2393,17 @@ input[readonly] {
 .vendas-detalhe-semanas {
   display: flex;
   flex-direction: column;
-  gap: var(--espaco-minimo);
+  gap: 6px;
 }
 
 .vendas-detalhe-semana summary {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--espaco-linha);
-  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px minmax(96px, auto);
+  align-items: center;
+  gap: var(--espaco-item);
+  padding: 10px 14px;
   border-radius: var(--raio-medio);
   background: var(--neutro-fundo);
-  font-weight: 600;
   list-style: none;
 }
 
@@ -2372,24 +2411,141 @@ input[readonly] {
   display: none;
 }
 
-.vendas-detalhe-dia {
+.vendas-detalhe-semana[open] summary {
+  background: var(--primaria-fundo);
+}
+
+.vendas-semana-nome {
   display: flex;
-  justify-content: space-between;
-  padding: 6px 12px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vendas-semana-tag {
+  padding: 1px 6px;
+  border: 1px dashed var(--primaria);
+  border-radius: var(--raio-minimo);
+  color: var(--primaria-clara);
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+}
+
+.vendas-mini {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+}
+
+.vendas-mini i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--primaria);
+}
+
+.vendas-mini i.vendas-mini-prevista {
+  background: transparent;
+  border: 1px dashed var(--primaria);
+}
+
+.vendas-semana-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 700;
+}
+
+.vendas-semana-variacao {
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+}
+
+.vendas-semana-prevista summary {
+  color: var(--texto-suave);
+}
+
+.vendas-acima {
+  color: var(--sucesso);
+}
+
+.vendas-abaixo {
+  color: var(--perigo);
+}
+
+/* Dias da semana aberta: nome, barra proporcional, valor e % contra a média daquele dia */
+.vendas-detalhe-semana ul {
+  padding: var(--espaco-linha) 6px var(--espaco-minimo);
+}
+
+.vendas-detalhe-dia {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto 64px;
+  align-items: center;
+  gap: var(--espaco-item);
+  padding: 6px 8px;
   font-size: var(--fonte-texto);
+}
+
+.vendas-detalhe-dia-nome {
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.vendas-detalhe-dia-trilho {
+  height: 6px;
+  border-radius: var(--raio-pilula);
+  background: var(--neutro-fundo);
+  overflow: hidden;
+}
+
+.vendas-detalhe-dia-trilho span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primaria);
+}
+
+.vendas-detalhe-previsto .vendas-detalhe-dia-trilho span {
+  background: color-mix(in srgb, var(--primaria) 35%, transparent);
 }
 
 .vendas-detalhe-previsto {
   color: var(--texto-suave);
 }
 
-.vendas-detalhe-hoje {
+.vendas-detalhe-hoje .vendas-detalhe-dia-nome {
   color: var(--primaria-clara);
+  font-weight: 700;
+}
+
+.vendas-detalhe-versus {
+  font-size: var(--fonte-pequena);
   font-weight: 600;
+  text-align: right;
 }
 
 .vendas-detalhe-valor {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Celular: mini gráfico some da linha da semana para caber nome e total */
+@media (max-width: 480px) {
+  .vendas-detalhe-semana summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .vendas-mini {
+    display: none;
+  }
+
+  .vendas-detalhe-dia {
+    grid-template-columns: 56px minmax(0, 1fr) auto 48px;
+    gap: var(--espaco-linha);
+  }
 }
 
 /* ===================== FIADO ===================== */
