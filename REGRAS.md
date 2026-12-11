@@ -181,8 +181,8 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   no canto.
 
 **Números que contam:** nos cards do Início/Home e nos blocos da InfinitePay,
-quando o valor muda ele sobe ou desce até o novo (~0,6 s) e brilha verde (subiu)
-ou vermelho (desceu). Só nesses elementos de exibição (ninguém lê o texto deles);
+quando o valor muda ele sobe ou desce até o novo (~0,6 s) e os 4 cards do
+Início só brilham verde quando zeram (estava maior que zero e chegou a zero ou menos); nas outras mudanças não tem cor. Só nesses elementos de exibição (ninguém lê o texto deles);
 desligado para quem pede menos movimento.
 
 **Tema claro/escuro:** chavinha antes do olhinho (Home do celular e cabeçalho do
