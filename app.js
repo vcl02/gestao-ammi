@@ -6188,8 +6188,9 @@ function executarTestes() {
     igual(document.querySelector('.olho-botao').getAttribute('aria-pressed'), 'true');
     aplicarValoresOcultos(antes);
   });
-  teste('Interface — listas de Fiado, Caixa Casa e Salário abrem abertas; as de Contas fechadas', () => {
-    ['view-fiado', 'view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).open, true));
+  teste('Interface — listas de Caixa Casa e Salário abrem abertas; Pessoas do Fiado e as de Contas fechadas', () => {
+    ['view-caixa-casa', 'view-salario'].forEach((id) => igual(document.querySelector(`#${id} details.lista`).hasAttribute('open'), true));
+    igual(document.querySelector('#view-fiado details.lista').hasAttribute('open'), false);
     document.querySelectorAll('#view-contas-pagar details.lista').forEach((lista) => igual(lista.hasAttribute('open'), false));
   });
   teste('Início — cards sem subtítulo; Caixa Casa mostra o total', () => {
