@@ -3728,13 +3728,13 @@ async function carregarContasPagar() {
   contasPagarRotuloSemanaAtualElemento.title = dicaSemana(semanaAtual);
   contasPagarRotuloProximaSemanaElemento.title = dicaSemana(proximaSemana);
 
-  // Projeção das semanas seguintes com conta, depois da próxima (até 8 semanas à frente), numa faixa que se arrasta.
+  // Projeção das semanas seguintes com conta, depois da próxima (até 13 semanas à frente, uns 3 meses), numa faixa que se arrasta.
   const semanasExtras = [];
   let semanaAnterior = proximaSemana;
   while (semanasExtras.length < 26 && semanaAnterior.total > 0) {
     const seguinte = acharSemanaComPendencia(chaveSemanaSeguinte(semanaAnterior.dataRef).data, semanaAnterior.saltos + 1);
-    // Só até daqui 8 semanas (pedido do Victor).
-    if (seguinte.total <= 0 || seguinte.saltos > 8) break;
+    // Só até daqui 13 semanas: cobre uma simulação de 30/60/90 dias (pedido do Victor; antes eram 8).
+    if (seguinte.total <= 0 || seguinte.saltos > 13) break;
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
@@ -4191,8 +4191,8 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
 // esperadas (média dos mesmos dias da semana), já sem os 15% do salário. Simulação de compra: boletos
 // de mentira guardados só no aparelho, que entram nas semanas de Contas enquanto a chavinha está ligada.
 
-// 10 semanas: cobre as semanas do resumo, que vão até 8 à frente de hoje.
-const PREVISAO_SEMANAS = 10;
+// 15 semanas: cobre as semanas do resumo, que vão até 13 à frente de hoje.
+const PREVISAO_SEMANAS = 15;
 let contasPrevisaoPorDomingo = new Map();
 let contasPagarDomingosCards = [];
 const PREVISAO_SEMANAS_MEDIA = 4;
