@@ -2006,6 +2006,31 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
   await carregarSalario();
 });
 
+// Repetir Último: o último desconto lançado à mão (pagamento sem origem automática) vira um botão que
+// preenche valor e descrição do formulário.
+function ultimoDescontoManualSalario(lancamentos) {
+  return ultimosLancamentosSalario(lancamentos.filter((lancamento) => lancamento.tipo === 'pagamento' && !lancamento.origem), 1)[0] ?? null;
+}
+
+let salarioUltimoDescontoManual = null;
+
+function atualizarRepetirUltimoSalario(lancamentos) {
+  const botao = document.getElementById('salario-repetir-ultimo');
+  salarioUltimoDescontoManual = ultimoDescontoManualSalario(lancamentos);
+  botao.hidden = !salarioUltimoDescontoManual;
+  if (salarioUltimoDescontoManual) {
+    botao.textContent = `Repetir ${salarioUltimoDescontoManual.descricao} ${formatMoney(Number(salarioUltimoDescontoManual.valor))}`;
+  }
+}
+
+document.getElementById('salario-repetir-ultimo').addEventListener('click', () => {
+  if (!salarioUltimoDescontoManual) return;
+  salarioPagamentoValorCampo.value = formatarValorCampo(salarioUltimoDescontoManual.valor);
+  salarioPagamentoDescricaoCampo.value = salarioUltimoDescontoManual.descricao;
+  salarioPagamentoDataCampo.value = hojeISO();
+  salarioPagamentoValorCampo.focus();
+});
+
 // Busca as vendas do dia mostrado no aviso e prepara o pagamento (pré-preenchido com o salário).
 async function buscarVendasDoDiaEsquecido() {
   const data = diasSemVendaPendentes[0];
@@ -2189,6 +2214,7 @@ async function carregarSalario() {
   salarioPagoHoje = totalPagoNoDia(lancamentos, hojeISO());
   salarioDevolvidoHoje = totalPagoNoDia(lancamentos, hojeISO(), 'devolucao');
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
+  atualizarRepetirUltimoSalario(lancamentos);
 
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
   desenharGraficoVendas();
@@ -5374,6 +5400,16 @@ function executarTestes() {
     igual(iniciaisFiado('Samara Ligia'), 'SL');
     igual(iniciaisFiado('Bruna'), 'BR');
     igual(corAvatarFiado('Bruna'), corAvatarFiado(' bruna '));
+  });
+
+  teste('Salário — Repetir Último pega o desconto manual mais recente', () => {
+    const lancamentos = [
+      { tipo: 'pagamento', origem: 'pix:1', data: '2026-12-10', valor: 100, descricao: 'Pagamento' },
+      { tipo: 'pagamento', origem: null, data: '2026-12-09', valor: 20, descricao: 'Mercado' },
+      { tipo: 'pagamento', origem: null, data: '2026-12-08', valor: 5, descricao: 'Metrô' },
+    ];
+    igual(ultimoDescontoManualSalario(lancamentos).descricao, 'Mercado');
+    igual(ultimoDescontoManualSalario([]), null);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
