@@ -1456,21 +1456,13 @@ button[type="submit"]:disabled {
   height: 3px;
 }
 
-/* Números que contam (Início/Home e blocos da InfinitePay): brilho rápido verde ao subir, vermelho ao descer */
-.valor-subiu {
-  animation: brilho-subiu 0.9s ease-out;
-}
-
-.valor-desceu {
-  animation: brilho-desceu 0.9s ease-out;
+/* Números que contam (Início/Home e blocos da InfinitePay): brilho verde só quando o valor zera */
+.valor-zerou {
+  animation: brilho-subiu 1.4s ease-out;
 }
 
 @keyframes brilho-subiu {
-  0%, 40% { color: var(--sucesso); text-shadow: 0 0 12px color-mix(in srgb, var(--sucesso) 50%, transparent); }
-}
-
-@keyframes brilho-desceu {
-  0%, 40% { color: var(--perigo); text-shadow: 0 0 12px color-mix(in srgb, var(--perigo) 50%, transparent); }
+  0%, 50% { color: var(--sucesso); text-shadow: 0 0 12px color-mix(in srgb, var(--sucesso) 50%, transparent); }
 }
 
 /* ===================== SALDO ===================== */

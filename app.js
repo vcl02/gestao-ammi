@@ -872,10 +872,12 @@ function lerReais(texto) {
 
 function animarNumero(elemento, de, para, textoFinal) {
   cancelAnimationFrame(numeroAnimadoQuadro.get(elemento));
-  if (de !== null && de !== para) {
-    elemento.classList.remove('valor-subiu', 'valor-desceu');
-    void elemento.offsetWidth; // reinicia o brilho se mudar de novo
-    elemento.classList.add(para > de ? 'valor-subiu' : 'valor-desceu');
+  // Brilho verde só quando o valor zera (estava maior que zero e chegou a zero ou menos): é coisa boa.
+  // Nas outras mudanças o número só conta, sem cor.
+  if (de !== null && de > 0 && para <= 0 && elemento.matches('.inicio-card-valor, .menu-valor')) {
+    elemento.classList.remove('valor-zerou');
+    void elemento.offsetWidth; // reinicia o brilho se zerar de novo
+    elemento.classList.add('valor-zerou');
   }
   const inicio = performance.now();
   const duracao = 600;
