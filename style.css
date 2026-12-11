@@ -2319,6 +2319,11 @@ input[readonly] {
   scrollbar-color: var(--borda) transparent;
 }
 
+/* Sem X: o título usa a largura toda (fecha tocando fora ou no Esc) */
+.modal-aviso.vendas-detalhe-janela h2 {
+  margin-right: 0;
+}
+
 .modal-aviso .vendas-detalhe-subtitulo {
   margin: var(--espaco-item) 0 var(--espaco-linha);
   color: var(--texto-suave);

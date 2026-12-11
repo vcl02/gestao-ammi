@@ -4576,8 +4576,6 @@ function abrirDetalhamentoVendas() {
   vendasDetalheJanelaElemento.showModal();
 }
 
-document.getElementById('vendas-detalhe-fechar').addEventListener('click', () => vendasDetalheJanelaElemento.close());
-
 // Toda janela fecha ao tocar fora dela (no fundo escurecido), além do X. O clique cai no próprio
 // <dialog>; só fecha se foi fora do retângulo dele (o espaço interno também é o <dialog>).
 // A de "Atualizando Sessão" fica de fora, porque some sozinha.
