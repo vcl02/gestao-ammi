@@ -2320,6 +2320,15 @@ input[readonly] {
   white-space: nowrap;
 }
 
+/* Vendas: rótulo e valor no meio do card (que fica da altura do Saldo + Amanhã) */
+.infinitepay-blocos:not(.infinitepay-blocos-desktop) .infinitepay-vendas-hoje {
+  justify-content: center;
+}
+
+.saldo-semana-item[hidden] {
+  display: none;
+}
+
 .infinitepay-card-duplo .infinitepay-validade {
   grid-column: 1 / -1;
 }
