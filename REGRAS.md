@@ -248,7 +248,7 @@ ligados.
 
 **Avatar do Fiado:** cada pessoa da lista e da faixa de devedores tem um círculo com as iniciais (primeiro e último nome; com um nome só, as duas primeiras letras), com cor fixa calculada pelo nome.
 
-**Meta de vendas do mês:** formulário "Meta De Vendas Do Mês" no Salário (guardada no aparelho, localStorage metaVendas; vazio remove). O bloco Vendas ganha um fio no pé que enche com o vendido no mês (dias do mês até ontem + líquido de hoje) sobre a meta. Some sem meta e com o olhinho fechado.
+**Meta de vendas do mês:** formulário "Meta De Vendas Do Mês" no Salário, guardada no banco (`vendas_metas`, uma linha por mês, migration 039; vazio remove a do mês). O aparelho guarda só uma cópia para desenhar rápido; meta antiga que só existia no aparelho vai para o banco na primeira leitura. A própria linha do gráfico de Vendas mostra o progresso: forte até a fração vendida no mês (dias do mês até ontem + líquido de hoje, sobre a meta) e apagada no que falta. Sem meta, a linha é toda forte.
 
 **Exportar Mês (CSV):** botão no fim de Salário e de Contas baixa as linhas do mês atual (Salário: lançamentos; Contas: ocorrências do calendário com situação). Separador ";" e vírgula decimal, abre direto no Excel.
 
