@@ -158,16 +158,18 @@
     <!-- Saldo, A receber e Vendas hoje da InfinitePay. Com a sessão quebrada (ou perto de vencer),
          o toque em qualquer um abre a janela para colar a sessão -->
     <div class="infinitepay-blocos">
-      <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
-        <span class="infinitepay-saldo-rotulo">Saldo</span>
-        <span class="infinitepay-saldo-valor">…</span>
-        <span class="infinitepay-validade" hidden></span>
-      </button>
-<!-- A receber: total que cai de amanhã até amanhã + 3 dias -->
-      <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
-        <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
-        <span class="infinitepay-receber-valor">…</span>
-      </button>
+      <!-- Saldo e A receber (amanhã até amanhã + 3 dias) juntos num card de 2 linhas -->
+      <div class="infinitepay-card-duplo">
+        <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
+          <span class="infinitepay-saldo-rotulo">Saldo</span>
+          <span class="infinitepay-saldo-valor">…</span>
+          <span class="infinitepay-validade" hidden></span>
+        </button>
+        <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
+          <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
+          <span class="infinitepay-receber-valor">…</span>
+        </button>
+      </div>
       <!-- Vendas hoje: valor líquido vendido hoje na InfinitePay -->
       <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
         <span class="infinitepay-saldo-rotulo">Vendas</span>
@@ -240,15 +242,17 @@
         <img src="pwa-icon-192.png" alt="" class="cabecalho-logo">
       </button>
       <div class="infinitepay-blocos infinitepay-blocos-desktop">
-        <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
-          <span class="infinitepay-saldo-rotulo">Saldo</span>
-          <span class="infinitepay-saldo-valor">…</span>
-          <span class="infinitepay-validade" hidden></span>
-        </button>
-        <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
-          <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
-          <span class="infinitepay-receber-valor">…</span>
-        </button>
+        <div class="infinitepay-card-duplo">
+          <button type="button" class="infinitepay-saldo-botao infinitepay-sessao-botao" data-titulo="Saldo InfinitePay" title="Toque para atualizar a sessão InfinitePay">
+            <span class="infinitepay-saldo-rotulo">Saldo</span>
+            <span class="infinitepay-saldo-valor">…</span>
+            <span class="infinitepay-validade" hidden></span>
+          </button>
+          <button type="button" class="infinitepay-receber infinitepay-sessao-botao" data-titulo="A receber na InfinitePay" title="A receber na InfinitePay">
+            <span class="infinitepay-saldo-rotulo infinitepay-receber-rotulo">Amanhã</span>
+            <span class="infinitepay-receber-valor">…</span>
+          </button>
+        </div>
         <button type="button" class="infinitepay-vendas-hoje infinitepay-sessao-botao" data-titulo="Vendas de hoje na InfinitePay (líquido)" title="Vendas de hoje na InfinitePay (líquido)">
           <span class="infinitepay-saldo-rotulo">Vendas</span>
           <span class="infinitepay-receber-valor">…</span>

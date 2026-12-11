@@ -2278,6 +2278,51 @@ input[readonly] {
   cursor: pointer;
 }
 
+/* Saldo e Amanhã num card só, 2 linhas: rótulo à esquerda, valor à direita, fio entre elas.
+   Os botões continuam os mesmos (a sessão e os valores são lidos por eles). */
+.infinitepay-card-duplo {
+  display: flex;
+  flex: 2 1 200px;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--fundo-bloco);
+  border-radius: var(--raio-grande);
+  box-shadow: var(--sombra);
+}
+
+.infinitepay-card-duplo > button {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px var(--espaco-pagina);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.infinitepay-card-duplo > button + button {
+  border-top: 1px solid var(--borda);
+}
+
+.infinitepay-card-duplo .infinitepay-saldo-valor,
+.infinitepay-card-duplo .infinitepay-receber-valor {
+  font-size: var(--fonte-subtitulo);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.infinitepay-blocos:not(.infinitepay-blocos-desktop) .infinitepay-vendas-hoje .infinitepay-receber-valor {
+  font-size: var(--fonte-subtitulo);
+  white-space: nowrap;
+}
+
+.infinitepay-card-duplo .infinitepay-validade {
+  grid-column: 1 / -1;
+}
+
 /* Mini gráfico das vendas dos últimos 7 dias, à direita do bloco Vendas (só desenho) */
 .infinitepay-vendas-hoje {
   position: relative;
@@ -2946,6 +2991,12 @@ input[readonly] {
   }
 
   /* Desktop: o bloco Vendas é estreito, então o gráfico fica de fundo, na parte de baixo e mais apagado */
+  .infinitepay-blocos-desktop > .infinitepay-card-duplo {
+    flex: 0 0 auto;
+    min-width: 200px;
+    padding: 0;
+  }
+
   .infinitepay-blocos-desktop .infinitepay-vendas-hoje {
     overflow: hidden;
   }
