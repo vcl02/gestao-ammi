@@ -240,7 +240,7 @@ ligados.
 
 **Busca:** Ctrl+K (ou a lupa ao lado do olhinho) abre uma caixa que procura em todas as listas dos módulos, sem acento; Enter ou toque abre o módulo, rola até o item e ele pisca.
 
-**Calendário de Contas:** primeira lista do módulo Contas; mostra este mês e os dois seguintes numa faixa arrastável. Dia com conta ganha bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia abaixo (começa em hoje).
+**Calendário de Contas:** lista do módulo Contas logo depois da Previsão; mostra este mês e os dois seguintes numa faixa arrastável. Dia com conta ganha bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia abaixo (começa em hoje).
 
 **Hoje no Início:** abaixo dos 4 cards (celular e desktop), chips arrastáveis com o pago à Isabella hoje e as contas que vencem hoje e amanhã (bolinha verde paga, roxa em aberto, vermelha atrasada). Sem nada, some.
 
@@ -941,6 +941,41 @@ valor final de cada parcela — não há como saber depois se foi repetido ou
 dividido, nem "recalcular" alterando o total.
 
 ---
+
+### Previsão e Simulação De Compra
+
+**Previsão** (primeira lista do módulo, sempre ativa): para esta semana e as 7
+seguintes (domingo a sábado; "Esta Semana", "Próxima Semana", "Semana 20/12"),
+mostra quanto deve **sobrar** (verde) ou **faltar** (vermelho), acumulando de
+uma semana para a outra:
+
+```
+media(dia da semana) = soma das vendas desse dia nas últimas 4 semanas ÷ 4   (dia sem venda = 0)
+inicio               = max(saldo, 0) + todo o A Receber − devido à gerente (se positivo)
+resultado(semana)    = resultado anterior (ou inicio) + vendas_esperadas × 0,85 − contas da semana
+```
+
+- Vendas esperadas = soma das médias dos dias **de amanhã em diante** (hoje não
+  entra: já está em andamento). Base = `venda_base` das vendas do Salário (a
+  mesma do gráfico); os 15% são o salário da gerente.
+- Contas = toda pendência em aberto de Contas (com Cartão, Empréstimo, Roberta e
+  o aluguel já sem o Caixa Casa). As atrasadas entram na primeira semana.
+- Sem saldo (sessão vencida), ele vale zero e a previsão sai menor.
+- É estimativa: não usa a data em que a InfinitePay deposita cada venda.
+
+**Simulação De Compra:** botão *Simular Compra* abre a janela com **Valor Total**
+e **Prazos**: números são dias a partir de hoje (`15 30 45`), e `DD/MM` ou
+`DD/MM/AAAA` são datas (DD/MM que já passou vai para o ano seguinte). Os boletos
+são divididos igual (centavos na última) e cada data e valor pode ser editado.
+
+- Fica **só no aparelho** (`localStorage`, chave `simulacaoCompra`), até
+  Descartar (com Desfazer). Nunca vai para o banco. Uma simulação por vez.
+- Ligada, os boletos ("Compra 1/3", tracejados, etiqueta *Simulação*, sem
+  checkbox) entram nas semanas das Ocorrências, nos cards de Contas, na
+  cobertura e na Previsão. Não entram no sininho, no calendário nem no CSV.
+- A faixa *Simulação · R$ 2.500,00 · 3 Boletos* no topo da Previsão tem a
+  chavinha Ligar/Desligar e Descartar; tocar no texto reabre a janela para editar.
+- Boleto com data que já passou some da simulação.
 
 ### Seleção para soma
 

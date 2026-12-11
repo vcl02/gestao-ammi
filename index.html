@@ -615,6 +615,20 @@
 
       <!-- Listas: ocorrências (por semana), dívidas, semanas fechadas e contas cadastradas -->
       <div class="lista-grupo">
+        <!-- Previsão: sobra ou falta por semana (Saldo + A Receber + vendas esperadas − 15% − contas).
+             Simulação de compra: boletos guardados só no aparelho, com chavinha Ligar/Desligar e Descartar -->
+        <details class="lista contas-previsao-grupo" open>
+          <summary>Previsão</summary>
+          <div id="contas-simulacao-barra" class="contas-simulacao-barra" hidden>
+            <button type="button" id="contas-simulacao-editar" class="contas-simulacao-editar" title="Editar Simulação"><span id="contas-simulacao-resumo"></span></button>
+            <button type="button" id="contas-simulacao-chave" class="contas-simulacao-chave" role="switch" aria-checked="true" aria-label="Simulação Ligada"><span class="contas-simulacao-chave-bolinha" aria-hidden="true"></span></button>
+            <button type="button" id="contas-simulacao-descartar" class="contas-simulacao-descartar">Descartar</button>
+          </div>
+          <ul id="contas-previsao-lista" class="lancamentos contas-previsao-lista"></ul>
+          <p class="contas-previsao-nota">Vendas Pela Média De 4 Semanas, Já Sem Os 15%</p>
+          <button type="button" id="contas-simulacao-novo" class="exportar-mes">Simular Compra</button>
+        </details>
+
         <!-- Calendário: meses numa faixa arrastável, bolinha por dia com conta; tocar/passar o mouse lista as contas do dia -->
         <details class="lista contas-calendario-grupo">
           <summary>Calendário</summary>
@@ -759,6 +773,21 @@
       </div>
       <button type="submit">Confirmar</button>
       <p id="valor-janela-erro" class="erro" hidden></p>
+    </form>
+  </dialog>
+
+  <!-- Simular Compra: Valor Total, prazos (dias ou datas) e os boletos gerados, editáveis. Fica só no aparelho -->
+  <dialog id="contas-simulacao-janela" class="modal-aviso" aria-labelledby="contas-simulacao-titulo">
+    <button type="button" id="contas-simulacao-fechar" class="botao-icone modal-aviso-fechar" aria-label="Cancelar">×</button>
+    <h2 id="contas-simulacao-titulo">Simular Compra</h2>
+    <form id="contas-simulacao-formulario" class="modal-venda-form">
+      <label for="contas-simulacao-valor">Valor Total</label>
+      <input type="text" id="contas-simulacao-valor" inputmode="decimal" placeholder="2.500,00">
+      <label for="contas-simulacao-prazos">Prazos (Dias Ou Datas)</label>
+      <input type="text" id="contas-simulacao-prazos" placeholder="15 30 45">
+      <div id="contas-simulacao-parcelas" class="contas-simulacao-parcelas"></div>
+      <button type="submit">Simular</button>
+      <p id="contas-simulacao-erro" class="erro" hidden></p>
     </form>
   </dialog>
 
