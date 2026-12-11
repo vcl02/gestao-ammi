@@ -244,7 +244,7 @@ ligados.
 
 **Hoje no Início:** abaixo dos 4 cards (celular e desktop), chips arrastáveis com o pago à Isabella hoje e as contas que vencem hoje e amanhã (bolinha verde paga, roxa em aberto, vermelha atrasada). Sem nada, some.
 
-**Variação das vendas:** no bloco Vendas, "+12% Vs Semana Passada" (verde) ou "−8%" (vermelho; no celular só o número) compara os 7 dias fechados até ontem com os 7 anteriores; hoje fica de fora por estar pela metade. Some sem venda na semana anterior e com o olhinho fechado.
+**Variação das vendas:** no bloco Vendas, "+12% Vs 7 Dias Antes" (verde; até 11/12 dizia "Vs Semana Passada", que confundia com a % da janela Vendas) ou "−8%" (vermelho; no celular só o número) compara os 7 dias fechados até ontem com os 7 anteriores; hoje fica de fora por estar pela metade. Some sem venda na semana anterior e com o olhinho fechado.
 
 **Avatar do Fiado:** cada pessoa da lista e da faixa de devedores tem um círculo com as iniciais (primeiro e último nome; com um nome só, as duas primeiras letras), com cor fixa calculada pelo nome.
 
@@ -957,7 +957,9 @@ continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
 - Abrir uma semana mostra cada dia com uma barra proporcional ao **maior dia** da
   janela e o valor. A % contra a média daquele dia da semana (verde acima,
   vermelho abaixo) só aparece na semana atual: nas antigas, a média de agora
-  distorceria. Uma legenda curta explica barra e %. Dia até ontem =
+  distorceria. Os números dizem contra o que comparam, sem legenda: dia "−14% Vs Média",
+  semana atual "+133% Vs Passada", semanas antigas "Vs Anterior"; a dica do mouse
+  dá o detalhe (média em reais, período) e a da barra o maior dia. Dia até ontem =
   vendido (`venda_base` do Salário); hoje = líquido da InfinitePay (ou o
   registrado); depois de hoje = média, marcado *Previsão*.
 - A janela é mais larga que as outras (até 640px) e não rola para o lado.
@@ -965,8 +967,9 @@ continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
 ### Previsão e Simulação De Compra
 
 **Previsão** (sempre ativa): um badge **em cima de cada semana do resumo** de
-Contas (os dois cards e a faixa) mostra quanto deve **sobrar** (*Sobra R$ X*,
-verde) ou **faltar** (*Falta R$ X*, vermelho) ao fim daquela semana (domingo a
+Contas (os dois cards e a faixa) mostra quanto deve **sobrar** (*Previsão +R$ X*,
+verde) ou **faltar** (*Previsão −R$ X*, vermelho; até 11/12 era "Sobra/Falta R$ X", que
+confundia com a etiqueta "−R$ X Da Sobra") ao fim daquela semana (domingo a
 sábado), acumulando de uma semana para a outra. Passar o mouse mostra as vendas
 e contas da semana. Calculada até 15 semanas à frente; semana além disso fica
 sem badge. Até 11/12 era uma lista "Previsão" (trocada a pedido do Victor):
