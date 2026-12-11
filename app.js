@@ -921,6 +921,10 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
 const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
 let telaAtual = null;
+// Última tela e rolagem, salvas no aparelho para reabrir onde parou (ver telaAoAbrir).
+const ULTIMA_TELA_CHAVE = 'ultimaTela';
+const ULTIMA_ROLAGEM_CHAVE = 'ultimaRolagem';
+const TELAS_LEMBRADAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
 
 // Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
 function telaDoEndereco(search) {
@@ -1331,6 +1335,7 @@ const SELETOR_FOLHA = '.painel > form.bloco, .painel > .abas-paineis, .painel > 
 
 function fecharFolhas() {
   document.querySelectorAll('.painel.folha-aberta').forEach((painel) => painel.classList.remove('folha-aberta'));
+  document.querySelectorAll('.folha-cheia').forEach((folha) => folha.classList.remove('folha-cheia'));
   document.documentElement.classList.remove('folha-aberta-na-tela');
 }
 
@@ -1358,12 +1363,16 @@ document.querySelectorAll(SELETOR_FOLHA).forEach((folha) => {
     const descida = Math.max(evento.touches[0].clientY - inicio, 0);
     folha.style.transform = descida ? `translateY(${descida}px)` : '';
   }, { passive: true });
+  // Duas alturas, como nos mapas: puxar para cima abre a tela cheia; puxar para baixo volta
+  // à metade e, da metade, fecha.
   folha.addEventListener('touchend', (evento) => {
     if (inicio === null) return;
     const descida = evento.changedTouches[0].clientY - inicio;
     inicio = null;
     folha.style.transform = '';
-    if (descida > 90) fecharFolhas();
+    if (descida < -50) folha.classList.add('folha-cheia');
+    else if (descida > 90 && folha.classList.contains('folha-cheia')) folha.classList.remove('folha-cheia');
+    else if (descida > 90) fecharFolhas();
   }, { passive: true });
 });
 
@@ -1432,9 +1441,34 @@ LISTAS_AOS_POUCOS.forEach((id) => {
     .observe(lista, { childList: true });
 });
 
+// Ao reabrir o app sem tela no endereço, volta à última tela usada e, quando os dados carregam,
+// à mesma posição de rolagem (se a pessoa ainda não rolou). Fica salvo no aparelho.
+function telaAoAbrir(search) {
+  if (new URLSearchParams(search).has('tela') || modoTestes) return telaDoEndereco(search);
+  const salva = localStorage.getItem(ULTIMA_TELA_CHAVE);
+  return TELAS_LEMBRADAS.includes(salva) ? salva : 'home';
+}
+function voltarRolagemSalva(tela) {
+  let salva = null;
+  try { salva = JSON.parse(localStorage.getItem(ULTIMA_ROLAGEM_CHAVE)); } catch { salva = null; }
+  if (!salva || salva.tela !== tela || !(salva.y > 0)) return;
+  [900, 2200].forEach((espera) => setTimeout(() => {
+    if (telaAtual === tela && window.scrollY < 8) window.scrollTo(0, salva.y);
+  }, espera));
+}
+let rolagemTimer = null;
+window.addEventListener('scroll', () => {
+  clearTimeout(rolagemTimer);
+  rolagemTimer = setTimeout(() => {
+    if (TELAS_LEMBRADAS.includes(telaAtual)) localStorage.setItem(ULTIMA_ROLAGEM_CHAVE, JSON.stringify({ tela: telaAtual, y: Math.round(window.scrollY) }));
+  }, 300);
+}, { passive: true });
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
-  showView(telaDoEndereco(window.location.search));
+  const tela = telaAoAbrir(window.location.search);
+  showView(tela);
+  voltarRolagemSalva(tela);
   if (cookie) salvarCookieInfinitepay(cookie);
 }
 
@@ -1615,6 +1649,7 @@ function consultarInfinitepaySePrecisar() {
 
 function showView(name) {
   telaAtual = name;
+  if (TELAS_LEMBRADAS.includes(name) && !modoTestes) localStorage.setItem(ULTIMA_TELA_CHAVE, name);
   fecharFolhas();
   Object.entries(views).forEach(([key, el]) => {
     el.hidden = key !== name;
@@ -2211,8 +2246,50 @@ function desenharGraficoVendas() {
     variacao.innerHTML = percentual === null ? '' : `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%<span class="vendas-variacao-sufixo"> Vs Semana Passada</span>`;
     grafico.querySelector('.vendas-grafico-area').setAttribute('points', area);
     grafico.querySelector('.vendas-grafico-linha').setAttribute('points', linha);
+    bloco.dataset.vendasDias = JSON.stringify(valores);
   });
 }
+
+// Passar o mouse ou o dedo no gráfico de Vendas mostra o dia e o valor do ponto mais perto.
+const DIAS_SEMANA_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function rotuloDiaGrafico(indice, total, hoje = hojeISO()) {
+  const atras = total - 1 - indice;
+  if (atras === 0) return 'Hoje';
+  if (atras === 1) return 'Ontem';
+  const dia = new Date(`${hoje}T12:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() - atras);
+  return `${DIAS_SEMANA_CURTOS[dia.getUTCDay()]} ${String(dia.getUTCDate()).padStart(2, '0')}`;
+}
+salarioVendasHojeBlocos.forEach((bloco) => {
+  const esconderDica = () => { const dica = bloco.querySelector('.vendas-grafico-dica'); if (dica) dica.hidden = true; };
+  const mostrarDica = (evento) => {
+    const grafico = bloco.querySelector('.vendas-grafico');
+    if (!grafico || grafico.hidden || document.documentElement.classList.contains('valores-ocultos')) return;
+    const caixa = grafico.getBoundingClientRect();
+    if (evento.clientX < caixa.left - 8 || evento.clientX > caixa.right + 8 || evento.clientY < caixa.top - 12 || evento.clientY > caixa.bottom + 12) {
+      esconderDica();
+      return;
+    }
+    let valores = [];
+    try { valores = JSON.parse(bloco.dataset.vendasDias || '[]'); } catch { valores = []; }
+    if (valores.length < 2) return;
+    const indice = Math.round(Math.min(Math.max((evento.clientX - caixa.left) / caixa.width, 0), 1) * (valores.length - 1));
+    let dica = bloco.querySelector('.vendas-grafico-dica');
+    if (!dica) {
+      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-grafico-dica" hidden></span>');
+      dica = bloco.querySelector('.vendas-grafico-dica');
+    }
+    const blocoCaixa = bloco.getBoundingClientRect();
+    dica.textContent = `${rotuloDiaGrafico(indice, valores.length)} · ${formatMoney(valores[indice])}`;
+    dica.style.left = `${caixa.left - blocoCaixa.left + (indice / (valores.length - 1)) * caixa.width}px`;
+    dica.style.top = `${caixa.top - blocoCaixa.top}px`;
+    dica.hidden = false;
+  };
+  bloco.addEventListener('pointermove', mostrarDica);
+  bloco.addEventListener('pointerdown', mostrarDica);
+  bloco.addEventListener('pointerleave', esconderDica);
+  bloco.addEventListener('pointerup', (evento) => { if (evento.pointerType !== 'mouse') setTimeout(esconderDica, 1500); });
+});
 
 // Painel Pagamento: o valor grande é o que está devido agora (negativo = pago adiantado), com
 // quanto já foi pago hoje e o aviso amarelo se a leitura da InfinitePay falhou.
@@ -4511,6 +4588,46 @@ function abrirPreviaModulo(modulo) {
   janela.querySelector('.previa-modulo-corpo').replaceChildren(copia);
   janela.showModal();
 }
+// PC: parar o mouse sobre um card do Início por um instante mostra, logo abaixo dele, o resumo
+// do módulo (como as capas que crescem com prévia nos catálogos de vídeo). Sai do card, some.
+(function ligarPreviaAoPassarMouse() {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let timer = null;
+  let cardAtual = null;
+  const flutuante = document.createElement('div');
+  flutuante.className = 'previa-flutuante';
+  flutuante.hidden = true;
+  document.body.appendChild(flutuante);
+  const esconder = () => {
+    clearTimeout(timer);
+    cardAtual?.classList.remove('card-em-previa');
+    cardAtual = null;
+    flutuante.hidden = true;
+  };
+  document.addEventListener('mouseover', (evento) => {
+    const card = evento.target.closest('.desktop-inicio .inicio-card[data-nav]');
+    if (card === cardAtual) return;
+    esconder();
+    if (!card) return;
+    cardAtual = card;
+    timer = setTimeout(() => {
+      const resumo = document.querySelector(`#${VIEW_POR_MODULO[card.dataset.nav]} .saldo-bloco`);
+      if (!resumo || document.documentElement.classList.contains('valores-ocultos')) return;
+      const copia = resumo.cloneNode(true);
+      copia.querySelectorAll('[id]').forEach((elemento) => elemento.removeAttribute('id'));
+      flutuante.replaceChildren(copia);
+      const caixa = card.getBoundingClientRect();
+      flutuante.style.left = `${caixa.left}px`;
+      flutuante.style.width = `${caixa.width}px`;
+      flutuante.style.top = `${caixa.bottom + 8}px`;
+      card.classList.add('card-em-previa');
+      flutuante.hidden = false;
+    }, 700);
+  });
+  window.addEventListener('scroll', esconder, { passive: true });
+  document.addEventListener('pointerdown', esconder);
+})();
+
 (function ligarToqueLongoNosCards() {
   let timer = null;
   let segurou = false;
@@ -5003,8 +5120,18 @@ function exibirSaldoInfinitepay(resposta) {
 }
 
 // Chama a Edge Function; erros de rede ou de deploy viram o estado "erro".
+// Barrinha fina no topo da tela enquanto alguma consulta à InfinitePay está em andamento (não trava nada).
+let consultasInfinitepayEmAndamento = 0;
+function marcarConsultaInfinitepay(delta) {
+  consultasInfinitepayEmAndamento = Math.max(consultasInfinitepayEmAndamento + delta, 0);
+  document.documentElement.classList.toggle('atualizando', consultasInfinitepayEmAndamento > 0);
+}
+
 async function chamarInfinitepay(corpo) {
-  const { data, error } = await supabase.functions.invoke(INFINITEPAY_FUNCAO, { body: corpo });
+  marcarConsultaInfinitepay(1);
+  const { data, error } = await supabase.functions.invoke(INFINITEPAY_FUNCAO, { body: corpo })
+    .catch((erro) => ({ data: null, error: erro }))
+    .finally(() => marcarConsultaInfinitepay(-1));
   if (error) console.warn('InfinitePay:', error);
   const resposta = error ? { estado: 'erro' } : data;
   registrarLimiteInfinitepay(resposta);
@@ -6262,6 +6389,11 @@ function executarTestes() {
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));
+  teste('Vendas — rótulo do dia no gráfico', () => {
+    igual(rotuloDiaGrafico(6, 7, '2026-12-11'), 'Hoje');
+    igual(rotuloDiaGrafico(5, 7, '2026-12-11'), 'Ontem');
+    igual(rotuloDiaGrafico(0, 7, '2026-12-11'), 'Sáb 05');
+  });
   teste('Telas vazias — frase do contexto, a mesma o dia todo', () => {
     const manha = new Date(2026, 11, 11, 8);
     const noite = new Date(2026, 11, 11, 22);
