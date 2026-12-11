@@ -942,6 +942,18 @@ dividido, nem "recalcular" alterando o total.
 
 ---
 
+### Detalhamento De Vendas
+
+Tocar no bloco **Vendas** do topo (com a sessão em dia; com a sessão vencida ele
+continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
+
+- **Média Das Últimas 4 Semanas** por dia da semana (Dom a Sáb), a mesma da
+  Previsão de Contas.
+- **Semanas** de domingo a sábado, das 3 à frente até 8 para trás (mais nova em
+  cima; Esta Semana aberta). Cada uma abre com o valor de cada dia. Dia até
+  ontem = vendido (`venda_base` do Salário); hoje = líquido da InfinitePay
+  (ou o registrado); depois de hoje = média, com a etiqueta *Previsão*.
+
 ### Previsão e Simulação De Compra
 
 **Previsão** (sempre ativa): um badge **em cima de cada semana do resumo** de

@@ -4445,6 +4445,59 @@ contasSimulacaoFormularioElemento.addEventListener('submit', (e) => {
   guardarSimulacaoCompra({ ligada: true, parcelas: parcelas.sort((a, b) => a.data.localeCompare(b.data)) });
 });
 
+// Detalhamento de vendas (toque no bloco Vendas do topo): semanas passadas com o vendido de cada dia e
+// semanas à frente com a previsão (média do mesmo dia da semana nas últimas 4 semanas). Só leitura.
+const vendasDetalheJanelaElemento = document.getElementById('vendas-detalhe-janela');
+
+// Monta as semanas (domingo a sábado) de `passadas` semanas atrás até `futuras` à frente, da mais nova
+// para a mais antiga. Dia até hoje usa o vendido (hoje, o líquido da InfinitePay quando já chegou); depois de hoje, a média.
+function semanasDetalheVendas(vendas, hoje, liquidoHoje, medias, passadas = 8, futuras = 3) {
+  const porDia = new Map();
+  vendas.forEach((venda) => porDia.set(venda.data, round2((porDia.get(venda.data) || 0) + Number(venda.venda_base || 0))));
+  const domingoAtual = domingoDaSemanaISO(hoje);
+  const semanas = [];
+  for (let passo = futuras; passo >= -passadas; passo -= 1) {
+    const domingo = somarDiasISO(domingoAtual, passo * 7);
+    const dias = [];
+    for (let i = 0; i < 7; i += 1) {
+      const data = somarDiasISO(domingo, i);
+      const previsto = data > hoje;
+      const valor = previsto ? medias[i] : data === hoje && liquidoHoje !== null ? liquidoHoje : (porDia.get(data) || 0);
+      dias.push({ data, valor: round2(valor), previsto });
+    }
+    semanas.push({ domingo, passo, dias, total: round2(dias.reduce((total, dia) => total + dia.valor, 0)) });
+  }
+  return semanas;
+}
+
+// Abre a janela Vendas com a média por dia da semana e as semanas (previstas em cima, antigas embaixo).
+function abrirDetalhamentoVendas() {
+  const hoje = hojeISO();
+  const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
+  const medias = mediaVendasPorDiaDaSemana(salarioVendasHistoricas, hoje);
+  document.getElementById('vendas-detalhe-medias').innerHTML = medias.map((media, indice) => `
+    <span class="vendas-detalhe-media"><span>${DIAS_SEMANA_CURTOS[indice]}</span><strong class="vendas-detalhe-valor">${formatMoney(media)}</strong></span>`).join('');
+  const rotulo = (passo, domingo) => (passo === 0 ? 'Esta Semana' : passo === 1 ? 'Próxima Semana' : passo === -1 ? 'Semana Passada' : `Semana ${formatDataBR(domingo).slice(0, 5)}`);
+  document.getElementById('vendas-detalhe-semanas').innerHTML = semanasDetalheVendas(salarioVendasHistoricas, hoje, liquidoHoje, medias).map((semana) => {
+    const prevista = semana.passo > 0;
+    const diasHtml = semana.dias.map((dia) => `
+      <li class="vendas-detalhe-dia${dia.previsto ? ' vendas-detalhe-previsto' : ''}${dia.data === hoje ? ' vendas-detalhe-hoje' : ''}">
+        <span>${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}${dia.previsto ? ' <span class="tag-simulacao">Previsão</span>' : ''}</span>
+        <span class="vendas-detalhe-valor">${formatMoney(dia.valor)}</span>
+      </li>`).join('');
+    return `
+      <li>
+        <details class="vendas-detalhe-semana"${semana.passo === 0 ? ' open' : ''}>
+          <summary><span>${rotulo(semana.passo, semana.domingo)}${prevista ? ' <span class="tag-simulacao">Previsão</span>' : ''}</span><span class="vendas-detalhe-valor">${formatMoney(semana.total)}</span></summary>
+          <ul>${diasHtml}</ul>
+        </details>
+      </li>`;
+  }).join('');
+  vendasDetalheJanelaElemento.showModal();
+}
+
+document.getElementById('vendas-detalhe-fechar').addEventListener('click', () => vendasDetalheJanelaElemento.close());
+
 // ===================== FIADO =====================
 
 const fiadoTotalElemento = document.getElementById('fiado-total');
@@ -5568,9 +5621,12 @@ function exibirSaldoInfinitepay(resposta) {
     botao.querySelector('.infinitepay-saldo-valor').textContent = texto;
     botao.classList.toggle('infinitepay-saldo-alerta', alerta);
   });
+  infinitepaySessaoPrecisaTrocaAgora = precisaTroca;
   infinitepaySessaoBotoes.forEach((botao) => {
-    botao.disabled = !precisaTroca;
-    botao.title = precisaTroca ? 'Toque para atualizar a sessão InfinitePay' : botao.dataset.titulo;
+    // O bloco Vendas fica sempre clicável: com a sessão em dia, abre o detalhamento das vendas.
+    const vendas = botao.classList.contains('infinitepay-vendas-hoje');
+    botao.disabled = !precisaTroca && !vendas;
+    botao.title = precisaTroca ? 'Toque para atualizar a sessão InfinitePay' : vendas ? 'Ver Vendas' : botao.dataset.titulo;
   });
   exibirAReceberInfinitepay(aReceberDaResposta(resposta));
   atualizarAbatimentoInfinitepayContasPagar();
@@ -5609,8 +5665,13 @@ async function carregarSaldoInfinitepay() {
   return resposta;
 }
 
+let infinitepaySessaoPrecisaTrocaAgora = false;
 infinitepaySessaoBotoes.forEach((botao) => {
   botao.addEventListener('click', () => {
+    if (!infinitepaySessaoPrecisaTrocaAgora && botao.classList.contains('infinitepay-vendas-hoje')) {
+      abrirDetalhamentoVendas();
+      return;
+    }
     infinitepayFormularioErroElemento.hidden = true;
     infinitepayJanelaElemento.showModal();
   });
@@ -6398,6 +6459,10 @@ function executarTestes() {
     igualJson(semanas[0], { domingo: '2026-12-06', vendas: 100, contas: 50, resultado: 85 });
     // Próxima: seg–sáb (600) → 85 + 510 − 600 = −5 (falta).
     igualJson(semanas[1], { domingo: '2026-12-13', vendas: 600, contas: 600, resultado: -5 });
+    // Detalhamento: hoje usa o líquido da InfinitePay, dia depois de hoje usa a média.
+    const detalhe = semanasDetalheVendas([{ data: '2026-12-10', venda_base: 70 }], '2026-12-11', 300, medias, 1, 1);
+    igualJson(detalhe.map((semana) => semana.passo), [1, 0, -1]);
+    igualJson(detalhe[1].dias.slice(4).map((dia) => [dia.valor, dia.previsto]), [[70, false], [300, false], [100, true]]);
     // O badge de uma semana do resumo é achado pelo domingo dela.
     igual(domingoDaSemanaISO('2026-12-11'), '2026-12-06');
   });
