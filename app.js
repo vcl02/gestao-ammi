@@ -1201,6 +1201,49 @@ function atualizarHojeInicio() {
   });
 }
 
+// Exportar Mês (CSV): baixa as linhas do mês atual de Salário ou Contas (separador ";" e vírgula decimal,
+// que o Excel em português abre direto).
+let salarioLancamentosTodos = [];
+
+function csvDoMes(linhas) {
+  const aspas = (texto) => `"${String(texto).replace(/"/g, '""')}"`;
+  return '﻿' + linhas.map((linha) => linha.map(aspas).join(';')).join('\r\n');
+}
+
+function linhasSalarioDoMes(lancamentos, hoje) {
+  const mes = hoje.slice(0, 7);
+  return [['Data', 'Tipo', 'Descrição', 'Valor']].concat(
+    [...lancamentos]
+      .filter((lancamento) => lancamento.data.startsWith(mes))
+      .sort((a, b) => a.data.localeCompare(b.data))
+      .map((lancamento) => [formatDataBR(lancamento.data), lancamento.tipo, lancamento.descricao ?? '', String(lancamento.valor).replace('.', ',')]));
+}
+
+function linhasContasDoMes(porDia, hoje) {
+  const mes = hoje.slice(0, 7);
+  const linhas = [['Data', 'Conta', 'Situação', 'Valor']];
+  [...porDia.keys()].filter((data) => data.startsWith(mes)).sort().forEach((data) => {
+    porDia.get(data).forEach((conta) => linhas.push([formatDataBR(data), conta.nome, conta.situacao, String(conta.valor).replace('.', ',')]));
+  });
+  return linhas;
+}
+
+function baixarCsv(nome, linhas) {
+  const url = URL.createObjectURL(new Blob([csvDoMes(linhas)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nome;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+document.querySelectorAll('.exportar-mes').forEach((botao) => botao.addEventListener('click', () => {
+  const hoje = hojeISO();
+  const linhas = botao.dataset.exportar === 'salario' ? linhasSalarioDoMes(salarioLancamentosTodos, hoje) : linhasContasDoMes(contasCalendarioPorDia, hoje);
+  baixarCsv(`${botao.dataset.exportar}-${hoje.slice(0, 7)}.csv`, linhas);
+  mostrarAviso('Exportado');
+}));
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
@@ -2190,6 +2233,7 @@ async function carregarSalario() {
   salarioDevolvidoHoje = totalPagoNoDia(lancamentos, hojeISO(), 'devolucao');
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
 
+  salarioLancamentosTodos = lancamentos;
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
   desenharGraficoVendas();
   renderizarSalarioDias(salarioPorDia(lancamentos), hojeISO());
@@ -5374,6 +5418,15 @@ function executarTestes() {
     igual(iniciaisFiado('Samara Ligia'), 'SL');
     igual(iniciaisFiado('Bruna'), 'BR');
     igual(corAvatarFiado('Bruna'), corAvatarFiado(' bruna '));
+  });
+
+  teste('Exportar Mês — CSV só do mês atual, com ; e vírgula decimal', () => {
+    const linhas = linhasSalarioDoMes([
+      { data: '2026-12-02', tipo: 'venda', descricao: 'Venda "x"', valor: 10.5 },
+      { data: '2026-11-30', tipo: 'venda', descricao: 'Antiga', valor: 1 },
+    ], '2026-12-10');
+    igual(linhas.length, 2);
+    igual(csvDoMes(linhas).split('\r\n')[1], '"02/12/2026";"venda";"Venda ""x""";"10,5"');
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {

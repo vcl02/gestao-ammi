@@ -1099,6 +1099,20 @@ button[type="submit"]:disabled {
   font-size: 0.55rem;
 }
 
+/* Exportar Mês: botão discreto no fim do módulo */
+.exportar-mes {
+  display: block;
+  margin: 16px auto 0;
+  padding: 8px 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
