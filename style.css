@@ -4235,3 +4235,8 @@ textarea {
 .lancamentos > .item-filtrado {
   display: none;
 }
+
+/* Blocos da InfinitePay ficam desabilitados quando a sessão está ok: cursor normal, não o de proibido */
+.infinitepay-sessao-botao:disabled {
+  cursor: default;
+}
