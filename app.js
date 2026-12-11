@@ -3676,13 +3676,18 @@ async function carregarContasPagar() {
     }
   }
 
-  // Primeiro dia (domingo) da semana da data, em DD/MM, para a dica "A Partir De" das semanas futuras.
+  // Primeiro dia (domingo) da semana da data, em DD/MM/AAAA.
   function inicioSemanaBR(isoData) {
     const [ano, mes, dia] = isoData.split('-').map(Number);
     const domingo = new Date(ano, mes - 1, dia - new Date(ano, mes - 1, dia).getDay());
-    return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}`;
+    return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}/${domingo.getFullYear()}`;
   }
-  const dicaSemana = (semana) => (semana.saltos > 0 ? `${rotuloDistanciaSemana(semana.saltos)} (A Partir De ${inicioSemanaBR(semana.dataRef)})` : '');
+  // Semanas a partir de 2 à frente aparecem pela data ("Semana Do 28/12/2026"); a distância
+  // ("Em 3 Semanas") fica na dica ao passar o mouse. Esta Semana e Próxima Semana seguem com o nome.
+  // No celular, sem o ano (mais curto): "Semana Do 28/12".
+  const celular = window.matchMedia('(max-width: 899.98px)').matches;
+  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Do ${celular ? inicioSemanaBR(semana.dataRef).slice(0, 5) : inicioSemanaBR(semana.dataRef)}` : rotuloDistanciaSemana(semana.saltos));
+  const dicaSemana = (semana) => (semana.saltos >= 2 ? rotuloDistanciaSemana(semana.saltos) : semana.saltos === 1 ? `A Partir De ${inicioSemanaBR(semana.dataRef)}` : '');
 
   function rotuloDistanciaSemana(saltos) {
     if (saltos === 0) return 'Esta Semana';
@@ -3701,9 +3706,9 @@ async function carregarContasPagar() {
   contasPagarTotalSegundoCard = round2(proximaSemana.total);
   atualizarAbatimentoInfinitepayContasPagar();
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
-    ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos)}`
-    : rotuloDistanciaSemana(semanaAtual.saltos);
-  contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
+    ? `Atrasadas + ${rotuloSemana(semanaAtual)}`
+    : rotuloSemana(semanaAtual);
+  contasPagarRotuloProximaSemanaElemento.textContent = rotuloSemana(proximaSemana);
   contasPagarRotuloSemanaAtualElemento.title = dicaSemana(semanaAtual);
   contasPagarRotuloProximaSemanaElemento.title = dicaSemana(proximaSemana);
 
@@ -3717,7 +3722,7 @@ async function carregarContasPagar() {
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
-  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloDistanciaSemana(semana.saltos), dica: dicaSemana(semana) }));
+  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloSemana(semana), dica: dicaSemana(semana) }));
   renderizarSemanasExtrasContasPagar();
 
   const anoHoje = semanaAtual.ano;
@@ -4758,6 +4763,52 @@ function abrirPreviaModulo(modulo) {
   janela.querySelector('.previa-modulo-corpo').replaceChildren(copia);
   janela.showModal();
 }
+// PC: parar o mouse sobre um card do Início por um instante mostra, logo abaixo dele, o resumo
+// do módulo (como as capas que crescem com prévia nos catálogos de vídeo). Sai do card, some.
+(function ligarPreviaAoPassarMouse() {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let timer = null;
+  let cardAtual = null;
+  const flutuante = document.createElement('div');
+  flutuante.className = 'previa-flutuante';
+  flutuante.hidden = true;
+  document.body.appendChild(flutuante);
+  const esconder = () => {
+    clearTimeout(timer);
+    cardAtual?.classList.remove('card-em-previa');
+    cardAtual = null;
+    flutuante.hidden = true;
+  };
+  document.addEventListener('mouseover', (evento) => {
+    const card = evento.target.closest('.desktop-inicio .inicio-card[data-nav]');
+    if (card === cardAtual) return;
+    esconder();
+    if (!card) return;
+    cardAtual = card;
+    timer = setTimeout(() => {
+      const resumo = document.querySelector(`#${VIEW_POR_MODULO[card.dataset.nav]} .saldo-bloco`);
+      if (!resumo || document.documentElement.classList.contains('valores-ocultos')) return;
+      const copia = resumo.cloneNode(true);
+      copia.querySelectorAll('[id]').forEach((elemento) => elemento.removeAttribute('id'));
+      flutuante.replaceChildren(copia);
+      const caixa = card.getBoundingClientRect();
+      flutuante.style.left = `${caixa.left}px`;
+      flutuante.style.width = `${caixa.width}px`;
+      flutuante.style.top = `${caixa.bottom + 8}px`;
+      card.classList.add('card-em-previa');
+      flutuante.hidden = false;
+      // Sem espaço embaixo: abre em cima do card; nunca sai da tela.
+      const altura = flutuante.offsetHeight;
+      let topo = caixa.bottom + 8;
+      if (topo + altura > window.innerHeight - 8) topo = caixa.top - altura - 8;
+      flutuante.style.top = `${Math.max(8, Math.min(topo, window.innerHeight - altura - 8))}px`;
+    }, 700);
+  });
+  window.addEventListener('scroll', esconder, { passive: true });
+  window.addEventListener('scroll', () => { vendasGraficoDica.hidden = true; }, { passive: true });
+  document.addEventListener('pointerdown', esconder);
+})();
+
 (function ligarToqueLongoNosCards() {
   let timer = null;
   let segurou = false;

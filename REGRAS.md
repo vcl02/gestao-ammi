@@ -155,7 +155,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: **espelho do número em destaque do módulo** (a primeira semana ainda
   não coberta, já com Saldo, A Receber e sobra descontados), com o rótulo dessa
-  semana no título (ex.: "Contas Próxima Semana", "Contas Em 3 Semanas"; desde
+  semana no título (ex.: "Contas Próxima Semana", "Contas Semana Do 28/12/2026"; desde
   10/12/2026, a pedido do Victor, para o Início bater sempre com o módulo); com
   todas as semanas cobertas, título "Contas" e
   valor "Tudo Coberto"; Salário: devido). Ao entrar, as listas de Fiado (Pessoas),
@@ -163,7 +163,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
-  (até 26, "Em N Semanas") lado a lado, numa faixa que se arrasta (ver
+  (até 26, "Semana Do DD/MM/AAAA" no PC e "Semana Do DD/MM" no celular, com "Em N Semanas" na dica do mouse) lado a lado, numa faixa que se arrasta (ver
   *Faixa arrastável do resumo*). A sobra
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
@@ -293,6 +293,8 @@ ligados.
 **Atalhos do formulário do Salário:** pílulas "↻ <Descrição> · R$ X" (Repetir) (preenche com o último desconto manual) e "Limpar" (esvazia valor e descrição, data volta para hoje). Tudo que é clicável mostra a mãozinha; desabilitado mostra o cursor de proibido.
 
 **Ícone, tema, filtros e odômetro:** o número de pendências do sino aparece também no ícone do app instalado (Android/PC; no iPhone só se o app tiver notificações permitidas). Sem escolha na chavinha, o tema segue o claro/escuro do sistema; tocar na chavinha salva a escolha no aparelho. Listas de lançamentos do Caixa Casa e do Salário têm pílulas Hoje, 7 Dias, Mês e Tudo (pela data do item). Números dos cards e dos blocos da InfinitePay rolam dígito a dígito (odômetro) quando mudam.
+
+**Prévia ao passar o mouse (PC):** parar o mouse num card do Início mostra, logo abaixo (ou acima, se não couber), o resumo do módulo; segurar o clique continua abrindo a prévia grande.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
