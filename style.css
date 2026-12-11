@@ -4205,7 +4205,7 @@ textarea {
 .filtro-periodo {
   display: flex;
   gap: 6px;
-  margin: 0 0 var(--espaco-item);
+  margin: 12px 0 14px;
   overflow-x: auto;
   scrollbar-width: none;
 }

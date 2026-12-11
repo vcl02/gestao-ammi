@@ -296,6 +296,8 @@ ligados.
 
 **Prévia ao passar o mouse (PC):** parar o mouse num card do Início mostra, logo abaixo (ou acima, se não couber), o resumo do módulo; segurar o clique continua abrindo a prévia grande.
 
+**Resumo do Caixa Casa:** com Após Aluguel igual ao Total (sem aluguel aberto ou caixa zerado/negativo), só o Total aparece. Diferentes, os dois aparecem: Após Aluguel grande à esquerda (o destaque, copiado pelo card do Início) e o Total menor à direita. A etiqueta "−R$ X Do Aluguel" saiu.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
