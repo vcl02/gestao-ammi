@@ -264,7 +264,7 @@ ligados.
 
 **Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
 
-**Fiado, pessoas zeradas:** na lista de pessoas, quem não deve nada vai para o fim (mantendo a ordem entre si), com fonte menor e mais apagado.
+**Fiado, pessoas zeradas:** na lista de pessoas, quem tem saldo (devendo ou com crédito) vem primeiro, do maior valor para o menor; os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").

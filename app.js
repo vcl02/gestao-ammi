@@ -3811,9 +3811,9 @@ async function carregarFiado() {
 
   let totalGeral = 0;
 
-  // Quem está zerado vai para o fim da lista (na mesma ordem de antes), com fonte menor.
-  const devendo = (nome) => (saldosPorPessoa.get(chavePessoaFiado(nome)) ?? 0) > 0.005;
-  const pessoasNaLista = [...pessoas.filter(devendo), ...pessoas.filter((nome) => !devendo(nome))];
+  // Ordem da lista: quem tem saldo (devendo ou com crédito) primeiro, do maior valor para o menor;
+  // os zerados no fim, em ordem alfabética e com fonte menor.
+  const pessoasNaLista = ordenarPessoasFiado(pessoas, (nome) => saldosPorPessoa.get(chavePessoaFiado(nome)) ?? 0);
 
   fiadoListaPessoasElemento.innerHTML = pessoasNaLista.map((nome) => {
     const chave = chavePessoaFiado(nome);
@@ -3845,7 +3845,7 @@ async function carregarFiado() {
       }).join('');
 
     return `
-      <li class="semana-grupo${saldoPessoa > 0.005 ? '' : ' fiado-pessoa-zerada'}">
+      <li class="semana-grupo${Math.abs(saldoPessoa) < 0.005 ? ' fiado-pessoa-zerada' : ''}">
         <details class="fiado-pessoa-details">
           <summary class="fiado-pessoa-summary">
             ${avatarFiado(nome)}<span class="fiado-pessoa-nome">${nome}</span>
@@ -3885,6 +3885,15 @@ function devedoresFiadoOrdenados(pessoas) {
   return pessoas
     .filter((pessoa) => pessoa.saldo > 0)
     .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+// Lista de pessoas do Fiado: com saldo (positivo ou negativo) primeiro, do maior para o menor;
+// zerados no fim, em ordem alfabética.
+function ordenarPessoasFiado(pessoas, saldoDe) {
+  const zerado = (nome) => Math.abs(saldoDe(nome)) < 0.005;
+  const comSaldo = pessoas.filter((nome) => !zerado(nome)).sort((a, b) => saldoDe(b) - saldoDe(a));
+  const zerados = pessoas.filter(zerado).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return [...comSaldo, ...zerados];
 }
 
 // Avatar do Fiado: iniciais (primeiro e último nome) num círculo com cor fixa por nome (mesma pessoa, mesma cor).
@@ -5610,6 +5619,11 @@ function executarTestes() {
     igual(telaVizinha('salario', 1), null);
     igual(telaVizinha('fiado', -1), 'home');
     igual(telaVizinha('contas-pagar', 1), 'salario');
+  });
+
+  teste('Fiado — lista com saldo do maior para o menor e zerados no fim em ordem alfabética', () => {
+    const saldos = { Bruna: 0, Ana: 0, Rose: 50, Thais: -10, Simone: 120 };
+    igualJson(ordenarPessoasFiado(Object.keys(saldos), (nome) => saldos[nome]), ['Simone', 'Rose', 'Thais', 'Ana', 'Bruna']);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
