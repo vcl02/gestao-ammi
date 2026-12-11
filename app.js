@@ -2343,11 +2343,14 @@ function exibirListaSalario(lancamentos) {
     const sinal = troca ? '' : (positivo ? '+ ' : '- ');
     const desc = troca ? 'Troca'
       : l.tipo === 'venda'
-        ? (l.descricao || `Comissão (venda de ${formatMoney(l.venda_base)})`)
+        ? (l.descricao || `Comissão · Venda ${formatMoney(l.venda_base)}`)
         : (l.descricao || (l.tipo === 'devolucao' ? 'Devolução' : 'Pagamento'));
-    // Pix recebido da gerente: alterna entre Devolução (soma ao devido) e Troca (não mexe).
+    // Pix recebido da gerente: seletor Devolução (soma ao devido) | Troca (não mexe), com o atual marcado.
     const alternar = podeAlternarTroca(l, hojeISO())
-      ? `<button type="button" class="salario-troca-botao" data-id="${l.id}" data-tipo="${troca ? 'devolucao' : 'troca'}">${troca ? 'É Devolução' : 'É Troca'}</button>`
+      ? `<span class="salario-troca-alternador" role="group" aria-label="Tipo Do Pix">${[['devolucao', 'Devolução'], ['troca', 'Troca']].map(([tipo, rotulo]) => {
+        const ativo = (tipo === 'troca') === troca;
+        return `<button type="button" class="salario-troca-botao${ativo ? ' ativo' : ''}" data-id="${l.id}" data-tipo="${tipo}"${ativo ? ' disabled aria-pressed="true"' : ' aria-pressed="false"'}>${rotulo}</button>`;
+      }).join('')}</span>`
       : '';
     return `
       <li class="lancamento-item">

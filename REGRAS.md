@@ -266,6 +266,8 @@ ligados.
 
 **Fiado, pessoas zeradas:** na lista de pessoas, quem tem saldo (devendo ou com crédito) vem primeiro, do maior valor para o menor; os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
 
+**Rótulos do Salário:** comissão sem descrição aparece como "Comissão · Venda R$ X".
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
@@ -693,10 +695,10 @@ Salário com a InfinitePay (uma sincronização por vez):
   pagamento a mais (saldo negativo) volta a zero quando ela devolve. Os
   recebidos antes disso continuam ignorados.
 - **Troca:** quando o Pix dela é troca de dinheiro (ela passa um Pix à loja em
-  troca de dinheiro vivo, ou repassa algo recebido na conta dela), o botão
-  *É Troca* da lista muda o lançamento para `tipo = troca` (migration 034):
-  aparece como *Troca*, sem sinal, e não entra no devido. *É Devolução* volta
-  atrás. O botão só aparece até 7 dias depois da data do Pix; depois a escolha
+  troca de dinheiro vivo, ou repassa algo recebido na conta dela), o seletor
+  *Devolução | Troca* da lista (o atual fica marcado em roxo) muda o lançamento
+  para `tipo = troca` (migration 034): aparece como *Troca*, sem sinal, e não
+  entra no devido. Tocar em *Devolução* volta atrás. O seletor só aparece até 7 dias depois da data do Pix; depois a escolha
   fica travada. Só para Pix recebidos dela (origem `pix:`); a sincronização não desfaz
   a escolha, porque só grava Pix que ainda não estão na tabela (decisão de
   08/12/2026).

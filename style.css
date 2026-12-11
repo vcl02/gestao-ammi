@@ -2059,21 +2059,34 @@ input[readonly] {
   color: var(--perigo);
 }
 
-/* Salário: alterna um Pix da gerente entre Devolução e Troca */
-.salario-troca-botao {
+/* Salário: seletor Devolução | Troca no Pix recebido da gerente; o atual fica marcado */
+.salario-troca-alternador {
+  display: inline-flex;
   flex-shrink: 0;
+  padding: 2px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+}
+
+.salario-troca-botao {
   font-family: inherit;
   font-size: var(--fonte-pequena);
-  color: var(--primaria-clara);
+  color: var(--texto-suave);
   background: none;
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-pequeno);
-  padding: 4px 8px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  padding: 3px 10px;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.salario-troca-botao:disabled {
+.salario-troca-botao.ativo {
+  color: var(--texto-sobre-primaria);
+  background: var(--primaria);
+  cursor: default;
+}
+
+.salario-troca-botao:disabled:not(.ativo) {
   opacity: 0.45;
   cursor: not-allowed;
 }
