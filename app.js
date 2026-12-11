@@ -2414,10 +2414,20 @@ salarioVendasHojeBlocos.forEach((bloco) => {
     vendasGraficoDica.style.left = `${Math.min(Math.max(x, metade + 8), window.innerWidth - metade - 8)}px`;
     vendasGraficoDica.style.top = `${bloco.getBoundingClientRect().bottom + 6}px`;
   };
-  bloco.addEventListener('pointermove', mostrarDica);
-  bloco.addEventListener('pointerdown', mostrarDica);
-  bloco.addEventListener('pointerleave', esconderDica);
-  bloco.addEventListener('pointerup', (evento) => { if (evento.pointerType !== 'mouse') setTimeout(esconderDica, 1500); });
+  // O bloco é um botão quase sempre desabilitado (só clica com erro na sessão), e botão desabilitado
+  // não recebe eventos de mouse. Por isso o movimento é lido na página e conferido pela posição.
+  let dentro = false;
+  const conferir = (evento) => {
+    if (!bloco.offsetParent) return;
+    const caixa = bloco.getBoundingClientRect();
+    const agoraDentro = evento.clientX >= caixa.left && evento.clientX <= caixa.right && evento.clientY >= caixa.top && evento.clientY <= caixa.bottom;
+    if (agoraDentro) mostrarDica(evento);
+    else if (dentro) esconderDica();
+    dentro = agoraDentro;
+  };
+  document.addEventListener('pointermove', conferir, { passive: true });
+  document.addEventListener('pointerdown', conferir, { passive: true });
+  document.addEventListener('pointerup', (evento) => { if (dentro && evento.pointerType !== 'mouse') setTimeout(esconderDica, 1500); });
 });
 
 // Painel Pagamento: o valor grande é o que está devido agora (negativo = pago adiantado), com
