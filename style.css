@@ -3679,3 +3679,99 @@ body {
     font-size: var(--fonte-base);
   }
 }
+
+/* Celular: formulário como folha que sobe de baixo (botão + no canto, acima da barra de abas) */
+.novo-lancamento-botao {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .novo-lancamento-botao {
+    position: fixed;
+    right: 18px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 21;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background: var(--primaria);
+    color: var(--texto-sobre-primaria);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--primaria) 45%, transparent);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease;
+  }
+
+  .novo-lancamento-botao:active {
+    transform: scale(0.92);
+  }
+
+  .painel > form.bloco,
+  .painel > .abas-paineis,
+  .painel > .salario-formularios {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    max-height: 88vh;
+    margin: 0;
+    padding: 28px var(--espaco-pagina) calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: none;
+    border-radius: 22px 22px 0 0;
+    background: var(--fundo-bloco);
+    box-shadow: var(--sombra-flutuante);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
+  }
+
+  /* Pegador no topo da folha (puxar para baixo fecha) */
+  .painel > form.bloco::before,
+  .painel > .abas-paineis::before,
+  .painel > .salario-formularios::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--borda);
+    transform: translateX(-50%);
+  }
+
+  .painel.folha-aberta > form.bloco,
+  .painel.folha-aberta > .abas-paineis,
+  .painel.folha-aberta > .salario-formularios {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  }
+
+  /* Fundo escurecido atrás da folha (tocar fecha) */
+  .painel.folha-aberta::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: var(--fundo-sobreposicao);
+    animation: folha-fundo 0.25s ease;
+  }
+
+  @keyframes folha-fundo {
+    from { opacity: 0; }
+  }
+
+  .salario-formularios > form.bloco {
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+}

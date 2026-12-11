@@ -280,6 +280,8 @@ ligados.
 
 **Barra de abas do celular:** fixa no pé da tela (vidro fosco), com Início, Fiado, Caixa Casa, Contas e Salário; a aba da tela atual fica roxa. No desktop as abas seguem no cabeçalho. O título do módulo no celular começa grande e encolhe ao rolar.
 
+**Formulário em folha (celular):** o botão + no canto abre o formulário do módulo subindo de baixo; fecha tocando fora, puxando para baixo, ao salvar ou ao trocar de tela. No PC o formulário continua fixo à direita.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
