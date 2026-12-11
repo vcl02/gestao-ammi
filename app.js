@@ -3694,10 +3694,10 @@ async function carregarContasPagar() {
     const domingo = new Date(ano, mes - 1, dia - new Date(ano, mes - 1, dia).getDay());
     return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}/${domingo.getFullYear()}`;
   }
-  // Semanas a partir de 2 à frente aparecem pela data ("Semana Dia 28/12"); a distância
+  // Semanas a partir de 2 à frente aparecem pela data ("Semana 28/12"); a distância
   // ("Em 3 Semanas") fica na dica ao passar o mouse. Esta Semana e Próxima Semana seguem com o nome.
-  // Sem o ano, no celular e no PC: "Semana Dia 28/12" (regra do Victor).
-  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Dia ${inicioSemanaBR(semana.dataRef).slice(0, 5)}` : rotuloDistanciaSemana(semana.saltos));
+  // Sem o ano, no celular e no PC: "Semana 28/12" (regra do Victor).
+  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana ${inicioSemanaBR(semana.dataRef).slice(0, 5)}` : rotuloDistanciaSemana(semana.saltos));
   const dicaSemana = (semana) => (semana.saltos >= 2 ? rotuloDistanciaSemana(semana.saltos) : semana.saltos === 1 ? `A Partir De ${inicioSemanaBR(semana.dataRef)}` : '');
 
   function rotuloDistanciaSemana(saltos) {
