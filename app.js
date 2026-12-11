@@ -1201,6 +1201,49 @@ function atualizarHojeInicio() {
   });
 }
 
+// Exportar Mês (CSV): baixa as linhas do mês atual de Salário ou Contas (separador ";" e vírgula decimal,
+// que o Excel em português abre direto).
+let salarioLancamentosTodos = [];
+
+function csvDoMes(linhas) {
+  const aspas = (texto) => `"${String(texto).replace(/"/g, '""')}"`;
+  return '﻿' + linhas.map((linha) => linha.map(aspas).join(';')).join('\r\n');
+}
+
+function linhasSalarioDoMes(lancamentos, hoje) {
+  const mes = hoje.slice(0, 7);
+  return [['Data', 'Tipo', 'Descrição', 'Valor']].concat(
+    [...lancamentos]
+      .filter((lancamento) => lancamento.data.startsWith(mes))
+      .sort((a, b) => a.data.localeCompare(b.data))
+      .map((lancamento) => [formatDataBR(lancamento.data), lancamento.tipo, lancamento.descricao ?? '', String(lancamento.valor).replace('.', ',')]));
+}
+
+function linhasContasDoMes(porDia, hoje) {
+  const mes = hoje.slice(0, 7);
+  const linhas = [['Data', 'Conta', 'Situação', 'Valor']];
+  [...porDia.keys()].filter((data) => data.startsWith(mes)).sort().forEach((data) => {
+    porDia.get(data).forEach((conta) => linhas.push([formatDataBR(data), conta.nome, conta.situacao, String(conta.valor).replace('.', ',')]));
+  });
+  return linhas;
+}
+
+function baixarCsv(nome, linhas) {
+  const url = URL.createObjectURL(new Blob([csvDoMes(linhas)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nome;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+document.querySelectorAll('.exportar-mes').forEach((botao) => botao.addEventListener('click', () => {
+  const hoje = hojeISO();
+  const linhas = botao.dataset.exportar === 'salario' ? linhasSalarioDoMes(salarioLancamentosTodos, hoje) : linhasContasDoMes(contasCalendarioPorDia, hoje);
+  baixarCsv(`${botao.dataset.exportar}-${hoje.slice(0, 7)}.csv`, linhas);
+  mostrarAviso('Exportado');
+}));
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
@@ -1483,6 +1526,11 @@ function pendenciasContasPagar(ocorrencias, emprestimoLancamentos, hoje) {
   const atrasadas = ocorrencias.filter((ocorrencia) => entraNoResumoSemanal(ocorrencia) && ocorrencia.data < hoje).length;
   const pendencias = [];
   if (atrasadas) pendencias.push({ quantidade: atrasadas, texto: atrasadas === 1 ? '1 Conta Atrasada' : `${atrasadas} Contas Atrasadas` });
+  const [ano, mes, dia] = hoje.split('-').map(Number);
+  const depois = new Date(ano, mes - 1, dia + 1);
+  const amanha = `${depois.getFullYear()}-${String(depois.getMonth() + 1).padStart(2, '0')}-${String(depois.getDate()).padStart(2, '0')}`;
+  const vencemAmanha = ocorrencias.filter((ocorrencia) => entraNoResumoSemanal(ocorrencia) && ocorrencia.data === amanha).length;
+  if (vencemAmanha) pendencias.push({ quantidade: vencemAmanha, texto: vencemAmanha === 1 ? '1 Conta Vence Amanhã' : `${vencemAmanha} Contas Vencem Amanhã` });
   if (emprestimoPendente(emprestimoLancamentos)) pendencias.push({ quantidade: 1, texto: 'Empréstimo Sem Data' });
   return pendencias;
 }
@@ -2051,6 +2099,31 @@ bloquearDuranteSubmit(salarioPagamentoFormularioElemento, async (e) => {
   await carregarSalario();
 });
 
+// Repetir Último: o último desconto lançado à mão (pagamento sem origem automática) vira um botão que
+// preenche valor e descrição do formulário.
+function ultimoDescontoManualSalario(lancamentos) {
+  return ultimosLancamentosSalario(lancamentos.filter((lancamento) => lancamento.tipo === 'pagamento' && !lancamento.origem), 1)[0] ?? null;
+}
+
+let salarioUltimoDescontoManual = null;
+
+function atualizarRepetirUltimoSalario(lancamentos) {
+  const botao = document.getElementById('salario-repetir-ultimo');
+  salarioUltimoDescontoManual = ultimoDescontoManualSalario(lancamentos);
+  botao.hidden = !salarioUltimoDescontoManual;
+  if (salarioUltimoDescontoManual) {
+    botao.textContent = `Repetir ${salarioUltimoDescontoManual.descricao} ${formatMoney(Number(salarioUltimoDescontoManual.valor))}`;
+  }
+}
+
+document.getElementById('salario-repetir-ultimo').addEventListener('click', () => {
+  if (!salarioUltimoDescontoManual) return;
+  salarioPagamentoValorCampo.value = formatarValorCampo(salarioUltimoDescontoManual.valor);
+  salarioPagamentoDescricaoCampo.value = salarioUltimoDescontoManual.descricao;
+  salarioPagamentoDataCampo.value = hojeISO();
+  salarioPagamentoValorCampo.focus();
+});
+
 // Busca as vendas do dia mostrado no aviso e prepara o pagamento (pré-preenchido com o salário).
 async function buscarVendasDoDiaEsquecido() {
   const data = diasSemVendaPendentes[0];
@@ -2234,7 +2307,9 @@ async function carregarSalario() {
   salarioPagoHoje = totalPagoNoDia(lancamentos, hojeISO());
   salarioDevolvidoHoje = totalPagoNoDia(lancamentos, hojeISO(), 'devolucao');
   exibirListaSalario(ultimosLancamentosSalario(lancamentos));
+  atualizarRepetirUltimoSalario(lancamentos);
 
+  salarioLancamentosTodos = lancamentos;
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
   desenharGraficoVendas();
   renderizarSalarioDias(salarioPorDia(lancamentos), hojeISO());
@@ -5398,6 +5473,7 @@ function executarTestes() {
       { data: '2026-12-09', paga: false }, { data: '2026-12-08', paga: true }, { data: '2026-12-10', paga: false },
     ];
     igualJson(pendenciasContasPagar(ocorrencias, [], '2026-12-10'), [{ quantidade: 1, texto: '1 Conta Atrasada' }]);
+    igualJson(pendenciasContasPagar([{ data: '2026-12-11', paga: false }, { data: '2026-12-11', paga: true }], [], '2026-12-10'), [{ quantidade: 1, texto: '1 Conta Vence Amanhã' }]);
     const semData = [{ tipo: 'divida', origem: 'extrato:1', data_vencimento: null }];
     igualJson(pendenciasContasPagar([], semData, '2026-12-10'), [{ quantidade: 1, texto: 'Empréstimo Sem Data' }]);
     atualizarPendencias('fiado', pendenciasFiado([{}, {}]));
@@ -5427,6 +5503,25 @@ function executarTestes() {
     ];
     igual(vendidoNoMes(vendas, '2026-12-10', 30), 130);
     igual(vendidoNoMes(vendas, '2026-12-10', null), 150);
+  });
+
+  teste('Exportar Mês — CSV só do mês atual, com ; e vírgula decimal', () => {
+    const linhas = linhasSalarioDoMes([
+      { data: '2026-12-02', tipo: 'venda', descricao: 'Venda "x"', valor: 10.5 },
+      { data: '2026-11-30', tipo: 'venda', descricao: 'Antiga', valor: 1 },
+    ], '2026-12-10');
+    igual(linhas.length, 2);
+    igual(csvDoMes(linhas).split('\r\n')[1], '"02/12/2026";"venda";"Venda ""x""";"10,5"');
+  });
+
+  teste('Salário — Repetir Último pega o desconto manual mais recente', () => {
+    const lancamentos = [
+      { tipo: 'pagamento', origem: 'pix:1', data: '2026-12-10', valor: 100, descricao: 'Pagamento' },
+      { tipo: 'pagamento', origem: null, data: '2026-12-09', valor: 20, descricao: 'Mercado' },
+      { tipo: 'pagamento', origem: null, data: '2026-12-08', valor: 5, descricao: 'Metrô' },
+    ];
+    igual(ultimoDescontoManualSalario(lancamentos).descricao, 'Mercado');
+    igual(ultimoDescontoManualSalario([]), null);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {

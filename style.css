@@ -1126,6 +1126,32 @@ button[type="submit"]:disabled {
   visibility: hidden;
 }
 
+/* Exportar Mês: botão discreto no fim do módulo */
+.exportar-mes {
+  display: block;
+  margin: 16px auto 0;
+  padding: 8px 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* Repetir Último: botão discreto acima do Salvar */
+.repetir-ultimo {
+  margin-bottom: 8px;
+  border: 1px dashed var(--borda);
+  background: transparent;
+  color: var(--texto-suave);
+}
+
+.repetir-ultimo[hidden] {
+  display: none;
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;

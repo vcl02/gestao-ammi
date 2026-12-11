@@ -608,6 +608,7 @@
           <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
         </details>
       </div>
+      <button type="button" class="exportar-mes" data-exportar="contas">Exportar Mês (CSV)</button>
     </section>
 
     <!-- ===================== SALÁRIO =====================
@@ -648,6 +649,9 @@
         <label for="salario-pagamento-data">Data</label>
         <input type="date" id="salario-pagamento-data" required>
 
+        <!-- Repetir Último: preenche valor e descrição com o último desconto lançado à mão -->
+        <button type="button" id="salario-repetir-ultimo" class="repetir-ultimo" hidden></button>
+
         <button type="submit" id="salario-pagamento-salvar">Salvar</button>
         <p id="salario-pagamento-erro" class="erro" hidden></p>
       </form>
@@ -664,6 +668,7 @@
         <summary>Últimos Lançamentos</summary>
         <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
       </details>
+      <button type="button" class="exportar-mes" data-exportar="salario">Exportar Mês (CSV)</button>
     </section>
   </div>
 

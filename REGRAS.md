@@ -250,6 +250,12 @@ ligados.
 
 **Meta de vendas do mês:** formulário "Meta De Vendas Do Mês" no Salário (guardada no aparelho, localStorage metaVendas; vazio remove). O bloco Vendas ganha um fio no pé que enche com o vendido no mês (dias do mês até ontem + líquido de hoje) sobre a meta. Some sem meta e com o olhinho fechado.
 
+**Exportar Mês (CSV):** botão no fim de Salário e de Contas baixa as linhas do mês atual (Salário: lançamentos; Contas: ocorrências do calendário com situação). Separador ";" e vírgula decimal, abre direto no Excel.
+
+**Repetir Último (Salário):** botão acima do Salvar com o último desconto lançado à mão (sem origem automática), ex.: "Repetir Mercado R$ 20,00"; toca e valor, descrição e data (hoje) vão para o formulário, sem salvar.
+
+**Sininho, vence amanhã:** Contas soma "N Contas Vencem Amanhã" (em aberto, vencimento amanhã) às pendências.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
