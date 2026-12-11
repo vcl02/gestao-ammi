@@ -3684,7 +3684,9 @@ async function carregarContasPagar() {
   }
   // Semanas a partir de 2 à frente aparecem pela data ("Semana Do 28/12/2026"); a distância
   // ("Em 3 Semanas") fica na dica ao passar o mouse. Esta Semana e Próxima Semana seguem com o nome.
-  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Do ${inicioSemanaBR(semana.dataRef)}` : rotuloDistanciaSemana(semana.saltos));
+  // No celular, sem o ano (mais curto): "Semana Do 28/12".
+  const celular = window.matchMedia('(max-width: 899.98px)').matches;
+  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Do ${celular ? inicioSemanaBR(semana.dataRef).slice(0, 5) : inicioSemanaBR(semana.dataRef)}` : rotuloDistanciaSemana(semana.saltos));
   const dicaSemana = (semana) => (semana.saltos >= 2 ? rotuloDistanciaSemana(semana.saltos) : semana.saltos === 1 ? `A Partir De ${inicioSemanaBR(semana.dataRef)}` : '');
 
   function rotuloDistanciaSemana(saltos) {

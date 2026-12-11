@@ -163,7 +163,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
-  (até 26, "Semana Do DD/MM/AAAA", com "Em N Semanas" na dica do mouse) lado a lado, numa faixa que se arrasta (ver
+  (até 26, "Semana Do DD/MM/AAAA" no PC e "Semana Do DD/MM" no celular, com "Em N Semanas" na dica do mouse) lado a lado, numa faixa que se arrasta (ver
   *Faixa arrastável do resumo*). A sobra
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
