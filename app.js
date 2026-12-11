@@ -78,6 +78,7 @@ function bloquearDuranteSubmit(form, handler) {
 let avisoTimer = null;
 const mostrarAvisoErro = (texto) => mostrarAviso(texto, { tipo: 'erro', duracaoMs: 5000 });
 function mostrarAviso(texto, { tipo = 'ok', desfazer = null, duracaoMs = desfazer ? 6000 : 2600 } = {}) {
+  if (texto === 'Salvo') fecharFolhas();
   let aviso = document.getElementById('aviso-flutuante');
   if (!aviso) {
     aviso = document.createElement('div');
@@ -1270,6 +1271,7 @@ function deslizarParaTela(passo) {
 function deslizeIgnorado(alvo) {
   if (!(alvo instanceof Element)) return true;
   if (alvo.closest('input, textarea, select, [contenteditable], dialog')) return true;
+  if (document.documentElement.classList.contains('folha-aberta-na-tela')) return true;
   if (alvo.closest('li')?.querySelector(SELETOR_APAGAR_LANCAMENTO)) return true;
   for (let elemento = alvo; elemento && elemento !== document.body; elemento = elemento.parentElement) {
     const overflow = getComputedStyle(elemento).overflowX;
@@ -1321,6 +1323,48 @@ function deslizeIgnorado(alvo) {
 window.addEventListener('scroll', () => {
   document.documentElement.classList.toggle('tela-rolou', window.scrollY > 24);
 }, { passive: true });
+
+// Celular: o formulário do módulo vira uma folha que sobe de baixo (botão + no canto). Fecha tocando
+// fora, puxando para baixo, depois de salvar ou trocando de tela.
+const SELETOR_FOLHA = '.painel > form.bloco, .painel > .abas-paineis, .painel > .salario-formularios';
+
+function fecharFolhas() {
+  document.querySelectorAll('.painel.folha-aberta').forEach((painel) => painel.classList.remove('folha-aberta'));
+  document.documentElement.classList.remove('folha-aberta-na-tela');
+}
+
+function abrirFolha(painel) {
+  painel.classList.add('folha-aberta');
+  document.documentElement.classList.add('folha-aberta-na-tela');
+}
+
+document.querySelectorAll('.novo-lancamento-botao').forEach((botao) => {
+  botao.addEventListener('click', () => abrirFolha(botao.closest('.painel')));
+});
+document.querySelectorAll('.painel').forEach((painel) => {
+  // O fundo escurecido é do próprio painel: o toque nele (fora da folha) fecha.
+  painel.addEventListener('click', (evento) => {
+    if (painel.classList.contains('folha-aberta') && evento.target === painel) fecharFolhas();
+  });
+});
+document.querySelectorAll(SELETOR_FOLHA).forEach((folha) => {
+  let inicio = null;
+  folha.addEventListener('touchstart', (evento) => {
+    inicio = folha.scrollTop <= 0 && evento.touches.length === 1 ? evento.touches[0].clientY : null;
+  }, { passive: true });
+  folha.addEventListener('touchmove', (evento) => {
+    if (inicio === null) return;
+    const descida = Math.max(evento.touches[0].clientY - inicio, 0);
+    folha.style.transform = descida ? `translateY(${descida}px)` : '';
+  }, { passive: true });
+  folha.addEventListener('touchend', (evento) => {
+    if (inicio === null) return;
+    const descida = evento.changedTouches[0].clientY - inicio;
+    inicio = null;
+    folha.style.transform = '';
+    if (descida > 90) fecharFolhas();
+  }, { passive: true });
+});
 
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
@@ -1505,6 +1549,7 @@ function consultarInfinitepaySePrecisar() {
 
 function showView(name) {
   telaAtual = name;
+  fecharFolhas();
   Object.entries(views).forEach(([key, el]) => {
     el.hidden = key !== name;
   });
