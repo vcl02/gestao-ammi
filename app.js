@@ -2456,9 +2456,10 @@ document.getElementById('salario-repetir-ultimo').addEventListener('click', () =
   salarioPagamentoValorCampo.focus();
 });
 
-// Limpar: volta o formulário ao início (valor vazio, descrição padrão, data de hoje).
+// Limpar: esvazia valor e descrição e volta a data para hoje.
 document.getElementById('salario-limpar').addEventListener('click', () => {
   document.getElementById('salario-pagamento-formulario').reset();
+  salarioPagamentoDescricaoCampo.value = '';
   salarioPagamentoDataCampo.value = hojeISO();
   document.getElementById('salario-pagamento-erro').hidden = true;
   salarioPagamentoValorCampo.focus();
