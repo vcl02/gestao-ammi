@@ -8,9 +8,10 @@
   <link rel="icon" type="image/png" href="pwa-icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#1c1a26">
-  <!-- Tema claro/escuro salvo no aparelho, aplicado antes de pintar a tela (sem piscar) -->
+  <!-- Tema: o escolhido na chavinha (salvo no aparelho) ou, sem escolha, o do sistema; aplicado antes de pintar (sem piscar) -->
   <script>
-    if (localStorage.getItem('tema') === 'claro') document.documentElement.dataset.tema = 'claro';
+    var temaSalvo = localStorage.getItem('tema');
+    if (temaSalvo === 'claro' || (!temaSalvo && window.matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.tema = 'claro';
   </script>
   <link rel="apple-touch-icon" href="pwa-icon-192.png">
   <link rel="stylesheet" href="style.css">

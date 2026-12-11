@@ -292,6 +292,8 @@ ligados.
 
 **Atalhos do formulário do Salário:** pílulas "↻ <Descrição> · R$ X" (Repetir) (preenche com o último desconto manual) e "Limpar" (esvazia valor e descrição, data volta para hoje). Tudo que é clicável mostra a mãozinha; desabilitado mostra o cursor de proibido.
 
+**Ícone, tema, filtros e odômetro:** o número de pendências do sino aparece também no ícone do app instalado (Android/PC; no iPhone só se o app tiver notificações permitidas). Sem escolha na chavinha, o tema segue o claro/escuro do sistema; tocar na chavinha salva a escolha no aparelho. Listas de lançamentos do Caixa Casa e do Salário têm pílulas Hoje, 7 Dias, Mês e Tudo (pela data do item). Números dos cards e dos blocos da InfinitePay rolam dígito a dígito (odômetro) quando mudam.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
