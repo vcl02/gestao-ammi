@@ -2294,10 +2294,11 @@ input[readonly] {
 .infinitepay-card-duplo > button {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: auto 1fr;
+  /* Coluna do rótulo de largura fixa: os "R$" das duas linhas começam no mesmo ponto */
+  grid-template-columns: 4em 1fr;
   align-items: baseline;
-  gap: 2px 12px;
-  padding: 8px var(--espaco-pagina);
+  gap: 2px 8px;
+  padding: 8px 14px;
   background: transparent;
   border-radius: 0;
   box-shadow: none;
@@ -2309,13 +2310,13 @@ input[readonly] {
 
 .infinitepay-card-duplo .infinitepay-saldo-valor,
 .infinitepay-card-duplo .infinitepay-receber-valor {
-  font-size: var(--fonte-subtitulo);
-  text-align: right;
+  font-size: 16px;
+  text-align: left;
   white-space: nowrap;
 }
 
 .infinitepay-blocos:not(.infinitepay-blocos-desktop) .infinitepay-vendas-hoje .infinitepay-receber-valor {
-  font-size: var(--fonte-subtitulo);
+  font-size: 16px;
   white-space: nowrap;
 }
 
