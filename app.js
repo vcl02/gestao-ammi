@@ -4482,6 +4482,15 @@ function textoVariacaoVendas(valor, referencia) {
   return `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%`;
 }
 
+// % da semana contra a anterior comparando só os dias já vendidos (na semana atual, de domingo até hoje
+// contra os mesmos dias da anterior). Semana prevista não tem %.
+function variacaoSemanaDetalheVendas(semana, anterior) {
+  if (!anterior || semana.passo > 0) return '';
+  const vendidos = semana.dias.map((dia, indice) => (dia.previsto ? null : indice)).filter((indice) => indice !== null);
+  const soma = (dias) => vendidos.reduce((total, indice) => total + dias[indice].valor, 0);
+  return textoVariacaoVendas(soma(semana.dias), soma(anterior.dias));
+}
+
 // Abre a janela Vendas: gráfico da média por dia da semana e as semanas com um mini gráfico dos dias,
 // total e variação contra a semana anterior. Abrir uma semana mostra cada dia com barra e % contra a média do dia.
 function abrirDetalhamentoVendas() {
@@ -4501,13 +4510,14 @@ function abrirDetalhamentoVendas() {
   const maiorDia = Math.max(...semanas.flatMap((semana) => semana.dias.map((dia) => dia.valor)), 1);
   const rotulo = (passo, domingo) => (passo === 0 ? 'Esta Semana' : passo === 1 ? 'Próxima Semana' : passo === -1 ? 'Semana Passada' : `Semana ${formatDataBR(domingo).slice(0, 5)}`);
   document.getElementById('vendas-detalhe-semanas').innerHTML = semanas.map((semana, indice) => {
-    const anterior = semanas[indice + 1];
-    const variacao = anterior ? textoVariacaoVendas(semana.total, anterior.total) : '';
+    const variacao = variacaoSemanaDetalheVendas(semana, semanas[indice + 1]);
     const miniBarras = semana.dias.map((dia) => `<i class="${dia.previsto ? 'vendas-mini-prevista' : ''}" style="height:${Math.max((dia.valor / maiorDia) * 100, 4)}%"></i>`).join('');
     const diasHtml = semana.dias.map((dia) => {
       const media = medias[diaDaSemanaISO(dia.data)];
-      const versus = dia.previsto ? 'Previsão' : textoVariacaoVendas(dia.valor, media);
-      const classeVersus = dia.previsto ? '' : dia.valor >= media ? ' vendas-acima' : ' vendas-abaixo';
+      // % contra a média só na semana atual: nas antigas a média de agora distorce.
+      const mostraVersus = semana.passo === 0 && !dia.previsto;
+      const versus = dia.previsto ? 'Previsão' : mostraVersus ? textoVariacaoVendas(dia.valor, media) : '';
+      const classeVersus = mostraVersus ? (dia.valor >= media ? ' vendas-acima' : ' vendas-abaixo') : '';
       return `
       <li class="vendas-detalhe-dia${dia.previsto ? ' vendas-detalhe-previsto' : ''}${dia.data === hoje ? ' vendas-detalhe-hoje' : ''}">
         <span class="vendas-detalhe-dia-nome">${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}</span>
@@ -6501,6 +6511,13 @@ function executarTestes() {
     igual(textoVariacaoVendas(112, 100), '+12%');
     igual(textoVariacaoVendas(92, 100), '−8%');
     igual(textoVariacaoVendas(5, 0), '');
+    // Semana atual compara só os dias vendidos (dom–sex) com os mesmos da anterior; prevista não tem %.
+    // Anterior: dom–sex somam 185 (o sábado 999 fica de fora); atual: 70 + 300 = 370 → +100%.
+    const comparacao = semanasDetalheVendas([
+      { data: '2026-12-10', venda_base: 70 }, { data: '2026-12-03', venda_base: 185 }, { data: '2026-12-05', venda_base: 999 },
+    ], '2026-12-11', 300, medias, 1, 1);
+    igual(variacaoSemanaDetalheVendas(comparacao[1], comparacao[2]), '+100%');
+    igual(variacaoSemanaDetalheVendas(comparacao[0], comparacao[1]), '');
     // O badge de uma semana do resumo é achado pelo domingo dela.
     igual(domingoDaSemanaISO('2026-12-11'), '2026-12-06');
   });
