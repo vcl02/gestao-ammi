@@ -4073,11 +4073,6 @@ body {
   .desktop-inicio .inicio-card {
     transition: transform 0.35s var(--mola), border-color var(--duracao-padrao) ease, box-shadow var(--duracao-padrao) ease;
   }
-
-  .desktop-inicio .inicio-card.card-em-previa {
-    transform: scale(1.02);
-    box-shadow: var(--sombra-flutuante);
-  }
 }
 
 /* Dica do gráfico de Vendas: dia e valor, solta na página logo abaixo do bloco (por cima de tudo) */
@@ -4099,35 +4094,6 @@ body {
 
 .vendas-grafico-dica[hidden] {
   display: none;
-}
-
-/* Prévia flutuante do PC, abaixo do card do Início */
-.previa-flutuante {
-  position: fixed;
-  z-index: 25;
-  padding: var(--espaco-item);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-grande);
-  background: var(--fundo-bloco);
-  box-shadow: var(--sombra-flutuante);
-  max-height: calc(100vh - 16px);
-  overflow: hidden;
-  pointer-events: none;
-  animation: previa-flutuante-abre 0.35s var(--mola);
-}
-
-.previa-flutuante[hidden] {
-  display: none;
-}
-
-.previa-flutuante .saldo-bloco {
-  margin: 0;
-  border: none;
-  box-shadow: none;
-}
-
-@keyframes previa-flutuante-abre {
-  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
 }
 
 /* Cada módulo com um degradê suave da sua cor no topo */

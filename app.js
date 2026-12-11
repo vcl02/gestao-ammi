@@ -2266,6 +2266,7 @@ const vendasGraficoDica = document.createElement('span');
 vendasGraficoDica.className = 'vendas-grafico-dica';
 vendasGraficoDica.hidden = true;
 document.body.appendChild(vendasGraficoDica);
+window.addEventListener('scroll', () => { vendasGraficoDica.hidden = true; }, { passive: true });
 salarioVendasHojeBlocos.forEach((bloco) => {
   const esconderDica = () => { vendasGraficoDica.hidden = true; };
   const mostrarDica = (evento) => {
@@ -4600,52 +4601,6 @@ function abrirPreviaModulo(modulo) {
   janela.querySelector('.previa-modulo-corpo').replaceChildren(copia);
   janela.showModal();
 }
-// PC: parar o mouse sobre um card do Início por um instante mostra, logo abaixo dele, o resumo
-// do módulo (como as capas que crescem com prévia nos catálogos de vídeo). Sai do card, some.
-(function ligarPreviaAoPassarMouse() {
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  let timer = null;
-  let cardAtual = null;
-  const flutuante = document.createElement('div');
-  flutuante.className = 'previa-flutuante';
-  flutuante.hidden = true;
-  document.body.appendChild(flutuante);
-  const esconder = () => {
-    clearTimeout(timer);
-    cardAtual?.classList.remove('card-em-previa');
-    cardAtual = null;
-    flutuante.hidden = true;
-  };
-  document.addEventListener('mouseover', (evento) => {
-    const card = evento.target.closest('.desktop-inicio .inicio-card[data-nav]');
-    if (card === cardAtual) return;
-    esconder();
-    if (!card) return;
-    cardAtual = card;
-    timer = setTimeout(() => {
-      const resumo = document.querySelector(`#${VIEW_POR_MODULO[card.dataset.nav]} .saldo-bloco`);
-      if (!resumo || document.documentElement.classList.contains('valores-ocultos')) return;
-      const copia = resumo.cloneNode(true);
-      copia.querySelectorAll('[id]').forEach((elemento) => elemento.removeAttribute('id'));
-      flutuante.replaceChildren(copia);
-      const caixa = card.getBoundingClientRect();
-      flutuante.style.left = `${caixa.left}px`;
-      flutuante.style.width = `${caixa.width}px`;
-      flutuante.style.top = `${caixa.bottom + 8}px`;
-      card.classList.add('card-em-previa');
-      flutuante.hidden = false;
-      // Sem espaço embaixo: abre em cima do card; nunca sai da tela.
-      const altura = flutuante.offsetHeight;
-      let topo = caixa.bottom + 8;
-      if (topo + altura > window.innerHeight - 8) topo = caixa.top - altura - 8;
-      flutuante.style.top = `${Math.max(8, Math.min(topo, window.innerHeight - altura - 8))}px`;
-    }, 700);
-  });
-  window.addEventListener('scroll', esconder, { passive: true });
-  window.addEventListener('scroll', () => { vendasGraficoDica.hidden = true; }, { passive: true });
-  document.addEventListener('pointerdown', esconder);
-})();
-
 (function ligarToqueLongoNosCards() {
   let timer = null;
   let segurou = false;
