@@ -1555,9 +1555,16 @@ button[type="submit"]:disabled {
   display: none;
 }
 
+/* Fiado: crédito do cliente com a loja na faixa do resumo */
+.valor-credito {
+  color: var(--sucesso);
+}
+
 /* Semana de Contas coberta (pelo Saldo, A Receber ou sobra): o valor fica verde, com um check antes */
 .saldo-valor.valor-coberto,
-.saldo-valor-secundario.valor-coberto {
+.saldo-valor-secundario.valor-coberto,
+.inicio-card-valor.valor-coberto,
+.menu-valor.valor-coberto {
   color: var(--sucesso);
 }
 

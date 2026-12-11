@@ -851,6 +851,7 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   const copiar = () => {
     copia.textContent = original.textContent;
     copia.classList.toggle('negativo', original.classList.contains('negativo'));
+    copia.classList.toggle('valor-coberto', original.classList.contains('valor-coberto'));
   };
   copiar();
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -2076,7 +2077,13 @@ function exibirSalarioHoje() {
   const devidoComPagoHoje = salarioPagoHoje + Math.max(salarioSaldoAtual, 0);
   definirProgressoInicio('salario', devidoComPagoHoje > 0 ? salarioPagoHoje / devidoComPagoHoje : null);
   atualizarHojeInicio();
-  salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
+  // Dia todo pago: o destaque mostra o salário de hoje em verde com check (em vez de R$ 0,00).
+  const comissaoHoje = round2(salarioLancamentosTodos
+    .filter((lancamento) => lancamento.tipo === 'venda' && lancamento.data === hojeISO())
+    .reduce((total, lancamento) => total + Number(lancamento.valor || 0), 0));
+  const quitadoHoje = salarioSaldoAtual <= 0.005 && comissaoHoje > 0;
+  salarioHojeValorElemento.textContent = formatMoney(quitadoHoje ? comissaoHoje : salarioSaldoAtual);
+  salarioHojeValorElemento.classList.toggle('valor-coberto', quitadoHoje);
   // Sem vermelho: zero ou negativo (pago adiantado) é bom, como nos outros cards.
   salarioHojeValorElemento.classList.remove('negativo');
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
@@ -2444,9 +2451,8 @@ function renderizarSalarioDias(dias, hoje) {
   // Hoje ainda está correndo: a faixa começa em Ontem.
   // Só os últimos 7 dias (pedido do Victor): a faixa não carrega o histórico todo.
   // Dia com comissão zero não aparece no resumo.
-  // Hoje entra (como primeiro item) quando o salário do dia já está todo pago.
-  const hojeQuitado = salarioSaldoAtual <= 0.005;
-  faixa.innerHTML = dias.filter((dia) => (dia.data < hoje || (dia.data === hoje && hojeQuitado)) && Math.abs(dia.valor) >= 0.005).slice(0, 7).map((dia) => `
+  // Hoje fica de fora: já paga, ele aparece no destaque (verde); senão, ainda está correndo.
+  faixa.innerHTML = dias.filter((dia) => dia.data < hoje && Math.abs(dia.valor) >= 0.005).slice(0, 7).map((dia) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
       <span class="saldo-rotulo">${rotulo(dia.data)}</span>
@@ -3919,14 +3925,14 @@ function devedoresFiadoOrdenados(pessoas) {
     .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-// Lista de pessoas do Fiado: com saldo (devendo ou com crédito) primeiro, do maior valor para o menor (sem sinal);
-// zerados no fim, em ordem alfabética.
+// Lista de pessoas do Fiado: primeiro quem tem crédito (maior crédito primeiro), depois quem deve
+// (do maior para o menor) e os zerados no fim, em ordem alfabética.
 function ordenarPessoasFiado(pessoas, saldoDe) {
   const zerado = (nome) => Math.abs(saldoDe(nome)) < 0.005;
-  // Pelo tamanho do valor, sem olhar o sinal: quem tem crédito grande não vai para o fim.
-  const comSaldo = pessoas.filter((nome) => !zerado(nome)).sort((a, b) => Math.abs(saldoDe(b)) - Math.abs(saldoDe(a)));
+  const credito = pessoas.filter((nome) => !zerado(nome) && saldoDe(nome) < 0).sort((a, b) => saldoDe(a) - saldoDe(b));
+  const devendo = pessoas.filter((nome) => !zerado(nome) && saldoDe(nome) > 0).sort((a, b) => saldoDe(b) - saldoDe(a));
   const zerados = pessoas.filter(zerado).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  return [...comSaldo, ...zerados];
+  return [...credito, ...devendo, ...zerados];
 }
 
 // Avatar do Fiado: iniciais (primeiro e último nome) num círculo com cor fixa por nome (mesma pessoa, mesma cor).
@@ -3956,9 +3962,11 @@ function avatarFiado(nome) {
 function renderizarDevedoresFiado(pessoas) {
   const faixa = document.getElementById('fiado-devedores');
   if (!faixa) return;
-  faixa.innerHTML = devedoresFiadoOrdenados(pessoas).map((pessoa) => `
+  // Quem tem crédito com a loja vem primeiro, em verde; depois os devedores.
+  const comCredito = pessoas.filter((pessoa) => pessoa.saldo < -0.005).sort((a, b) => a.saldo - b.saldo);
+  faixa.innerHTML = [...comCredito, ...devedoresFiadoOrdenados(pessoas)].map((pessoa) => `
     <span class="saldo-semana-item">
-      <span class="saldo-valor-secundario">${formatMoney(pessoa.saldo)}</span>
+      <span class="saldo-valor-secundario${pessoa.saldo < 0 ? ' valor-credito' : ''}">${formatMoney(Math.abs(pessoa.saldo))}</span>
       <span class="saldo-rotulo">${avatarFiado(pessoa.nome)}${pessoa.nome}</span>
     </span>`).join('');
   esconderItensQueNaoCabem('fiado-devedores');
@@ -5656,7 +5664,7 @@ function executarTestes() {
 
   teste('Fiado — lista com saldo do maior para o menor e zerados no fim em ordem alfabética', () => {
     const saldos = { Bruna: 0, Ana: 0, Rose: 50, Thais: -80, Simone: 120 };
-    igualJson(ordenarPessoasFiado(Object.keys(saldos), (nome) => saldos[nome]), ['Simone', 'Thais', 'Rose', 'Ana', 'Bruna']);
+    igualJson(ordenarPessoasFiado(Object.keys(saldos), (nome) => saldos[nome]), ['Thais', 'Simone', 'Rose', 'Ana', 'Bruna']);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
