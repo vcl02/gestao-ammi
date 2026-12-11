@@ -2147,7 +2147,8 @@ input[readonly] {
 
 /* Etiquetas "Atrasada" e "Parcial" */
 .tag-atrasada,
-.tag-parcial {
+.tag-parcial,
+.tag-simulacao {
   display: inline-block;
   margin-left: 6px;
   padding: 1px 6px;
@@ -2165,6 +2166,118 @@ input[readonly] {
 .tag-parcial {
   border: 1px solid var(--sucesso);
   color: var(--sucesso);
+}
+
+/* Simulação de compra: boleto tracejado e apagado dentro da semana, etiqueta roxa */
+.tag-simulacao {
+  border: 1px dashed var(--primaria);
+  color: var(--primaria-clara);
+}
+
+.contas-simulacao-item {
+  border: 1px dashed var(--primaria);
+  opacity: 0.75;
+}
+
+/* Faixa da simulação no topo da Previsão: resumo (toca para editar), chavinha e Descartar */
+.contas-simulacao-barra {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-linha);
+  margin: var(--espaco-item) 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--primaria);
+  border-radius: var(--raio-medio);
+  background: var(--primaria-fundo);
+}
+
+.contas-simulacao-barra[hidden] {
+  display: none;
+}
+
+.contas-simulacao-editar {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.contas-simulacao-desligada .contas-simulacao-editar {
+  color: var(--texto-suave);
+}
+
+.contas-simulacao-chave {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: var(--neutro-fundo-forte);
+  transition: background 0.2s;
+}
+
+.contas-simulacao-chave[aria-checked="true"] {
+  background: var(--primaria);
+}
+
+.contas-simulacao-chave-bolinha {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.25s var(--mola);
+}
+
+.contas-simulacao-chave[aria-checked="true"] .contas-simulacao-chave-bolinha {
+  transform: translateX(18px);
+}
+
+.contas-simulacao-descartar {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--fonte-pequena);
+}
+
+.contas-previsao-nota {
+  margin: var(--espaco-minimo) 0 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  text-align: center;
+}
+
+/* Janela Simular Compra: uma linha por boleto (número, data, valor) */
+.contas-simulacao-parcelas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-minimo);
+}
+
+.contas-simulacao-parcela {
+  display: grid;
+  grid-template-columns: 20px 1fr 1fr;
+  align-items: center;
+  gap: var(--espaco-linha);
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.contas-simulacao-parcela input {
+  min-width: 0;
 }
 
 /* ===================== FIADO ===================== */
@@ -2730,7 +2843,7 @@ input[readonly] {
 .valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
-  .salario-hoje-situacao) {
+  .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo) {
   position: relative;
   -webkit-text-fill-color: transparent;
   user-select: none;
@@ -2742,14 +2855,14 @@ input[readonly] {
 }
 
 .valores-ocultos :is(.saldo-subtitulo, .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay,
-  .contas-pagar-abatimento-sobra, .salario-hoje-situacao)::after {
+  .contas-pagar-abatimento-sobra, .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo)::after {
   content: "****";
 }
 
 .valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
-  .salario-hoje-situacao)::after {
+  .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo)::after {
   position: absolute;
   inset: 0;
   white-space: nowrap;

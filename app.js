@@ -2808,6 +2808,7 @@ async function carregarSalario() {
   salarioLancamentosTodos = lancamentos;
   salarioVendasHistoricas = lancamentos.filter((lancamento) => lancamento.tipo === 'venda');
   desenharGraficoVendas();
+  renderizarPrevisaoContas();
   renderizarSalarioDias(salarioPorDia(lancamentos), hojeISO());
   exibirSalarioHoje();
 }
@@ -3641,7 +3642,7 @@ async function carregarContasPagar() {
 
   // Empréstimo e Cartão entram na lista de semanas e nos dois cards, mas não
   // no resumo do mês.
-  const ocorrenciasResumoSemanal = ocorrenciasParaExibir.concat(pendenciasDividasNoResumoSemanal({
+  let ocorrenciasResumoSemanal = ocorrenciasParaExibir.concat(pendenciasDividasNoResumoSemanal({
     emprestimoLancamentos: emprestimoRows,
     emprestimoSaldo: emprestimoSaldoAtual,
     cartao: cartaoInfinitepay,
@@ -3649,6 +3650,10 @@ async function carregarContasPagar() {
   })).sort((a, b) => a.data.localeCompare(b.data));
   atualizarPendencias('contas-pagar', pendenciasContasPagar(ocorrenciasResumoSemanal, emprestimoRows, hoje));
   renderizarCalendarioContas(ocorrenciasResumoSemanal, hoje);
+  // Simulação de compra ligada: os boletos entram nas semanas e nos cards, mas não no sininho, no calendário nem no CSV.
+  ocorrenciasResumoSemanal = ocorrenciasResumoSemanal
+    .concat(ocorrenciasSimulacaoCompra(simulacaoCompra, hoje))
+    .sort((a, b) => a.data.localeCompare(b.data));
   const gruposSemanaTodos = agruparPorSemana(ocorrenciasResumoSemanal);
 
   function totalPendenteDaSemana(ano, mes, semana) {
@@ -3783,7 +3788,7 @@ async function carregarContasPagar() {
     return grupos.map((grupo) => {
       const ehSemanaAtual = ehGrupoDaSemanaAtual(grupo);
       const itensHtml = grupo.itens
-        .map((item) => (item.tabela ? renderizarItemDividaOcorrencia(item, hoje) : renderizarItemOcorrencia(item)))
+        .map((item) => (item.simulacao ? renderizarItemSimulacaoCompra(item) : item.tabela ? renderizarItemDividaOcorrencia(item, hoje) : renderizarItemOcorrencia(item)))
         .join('');
       const rotuloSemana = `Semana ${grupo.semana}`;
       const totalGrupo = grupo.itens.reduce((acc, item) => acc + valorExibidoOcorrencia(item), 0);
@@ -4178,6 +4183,251 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
   document.getElementById('contas-pagar-valor-modo-mensal').checked = true;
   atualizarCamposTipoContaPagar();
   await carregarContasPagar();
+});
+
+// ===================== PREVISÃO E SIMULAÇÃO DE COMPRA (Contas) =====================
+// Previsão: para cada semana, o que deve sobrar ou faltar contando o Saldo, o A Receber e as vendas
+// esperadas (média dos mesmos dias da semana), já sem os 15% do salário. Simulação de compra: boletos
+// de mentira guardados só no aparelho, que entram nas semanas de Contas enquanto a chavinha está ligada.
+
+const PREVISAO_SEMANAS = 8;
+const PREVISAO_SEMANAS_MEDIA = 4;
+const PREVISAO_PARTE_DA_LOJA = 0.85;
+const SIMULACAO_COMPRA_CHAVE = 'simulacaoCompra';
+let simulacaoCompra = lerSimulacaoCompraDoAparelho();
+
+const contasPrevisaoListaElemento = document.getElementById('contas-previsao-lista');
+const contasSimulacaoBarraElemento = document.getElementById('contas-simulacao-barra');
+const contasSimulacaoResumoElemento = document.getElementById('contas-simulacao-resumo');
+const contasSimulacaoChaveElemento = document.getElementById('contas-simulacao-chave');
+const contasSimulacaoNovoElemento = document.getElementById('contas-simulacao-novo');
+const contasSimulacaoJanelaElemento = document.getElementById('contas-simulacao-janela');
+const contasSimulacaoFormularioElemento = document.getElementById('contas-simulacao-formulario');
+const contasSimulacaoValorCampo = document.getElementById('contas-simulacao-valor');
+const contasSimulacaoPrazosCampo = document.getElementById('contas-simulacao-prazos');
+const contasSimulacaoParcelasElemento = document.getElementById('contas-simulacao-parcelas');
+const contasSimulacaoErroElemento = document.getElementById('contas-simulacao-erro');
+
+// Lê a simulação guardada no aparelho; qualquer coisa estranha vira "sem simulação".
+function lerSimulacaoCompraDoAparelho() {
+  try {
+    const simulacao = JSON.parse(localStorage.getItem(SIMULACAO_COMPRA_CHAVE));
+    return Array.isArray(simulacao?.parcelas) && simulacao.parcelas.length ? simulacao : null;
+  } catch {
+    return null;
+  }
+}
+
+// Guarda (ou apaga, com null) a simulação no aparelho e redesenha Contas.
+function guardarSimulacaoCompra(simulacao) {
+  simulacaoCompra = simulacao;
+  if (simulacao) localStorage.setItem(SIMULACAO_COMPRA_CHAVE, JSON.stringify(simulacao));
+  else localStorage.removeItem(SIMULACAO_COMPRA_CHAVE);
+  carregarContasPagar();
+}
+
+// Data ISO somada de N dias (N pode ser negativo).
+function somarDiasISO(isoDate, dias) {
+  const [ano, mes, dia] = isoDate.split('-').map(Number);
+  const data = new Date(ano, mes - 1, dia + dias);
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+}
+
+// Dia da semana de uma data ISO (0 = domingo).
+function diaDaSemanaISO(isoDate) {
+  const [ano, mes, dia] = isoDate.split('-').map(Number);
+  return new Date(ano, mes - 1, dia).getDay();
+}
+
+// Boletos da simulação no formato das ocorrências de Contas. Desligada, nenhum; boleto que já passou sai.
+function ocorrenciasSimulacaoCompra(simulacao, hoje) {
+  if (!simulacao?.ligada) return [];
+  const total = simulacao.parcelas.length;
+  return simulacao.parcelas
+    .map((parcela, indice) => ({
+      simulacao: true,
+      conta: { descricao: `Compra ${indice + 1}/${total}` },
+      data: parcela.data,
+      valor: round2(parcela.valor),
+      valorOriginal: round2(parcela.valor),
+      paga: false,
+      atrasada: false,
+    }))
+    .filter((ocorrencia) => ocorrencia.data >= hoje);
+}
+
+// Média de venda por dia da semana (índice 0 = domingo), olhando as últimas N semanas antes de hoje.
+// Dia sem venda registrada conta como zero (ex.: domingo fechado).
+function mediaVendasPorDiaDaSemana(vendas, hoje, semanas = PREVISAO_SEMANAS_MEDIA) {
+  const porDia = new Map();
+  vendas.forEach((venda) => porDia.set(venda.data, (porDia.get(venda.data) || 0) + Number(venda.venda_base || 0)));
+  const somas = new Array(7).fill(0);
+  for (let i = 1; i <= semanas * 7; i += 1) {
+    const dia = somarDiasISO(hoje, -i);
+    somas[diaDaSemanaISO(dia)] += porDia.get(dia) || 0;
+  }
+  return somas.map((soma) => round2(soma / semanas));
+}
+
+// Previsão semana a semana (domingo a sábado), a partir desta. Vendas esperadas contam de amanhã em
+// diante; as contas em aberto (atrasadas entram na primeira semana) saem do acumulado, que começa no dinheiro de hoje.
+function previsaoSemanasContas({ hoje, pendencias, medias, inicio, semanas = PREVISAO_SEMANAS }) {
+  const lista = [];
+  let acumulado = inicio;
+  let domingo = somarDiasISO(hoje, -diaDaSemanaISO(hoje));
+  for (let indice = 0; indice < semanas; indice += 1) {
+    const sabado = somarDiasISO(domingo, 6);
+    let vendas = 0;
+    for (let dia = domingo; dia <= sabado; dia = somarDiasISO(dia, 1)) {
+      if (dia > hoje) vendas += medias[diaDaSemanaISO(dia)];
+    }
+    const contas = pendencias
+      .filter((pendencia) => pendencia.data <= sabado && (indice === 0 || pendencia.data >= domingo))
+      .reduce((total, pendencia) => total + pendencia.valor, 0);
+    acumulado = round2(acumulado + vendas * PREVISAO_PARTE_DA_LOJA - contas);
+    lista.push({ domingo, vendas: round2(vendas), contas: round2(contas), resultado: acumulado });
+    domingo = somarDiasISO(domingo, 7);
+  }
+  return lista;
+}
+
+// Desenha a Previsão em Contas e a faixa da simulação (quando existe uma).
+function renderizarPrevisaoContas() {
+  if (contasPagarTotalPrimeiroCard === null) return;
+  const hoje = hojeISO();
+  const inicio = Math.max(infinitepaySaldoAtual ?? 0, 0)
+    + (infinitepayAReceberAcumulado ? calcularSobraContasPagar(0, 0, infinitepayAReceberAcumulado) : 0)
+    - Math.max(salarioSaldoAtual, 0);
+  const semanas = previsaoSemanasContas({
+    hoje,
+    pendencias: contasPagarPendenciasTodas,
+    medias: mediaVendasPorDiaDaSemana(salarioVendasHistoricas, hoje),
+    inicio: round2(inicio),
+  });
+  const rotulo = (indice, domingo) => (indice === 0 ? 'Esta Semana' : indice === 1 ? 'Próxima Semana' : `Semana ${formatDataBR(domingo).slice(0, 5)}`);
+  contasPrevisaoListaElemento.innerHTML = semanas.map((semana, indice) => {
+    const sobra = semana.resultado >= 0;
+    return `
+      <li class="lancamento-item">
+        <div class="lancamento-info">
+          <span class="lancamento-desc">${rotulo(indice, semana.domingo)}</span>
+          <span class="lancamento-data contas-previsao-detalhe">Vendas ${formatMoney(semana.vendas)} · Contas ${formatMoney(semana.contas)}</span>
+        </div>
+        <span class="lancamento-valor ${sobra ? 'positivo' : 'negativo'}">${sobra ? 'Sobra' : 'Falta'} ${formatMoney(Math.abs(semana.resultado))}</span>
+      </li>`;
+  }).join('');
+
+  contasSimulacaoBarraElemento.hidden = !simulacaoCompra;
+  contasSimulacaoNovoElemento.hidden = Boolean(simulacaoCompra);
+  if (!simulacaoCompra) return;
+  const total = round2(simulacaoCompra.parcelas.reduce((soma, parcela) => soma + parcela.valor, 0));
+  const quantidade = simulacaoCompra.parcelas.length;
+  contasSimulacaoResumoElemento.textContent = `Simulação · ${formatMoney(total)} · ${quantidade} ${quantidade === 1 ? 'Boleto' : 'Boletos'}`;
+  contasSimulacaoChaveElemento.setAttribute('aria-checked', String(Boolean(simulacaoCompra.ligada)));
+  contasSimulacaoChaveElemento.title = simulacaoCompra.ligada ? 'Desligar Simulação' : 'Ligar Simulação';
+  contasSimulacaoBarraElemento.classList.toggle('contas-simulacao-desligada', !simulacaoCompra.ligada);
+}
+
+// Boleto da simulação dentro da semana: tracejado, sem checkbox nem botões, com a etiqueta "Simulação".
+function renderizarItemSimulacaoCompra(ocorrencia) {
+  return `
+      <li class="lancamento-item contas-simulacao-item">
+        <div class="lancamento-info">
+          <div class="lancamento-nome-tags"><span>${ocorrencia.conta.descricao}</span> <span class="tag-simulacao">Simulação</span></div>
+          <span class="lancamento-data">${formatDataBR(ocorrencia.data)}</span>
+        </div>
+        <span class="lancamento-valor negativo">${formatMoney(ocorrencia.valor)}</span>
+      </li>`;
+}
+
+// Lê o campo de prazos: números são dias a partir de hoje ("15 30 45"); DD/MM ou DD/MM/AAAA são datas
+// (DD/MM que já passou este ano vai para o ano seguinte). Devolve as datas ISO ou null se algo não fizer sentido.
+function datasDosPrazosSimulacao(texto, hoje) {
+  const partes = texto.split(/[\s,;]+/).filter(Boolean);
+  if (!partes.length) return null;
+  const datas = partes.map((parte) => {
+    if (/^\d{1,3}$/.test(parte)) return somarDiasISO(hoje, Number(parte));
+    const data = parte.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+    if (!data) return null;
+    const [, dia, mes, ano] = data;
+    let iso = `${ano || hoje.slice(0, 4)}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
+    if (!ano && iso < hoje) iso = `${Number(hoje.slice(0, 4)) + 1}${iso.slice(4)}`;
+    const [a, m, d] = iso.split('-').map(Number);
+    const conferida = new Date(a, m - 1, d);
+    return conferida.getMonth() === m - 1 && conferida.getDate() === d ? iso : null;
+  });
+  return datas.includes(null) ? null : datas;
+}
+
+// Recria as linhas de boleto (data + valor) a partir do Valor Total e dos prazos, dividindo igual.
+function montarParcelasSimulacao() {
+  const total = parseMoney(contasSimulacaoValorCampo.value);
+  const datas = datasDosPrazosSimulacao(contasSimulacaoPrazosCampo.value, hojeISO());
+  if (!datas || !(total > 0)) {
+    contasSimulacaoParcelasElemento.innerHTML = '';
+    return;
+  }
+  const valores = calcularValoresParcelas(total, datas.length, 'dividir');
+  preencherParcelasSimulacao(datas.map((data, indice) => ({ data, valor: valores[indice] })));
+}
+
+// Desenha as linhas de boleto editáveis da janela.
+function preencherParcelasSimulacao(parcelas) {
+  contasSimulacaoParcelasElemento.innerHTML = parcelas.map((parcela, indice) => `
+    <div class="contas-simulacao-parcela">
+      <span>${indice + 1}</span>
+      <input type="date" value="${parcela.data}" aria-label="Data Do Boleto ${indice + 1}">
+      <input type="text" inputmode="decimal" value="${formatarValorCampo(parcela.valor)}" aria-label="Valor Do Boleto ${indice + 1}">
+    </div>`).join('');
+}
+
+// Abre a janela; com simulação existente, vem preenchida com os boletos dela.
+function abrirJanelaSimulacaoCompra() {
+  contasSimulacaoErroElemento.hidden = true;
+  if (simulacaoCompra) {
+    const total = simulacaoCompra.parcelas.reduce((soma, parcela) => soma + parcela.valor, 0);
+    contasSimulacaoValorCampo.value = formatarValorCampo(total);
+    contasSimulacaoPrazosCampo.value = simulacaoCompra.parcelas.map((parcela) => formatDataBR(parcela.data).slice(0, 5)).join(' ');
+    preencherParcelasSimulacao(simulacaoCompra.parcelas);
+  } else {
+    contasSimulacaoFormularioElemento.reset();
+    contasSimulacaoParcelasElemento.innerHTML = '';
+  }
+  contasSimulacaoJanelaElemento.showModal();
+  contasSimulacaoValorCampo.focus({ preventScroll: true });
+}
+
+contasSimulacaoValorCampo.addEventListener('input', montarParcelasSimulacao);
+contasSimulacaoPrazosCampo.addEventListener('input', montarParcelasSimulacao);
+contasSimulacaoNovoElemento.addEventListener('click', abrirJanelaSimulacaoCompra);
+document.getElementById('contas-simulacao-editar').addEventListener('click', abrirJanelaSimulacaoCompra);
+document.getElementById('contas-simulacao-fechar').addEventListener('click', () => contasSimulacaoJanelaElemento.close());
+contasSimulacaoChaveElemento.addEventListener('click', () => {
+  guardarSimulacaoCompra({ ...simulacaoCompra, ligada: !simulacaoCompra.ligada });
+});
+document.getElementById('contas-simulacao-descartar').addEventListener('click', () => {
+  const anterior = simulacaoCompra;
+  guardarSimulacaoCompra(null);
+  mostrarAviso('Simulação Descartada', { desfazer: () => guardarSimulacaoCompra(anterior) });
+});
+
+contasSimulacaoFormularioElemento.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const hoje = hojeISO();
+  const parcelas = [...contasSimulacaoParcelasElemento.querySelectorAll('.contas-simulacao-parcela')].map((linha) => {
+    const [dataCampo, valorCampo] = linha.querySelectorAll('input');
+    return { data: dataCampo.value, valor: round2(parseMoney(valorCampo.value)) };
+  });
+  const erro = !parcelas.length ? 'Informe o Valor Total e os prazos (ex.: 15 30 45).'
+    : parcelas.some((parcela) => !parcela.data || parcela.data < hoje) ? 'Toda data precisa ser de hoje em diante.'
+      : parcelas.some((parcela) => !(parcela.valor > 0)) ? 'Todo boleto precisa de valor.' : '';
+  if (erro) {
+    contasSimulacaoErroElemento.textContent = erro;
+    contasSimulacaoErroElemento.hidden = false;
+    return;
+  }
+  contasSimulacaoJanelaElemento.close();
+  guardarSimulacaoCompra({ ligada: true, parcelas: parcelas.sort((a, b) => a.data.localeCompare(b.data)) });
 });
 
 // ===================== FIADO =====================
@@ -5095,6 +5345,7 @@ function atualizarAbatimentoInfinitepayContasPagar() {
     { total: contasPagarTotalSegundoCard, restante: segundoCoberto ? 0 : round2(contasPagarTotalSegundoCard - abatimentoSobra) },
   ];
   renderizarSemanasExtrasContasPagar();
+  renderizarPrevisaoContas();
 }
 
 // A sobra escorre em cascata: cobre a primeira semana, o que sobrar cobre a seguinte, e assim por diante.
@@ -6106,6 +6357,42 @@ function executarTestes() {
     ];
     igual(vendidoNoMes(vendas, '2026-12-10', 30), 130);
     igual(vendidoNoMes(vendas, '2026-12-10', null), 150);
+  });
+
+  teste('Previsão — média por dia da semana nas últimas 4 semanas, dia sem venda conta zero', () => {
+    // 2026-12-11 é sexta; as sextas anteriores são 04/12, 27/11, 20/11 e 13/11.
+    const vendas = [
+      { data: '2026-12-04', venda_base: 400 }, { data: '2026-11-27', venda_base: 200 },
+      { data: '2026-11-13', venda_base: 200 }, { data: '2026-11-06', venda_base: 999 },
+      { data: '2026-12-11', venda_base: 999 },
+    ];
+    const medias = mediaVendasPorDiaDaSemana(vendas, '2026-12-11');
+    igual(medias[5], 200);
+    igual(medias[0], 0);
+  });
+
+  teste('Previsão — sobra acumulada por semana, vendas de amanhã em diante menos 15%', () => {
+    const medias = [0, 100, 100, 100, 100, 100, 100];
+    const semanas = previsaoSemanasContas({
+      hoje: '2026-12-11',
+      medias,
+      inicio: 50,
+      semanas: 2,
+      pendencias: [{ data: '2026-12-01', valor: 30 }, { data: '2026-12-12', valor: 20 }, { data: '2026-12-15', valor: 600 }],
+    });
+    // Esta semana: só sábado (100) → 50 + 85 − 30 (atrasada) − 20 = 85.
+    igualJson(semanas[0], { domingo: '2026-12-06', vendas: 100, contas: 50, resultado: 85 });
+    // Próxima: seg–sáb (600) → 85 + 510 − 600 = −5 (falta).
+    igualJson(semanas[1], { domingo: '2026-12-13', vendas: 600, contas: 600, resultado: -5 });
+  });
+
+  teste('Simulação de compra — prazos em dias ou datas, desligada não entra', () => {
+    igualJson(datasDosPrazosSimulacao('15 30 45', '2026-12-11'), ['2026-12-26', '2027-01-10', '2027-01-25']);
+    igualJson(datasDosPrazosSimulacao('20/12, 05/01', '2026-12-11'), ['2026-12-20', '2027-01-05']);
+    igual(datasDosPrazosSimulacao('31/02', '2026-12-11'), null);
+    const simulacao = { ligada: true, parcelas: [{ data: '2026-12-10', valor: 1 }, { data: '2026-12-26', valor: 833.33 }] };
+    igualJson(ocorrenciasSimulacaoCompra(simulacao, '2026-12-11').map((item) => [item.data, item.valor, item.conta.descricao]), [['2026-12-26', 833.33, 'Compra 2/2']]);
+    igualJson(ocorrenciasSimulacaoCompra({ ...simulacao, ligada: false }, '2026-12-11'), []);
   });
 
   teste('Exportar Mês — CSV só do mês atual, com ; e vírgula decimal', () => {
