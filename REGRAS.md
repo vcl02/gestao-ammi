@@ -284,6 +284,8 @@ ligados.
 
 **Menu do avatar e pendências fixas (PC):** no cabeçalho do PC ficam só a lupa, o sino, o Atualizar e o círculo com a inicial; o círculo abre um menu com CNPJ, Tema Claro, Esconder Valores e Sair (fecha tocando fora ou no Esc). Em tela larga (1280px ou mais), o Início mostra as pendências numa coluna fixa à direita, a mesma lista do sino.
 
+**Listas que carregam ao rolar:** os lançamentos do Caixa Casa, do Salário e as semanas fechadas de Contas mostram 30 itens; ao rolar até o fim aparecem mais 30. A busca continua achando todos (abre a lista até o achado).
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

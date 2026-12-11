@@ -1056,6 +1056,7 @@ function irParaAchado({ tela, item }) {
     for (let pai = item.parentElement; pai; pai = pai.parentElement) {
       if (pai.tagName === 'DETAILS') pai.open = true;
     }
+    mostrarItemAdiado(item);
     item.scrollIntoView({ block: 'center', behavior: 'smooth' });
     item.classList.remove('busca-achado');
     void item.offsetWidth;
@@ -1364,6 +1365,48 @@ document.querySelectorAll(SELETOR_FOLHA).forEach((folha) => {
     folha.style.transform = '';
     if (descida > 90) fecharFolhas();
   }, { passive: true });
+});
+
+// Listas longas carregam aos poucos: mostram 30 itens e, quando o último aparece na tela
+// ao rolar, mostram mais 30. Os itens escondidos continuam na página (a busca os acha).
+const ITENS_POR_VEZ = 30;
+const LISTAS_AOS_POUCOS = ['caixa-casa-lista-lancamentos', 'salario-lista-lancamentos', 'contas-pagar-lista-semanas-fechadas'];
+const observadorFimDaLista = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entradas) => {
+    entradas.forEach((entrada) => {
+      if (!entrada.isIntersecting) return;
+      observadorFimDaLista.unobserve(entrada.target);
+      mostrarMaisItens(entrada.target.parentElement);
+    });
+  }, { rootMargin: '300px 0px' })
+  : null;
+
+// Mostra até `limite` itens da lista (os demais ficam com a classe item-adiado) e vigia o último visível.
+function limitarItensVisiveis(lista, limite) {
+  const itens = [...lista.children];
+  lista.dataset.visiveis = String(limite);
+  itens.forEach((item, indice) => item.classList.toggle('item-adiado', indice >= limite));
+  if (observadorFimDaLista && itens.length > limite) observadorFimDaLista.observe(itens[limite - 1]);
+}
+
+function mostrarMaisItens(lista) {
+  if (!lista) return;
+  limitarItensVisiveis(lista, Number(lista.dataset.visiveis || ITENS_POR_VEZ) + ITENS_POR_VEZ);
+}
+
+// Achado da busca escondido: mostra a lista até ele.
+function mostrarItemAdiado(item) {
+  if (!item.classList.contains('item-adiado')) return;
+  const lista = item.parentElement;
+  limitarItensVisiveis(lista, [...lista.children].indexOf(item) + ITENS_POR_VEZ);
+}
+
+LISTAS_AOS_POUCOS.forEach((id) => {
+  const lista = document.getElementById(id);
+  if (!lista) return;
+  // Lista redesenhada (Atualizar, novo lançamento): mantém quantos já estavam à vista.
+  new MutationObserver(() => limitarItensVisiveis(lista, Number(lista.dataset.visiveis || ITENS_POR_VEZ)))
+    .observe(lista, { childList: true });
 });
 
 function abrirTelaInicialAposLogin() {
@@ -6189,6 +6232,16 @@ function executarTestes() {
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));
+  teste('Listas — mostram 30 itens e mais 30 a cada fim de rolagem', () => {
+    const lista = document.createElement('ul');
+    for (let i = 0; i < 70; i += 1) lista.append(document.createElement('li'));
+    limitarItensVisiveis(lista, 30);
+    igual(lista.querySelectorAll('.item-adiado').length, 40);
+    mostrarMaisItens(lista);
+    igual(lista.querySelectorAll('.item-adiado').length, 10);
+    mostrarItemAdiado(lista.children[69]);
+    igual(lista.querySelectorAll('.item-adiado').length, 0);
+  });
 
   const lista = document.getElementById('testes-lista');
   resultados.forEach((resultado) => {
