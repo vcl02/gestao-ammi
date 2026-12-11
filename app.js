@@ -3811,7 +3811,11 @@ async function carregarFiado() {
 
   let totalGeral = 0;
 
-  fiadoListaPessoasElemento.innerHTML = pessoas.map((nome) => {
+  // Quem está zerado vai para o fim da lista (na mesma ordem de antes), com fonte menor.
+  const devendo = (nome) => (saldosPorPessoa.get(chavePessoaFiado(nome)) ?? 0) > 0.005;
+  const pessoasNaLista = [...pessoas.filter(devendo), ...pessoas.filter((nome) => !devendo(nome))];
+
+  fiadoListaPessoasElemento.innerHTML = pessoasNaLista.map((nome) => {
     const chave = chavePessoaFiado(nome);
     const lancamentosDaPessoa = lancamentos.filter((lancamento) => chavePessoaFiado(lancamento.pessoa_nome) === chave);
     const saldoPessoa = saldosPorPessoa.get(chave);
@@ -3841,7 +3845,7 @@ async function carregarFiado() {
       }).join('');
 
     return `
-      <li class="semana-grupo">
+      <li class="semana-grupo${saldoPessoa > 0.005 ? '' : ' fiado-pessoa-zerada'}">
         <details class="fiado-pessoa-details">
           <summary class="fiado-pessoa-summary">
             ${avatarFiado(nome)}<span class="fiado-pessoa-nome">${nome}</span>
