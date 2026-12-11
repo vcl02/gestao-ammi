@@ -270,6 +270,8 @@ ligados.
 
 **Salário, Hoje na faixa:** quando o salário do dia já está todo pago (falta pagar zero), a faixa de dias começa em Hoje com a comissão do dia; antes disso começa em Ontem.
 
+**Pendências (sininho):** a lista abre logo abaixo do sino tocado, como notificação (setinha apontando para ele, bolinha na cor do módulo em cada item), sem botão de fechar: fecha tocando de novo no sino, fora da lista, no Esc ou escolhendo um item. No celular ocupa a tela toda, com a setinha de voltar ao lado do título.
+
 **Cores e tema:** toda cor sai das variáveis do topo do style.css, escritas com `light-dark(claro, escuro)`; o tema vem do `color-scheme` do `<html>` (escuro por padrão, `data-tema="claro"` liga o claro). Fundos suaves (`--sucesso-fundo`, `--perigo-fundo`, `--primaria-fundo`, `--neutro-fundo`) derivam das cores. Não escrever cor fixa no CSS. Tema claro com contraste revisto (texto suave, roxo, verde, vermelho e amarelo mais escuros).
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho

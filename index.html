@@ -743,9 +743,9 @@
   </dialog>
 
   <!-- Pendências: o que pede ação de alguém; cada item leva ao módulo -->
-  <dialog id="pendencias-janela" class="modal-aviso" aria-labelledby="pendencias-janela-titulo">
-    <button type="button" id="pendencias-janela-fechar" class="botao-icone modal-aviso-fechar" aria-label="Fechar">×</button>
-    <h2 id="pendencias-janela-titulo">Pendências</h2>
+  <!-- Pendências: abre logo abaixo do sino, como notificação; fecha tocando fora ou no Esc -->
+  <dialog id="pendencias-janela" class="pendencias-popover" aria-labelledby="pendencias-janela-titulo">
+    <h2 id="pendencias-janela-titulo" class="pendencias-popover-titulo"><button type="button" class="botao-icone pendencias-voltar" aria-label="Voltar" title="Voltar"><svg class="icone" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform: rotate(180deg)"><use href="#icone-seta"></use></svg></button>Pendências</h2>
     <ul id="pendencias-lista" class="pendencias-lista"></ul>
   </dialog>
 

@@ -2478,19 +2478,70 @@ input[readonly] {
   text-align: center;
 }
 
+/* Pendências: lista flutuante logo abaixo do sino, com setinha apontando para ele */
+.pendencias-popover {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+  color: var(--texto);
+  overflow: visible;
+  transform-origin: calc(var(--seta, 90%)) top;
+}
+
+.pendencias-popover[open] {
+  animation: pendencias-abre 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes pendencias-abre {
+  from { opacity: 0; transform: translateY(-6px) scale(0.94); }
+}
+
+.pendencias-popover::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: calc(var(--seta, 90%) - 7px);
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--borda);
+  border-left: 1px solid var(--borda);
+  background: var(--fundo-bloco);
+  transform: rotate(45deg);
+}
+
+.pendencias-popover-titulo {
+  margin: 4px 8px 8px;
+  font-size: var(--fonte-texto);
+  font-weight: 700;
+}
+
 .pendencias-lista {
   display: flex;
   flex-direction: column;
-  gap: var(--espaco-item);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.pendencias-lista .estado-vazio {
+  padding: 8px;
+  color: var(--texto-suave);
+  font-size: var(--fonte-texto);
+}
+
 .pendencias-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  padding: var(--espaco-linha) var(--espaco-pagina);
-  border: 1px solid var(--borda);
+  padding: 10px 8px;
+  border: none;
   border-radius: var(--raio-medio);
   background: none;
   color: var(--texto);
@@ -2500,8 +2551,68 @@ input[readonly] {
   cursor: pointer;
 }
 
+/* Bolinha na cor do módulo, como notificação não lida */
+.pendencias-item::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primaria);
+}
+
+.pendencias-item-contas-pagar::before { background: var(--alerta); }
+.pendencias-item-salario::before { background: var(--primaria-clara); }
+
 .pendencias-item:hover {
-  border-color: var(--primaria);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+}
+
+/* Celular: ocupa a tela toda, com a setinha de voltar no título (como app de rede social) */
+.pendencias-voltar {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .pendencias-popover {
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: calc(env(safe-area-inset-top) + 12px) 12px 12px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .pendencias-popover::before {
+    display: none;
+  }
+
+  .pendencias-popover[open] {
+    animation: pendencias-sobe 0.25s ease-out;
+  }
+
+  @keyframes pendencias-sobe {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+
+  .pendencias-popover-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: var(--fonte-titulo);
+  }
+
+  .pendencias-voltar {
+    display: inline-flex;
+  }
+
+  .pendencias-item {
+    padding: 14px 8px;
+    font-size: var(--fonte-base);
+  }
 }
 
 .infinitepay-atualizar-botao:disabled {
