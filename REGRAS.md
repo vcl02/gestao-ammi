@@ -296,7 +296,7 @@ ligados.
 
 **Prévia ao passar o mouse (PC):** parar o mouse num card do Início mostra, logo abaixo (ou acima, se não couber), o resumo do módulo; segurar o clique continua abrindo a prévia grande.
 
-**Resumo do Caixa Casa:** com Após Aluguel igual ao Total (sem aluguel aberto ou caixa zerado/negativo), só o Total aparece. Diferentes, os dois aparecem: Após Aluguel grande à esquerda (o destaque, copiado pelo card do Início) e o Total menor à direita. A etiqueta "−R$ X Do Aluguel" saiu.
+**Resumo do Caixa Casa:** o Total é sempre o destaque (grande à esquerda, copiado pelo card do Início). Após Aluguel só aparece, menor à direita, quando é maior que zero e diferente do Total; zero ou igual ao Total, fica só o Total. A etiqueta "−R$ X Do Aluguel" saiu.
 
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
@@ -629,10 +629,8 @@ O card mostra dois valores:
 - **Total** — valor principal (em destaque), o saldo original sem o
   abatimento do aluguel; é o mesmo valor do card no Início.
 - **Após Aluguel** — valor secundário, calculado como
-  `max(saldo − primeiro aluguel aberto, 0)`. No rodapé do card, uma etiqueta no
-  mesmo estilo da de Contas a Pagar mostra quanto foi descontado
-  (*−R$ X Do Aluguel*, que é `min(max(saldo, 0), aluguel)`); some quando não
-  há aluguel aberto ou o caixa não tem saldo positivo.
+  `max(saldo − primeiro aluguel aberto, 0)`. Só aparece quando é maior que
+  zero e diferente do Total.
 
 O aluguel usado nessa projeção segue a mesma definição de primeiro aluguel
 aberto do módulo Contas a Pagar. O cálculo não cria saída no Caixa Casa.

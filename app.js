@@ -1954,20 +1954,13 @@ function exibirSaldoAposAluguelCaixaCasa(saldoCaixa, valorAluguel) {
   definirProgressoInicio('caixa-casa', valorAluguel > 0 ? Math.max(saldoCaixa, 0) / valorAluguel : null);
   const aposAluguel = calcularSaldoAposAluguel(saldoCaixa, valorAluguel);
   caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(aposAluguel);
-  // Regra do Victor: igual ao Total, só o Total aparece. Diferente, os dois aparecem: Após Aluguel
-  // grande à esquerda (o destaque, que o card do Início copia) e o Total menor à direita. Sem etiqueta.
-  // Caixa zerado ou negativo não abate nada do aluguel: conta como igual (só o Total).
-  const diferente = valorAluguel > 0 && saldoCaixa > 0.005 && Math.abs(aposAluguel - saldoCaixa) > 0.005;
-  const itemApos = caixaCasaSaldoAposAluguelElemento.closest('.saldo-semana-item');
-  itemApos.hidden = !diferente;
-  itemApos.style.order = diferente ? '-1' : '';
-  caixaCasaSaldoAposAluguelElemento.className = diferente ? 'saldo-valor' : 'saldo-valor-secundario';
-  caixaCasaSaldoAposAluguelElemento.classList.toggle('negativo', aposAluguel < 0);
-  document.getElementById('caixa-casa-saldo-total').className = diferente ? 'saldo-valor-secundario' : 'saldo-valor';
-  const destaque = diferente ? aposAluguel : saldoCaixa;
+  // Regra do Victor: o Total é sempre o destaque (grande à esquerda, o que o card do Início copia).
+  // Após Aluguel só aparece, menor à direita, quando é maior que zero e difere do Total. Sem etiqueta.
+  const mostrarApos = valorAluguel > 0 && aposAluguel > 0.005 && Math.abs(aposAluguel - saldoCaixa) > 0.005;
+  caixaCasaSaldoAposAluguelElemento.closest('.saldo-semana-item').hidden = !mostrarApos;
   const destaqueElemento = document.getElementById('caixa-casa-destaque');
-  destaqueElemento.textContent = formatMoney(destaque);
-  destaqueElemento.classList.toggle('negativo', destaque < 0);
+  destaqueElemento.textContent = formatMoney(saldoCaixa);
+  destaqueElemento.classList.toggle('negativo', saldoCaixa < 0);
   caixaCasaAbatimentoAluguelElemento.hidden = true;
 }
 const caixaCasaSaldoTotalElemento = document.getElementById('caixa-casa-saldo-total');
@@ -6018,13 +6011,16 @@ function executarTestes() {
   teste('Caixa — saldo após aluguel preserva a sobra', () => igual(calcularSaldoAposAluguel(800, 500), 300));
   teste('Aluguel — abatimento não ultrapassa o aluguel', () => igual(calcularAbatimentoAluguel(800, 500), 500));
   teste('Aluguel — saldo negativo não gera abatimento', () => igual(calcularAbatimentoAluguel(-10, 500), 0));
-  teste('Caixa — Após Aluguel só aparece (e vira destaque) quando difere do Total; sem etiqueta', () => {
+  teste('Caixa — Total é sempre o destaque; Após Aluguel só aparece quando > 0 e difere do Total', () => {
     const etiqueta = document.getElementById('caixa-casa-abatimento-aluguel');
     const itemApos = document.getElementById('caixa-casa-saldo-apos-aluguel').closest('.saldo-semana-item');
     exibirSaldoAposAluguelCaixaCasa(800, 500);
     igual(itemApos.hidden, false);
-    igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(300));
+    igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(800));
     igual(etiqueta.hidden, true);
+    exibirSaldoAposAluguelCaixaCasa(300, 500);
+    igual(itemApos.hidden, true);
+    igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(300));
     exibirSaldoAposAluguelCaixaCasa(-10, 500);
     igual(itemApos.hidden, true);
     igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(-10));
@@ -6449,7 +6445,7 @@ function executarTestes() {
   });
   teste('Interface — card do Caixa possui os dois saldos, com o Total em destaque', () => {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
-    igual(['saldo-valor', 'saldo-valor-secundario'].includes(document.getElementById('caixa-casa-saldo-total').className), true);
+    igual(document.getElementById('caixa-casa-saldo-total').classList.contains('saldo-valor'), true);
     igual(document.getElementById('caixa-casa-saldo-apos-aluguel').classList.contains('saldo-valor-secundario'), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
