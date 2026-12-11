@@ -1483,6 +1483,11 @@ function pendenciasContasPagar(ocorrencias, emprestimoLancamentos, hoje) {
   const atrasadas = ocorrencias.filter((ocorrencia) => entraNoResumoSemanal(ocorrencia) && ocorrencia.data < hoje).length;
   const pendencias = [];
   if (atrasadas) pendencias.push({ quantidade: atrasadas, texto: atrasadas === 1 ? '1 Conta Atrasada' : `${atrasadas} Contas Atrasadas` });
+  const [ano, mes, dia] = hoje.split('-').map(Number);
+  const depois = new Date(ano, mes - 1, dia + 1);
+  const amanha = `${depois.getFullYear()}-${String(depois.getMonth() + 1).padStart(2, '0')}-${String(depois.getDate()).padStart(2, '0')}`;
+  const vencemAmanha = ocorrencias.filter((ocorrencia) => entraNoResumoSemanal(ocorrencia) && ocorrencia.data === amanha).length;
+  if (vencemAmanha) pendencias.push({ quantidade: vencemAmanha, texto: vencemAmanha === 1 ? '1 Conta Vence Amanhã' : `${vencemAmanha} Contas Vencem Amanhã` });
   if (emprestimoPendente(emprestimoLancamentos)) pendencias.push({ quantidade: 1, texto: 'Empréstimo Sem Data' });
   return pendencias;
 }
@@ -5353,6 +5358,7 @@ function executarTestes() {
       { data: '2026-12-09', paga: false }, { data: '2026-12-08', paga: true }, { data: '2026-12-10', paga: false },
     ];
     igualJson(pendenciasContasPagar(ocorrencias, [], '2026-12-10'), [{ quantidade: 1, texto: '1 Conta Atrasada' }]);
+    igualJson(pendenciasContasPagar([{ data: '2026-12-11', paga: false }, { data: '2026-12-11', paga: true }], [], '2026-12-10'), [{ quantidade: 1, texto: '1 Conta Vence Amanhã' }]);
     const semData = [{ tipo: 'divida', origem: 'extrato:1', data_vencimento: null }];
     igualJson(pendenciasContasPagar([], semData, '2026-12-10'), [{ quantidade: 1, texto: 'Empréstimo Sem Data' }]);
     atualizarPendencias('fiado', pendenciasFiado([{}, {}]));
