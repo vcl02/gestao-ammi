@@ -3212,9 +3212,20 @@ input[readonly] {
     overflow: hidden;
   }
 
-  .infinitepay-blocos-desktop .infinitepay-vendas-hoje > span {
+  /* Textos do bloco por cima do gráfico; o fio da meta e a dica do gráfico continuam soltos (absolutos) */
+  .infinitepay-blocos-desktop .infinitepay-vendas-hoje > span:not(.vendas-meta):not(.vendas-grafico-dica) {
     position: relative;
     z-index: 1;
+  }
+
+  .infinitepay-blocos-desktop .vendas-meta {
+    z-index: 2;
+  }
+
+  /* Bloco baixo no cabeçalho: a dica fica dentro dele, no alto, sem ser cortada */
+  .infinitepay-blocos-desktop .vendas-grafico-dica {
+    top: 4px !important;
+    transform: translateX(-50%);
   }
 
   .infinitepay-blocos-desktop .vendas-grafico {
