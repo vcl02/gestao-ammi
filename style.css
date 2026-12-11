@@ -32,6 +32,11 @@
   --sombra: light-dark(0 1px 3px rgba(40, 30, 80, 0.1), 0 1px 3px rgba(0, 0, 0, 0.35));
   --sombra-flutuante: light-dark(0 12px 36px rgba(40, 30, 80, 0.18), 0 12px 36px rgba(0, 0, 0, 0.5));
   --sombra-pequena: light-dark(0 1px 4px rgba(40, 30, 80, 0.2), 0 1px 4px rgba(0, 0, 0, 0.3));
+  /* Pílula de aviso no topo (estilo ilha do iPhone): sempre escura, texto claro */
+  --ilha: light-dark(#17151f, #000000);
+  --ilha-texto: light-dark(#ffffff, #f4f2fa);
+  /* Mola: passa um pouco do ponto e volta (abrir folha, menus, avisos) */
+  --mola: cubic-bezier(0.34, 1.45, 0.64, 1);
 
   /* Cantos arredondados */
   --raio-grande: 12px;
@@ -3929,4 +3934,198 @@ body {
 
 .pendencias-lista .estado-vazio-alegre {
   padding: var(--espaco-secao) 8px;
+}
+
+/* ===== Ideias de apps grandes ===== */
+
+/* Aviso como pílula no topo (estilo ilha do iPhone): nasce pequena e se expande com mola */
+.aviso-flutuante,
+.aviso-flutuante.aviso-erro {
+  top: calc(10px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 10px 18px 10px 14px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: var(--ilha);
+  color: var(--ilha-texto);
+  font-weight: 600;
+  transform: translate(-50%, -6px) scale(0.5, 0.7);
+  transform-origin: top center;
+  transition: opacity 0.2s ease, transform 0.42s var(--mola);
+}
+
+.aviso-flutuante::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sucesso);
+}
+
+.aviso-flutuante.aviso-erro::before {
+  background: var(--perigo);
+}
+
+.aviso-flutuante.aviso-visivel {
+  transform: translate(-50%, 0) scale(1);
+}
+
+@media (max-width: 899.98px) {
+  .aviso-flutuante,
+  .aviso-flutuante.aviso-erro {
+    bottom: auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .aviso-flutuante,
+  .aviso-flutuante.aviso-erro {
+    top: calc(var(--altura-cabecalho, 96px) + 12px);
+  }
+}
+
+/* Mola nas aberturas: folha do formulário, menu do avatar e card que cresce */
+@media (max-width: 899.98px) {
+  .painel.folha-aberta > form.bloco,
+  .painel.folha-aberta > .abas-paineis,
+  .painel.folha-aberta > .salario-formularios {
+    transition: transform 0.45s var(--mola), max-height 0.35s var(--mola), visibility 0s;
+  }
+
+  /* Folha em duas alturas: metade da tela; puxada para cima, tela cheia */
+  .painel > form.bloco,
+  .painel > .abas-paineis,
+  .painel > .salario-formularios {
+    min-height: 50vh;
+  }
+
+  .painel > .folha-cheia {
+    min-height: calc(100dvh - 12px - env(safe-area-inset-top));
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top));
+  }
+}
+
+@media (min-width: 900px) {
+  .avatar-menu:not([hidden]) {
+    animation: avatar-menu-abrir 0.32s var(--mola);
+  }
+
+  .desktop-inicio .inicio-card {
+    transition: transform 0.35s var(--mola), border-color var(--duracao-padrao) ease, box-shadow var(--duracao-padrao) ease;
+  }
+
+  .desktop-inicio .inicio-card.card-em-previa {
+    transform: scale(1.02);
+    box-shadow: var(--sombra-flutuante);
+  }
+}
+
+/* Dica do gráfico de Vendas: dia e valor sobre o ponto */
+.vendas-grafico-dica {
+  position: absolute;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: var(--raio-pilula);
+  background: var(--ilha);
+  color: var(--ilha-texto);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 4px));
+  font-variant-numeric: tabular-nums;
+}
+
+.vendas-grafico-dica[hidden] {
+  display: none;
+}
+
+/* Prévia flutuante do PC, abaixo do card do Início */
+.previa-flutuante {
+  position: fixed;
+  z-index: 25;
+  padding: var(--espaco-item);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+  pointer-events: none;
+  animation: previa-flutuante-abre 0.35s var(--mola);
+}
+
+.previa-flutuante[hidden] {
+  display: none;
+}
+
+.previa-flutuante .saldo-bloco {
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+
+@keyframes previa-flutuante-abre {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+}
+
+/* Cada módulo com um degradê suave da sua cor no topo */
+#view-fiado { --cor-modulo: var(--primaria); }
+#view-caixa-casa { --cor-modulo: var(--sucesso); }
+#view-contas-pagar { --cor-modulo: var(--alerta); }
+#view-salario { --cor-modulo: var(--primaria-clara); }
+
+.painel:not([hidden]) {
+  background-image: radial-gradient(120% 340px at 50% -60px, color-mix(in srgb, var(--cor-modulo, var(--primaria)) 22%, transparent), transparent);
+  background-repeat: no-repeat;
+}
+
+/* Mais respiro e títulos mais leves (visual mais calmo) */
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 900px) {
+  .grade-desktop .painel:not([hidden]) {
+    gap: 0 56px;
+    padding-top: 48px;
+  }
+
+  .desktop-inicio > .inicio-cards {
+    gap: clamp(16px, 2vw, 36px);
+  }
+}
+
+/* Barrinha de atualização: risco fino no topo enquanto a InfinitePay responde */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primaria-clara), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+html.atualizando body::before {
+  opacity: 1;
+  animation: barrinha-atualizando 1.1s ease-in-out infinite;
+}
+
+@keyframes barrinha-atualizando {
+  from { background-position: -40% 0; }
+  to { background-position: 140% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.atualizando body::before {
+    animation: none;
+    background-size: 100% 100%;
+  }
 }
