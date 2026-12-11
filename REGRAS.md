@@ -268,6 +268,8 @@ ligados.
 
 **Rótulos do Salário:** comissão sem descrição aparece como "Comissão · Venda R$ X".
 
+**Salário, Hoje na faixa:** quando o salário do dia já está todo pago (falta pagar zero), a faixa de dias começa em Hoje com a comissão do dia; antes disso começa em Ontem.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

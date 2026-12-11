@@ -2417,7 +2417,9 @@ function renderizarSalarioDias(dias, hoje) {
   // Hoje ainda está correndo: a faixa começa em Ontem.
   // Só os últimos 7 dias (pedido do Victor): a faixa não carrega o histórico todo.
   // Dia com comissão zero não aparece no resumo.
-  faixa.innerHTML = dias.filter((dia) => dia.data < hoje && Math.abs(dia.valor) >= 0.005).slice(0, 7).map((dia) => `
+  // Hoje entra (como primeiro item) quando o salário do dia já está todo pago.
+  const hojeQuitado = salarioSaldoAtual <= 0.005;
+  faixa.innerHTML = dias.filter((dia) => (dia.data < hoje || (dia.data === hoje && hojeQuitado)) && Math.abs(dia.valor) >= 0.005).slice(0, 7).map((dia) => `
     <span class="saldo-semana-item">
       <span class="saldo-valor-secundario">${formatMoney(dia.valor)}</span>
       <span class="saldo-rotulo">${rotulo(dia.data)}</span>

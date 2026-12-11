@@ -611,8 +611,8 @@
           <summary>Contas Cadastradas</summary>
           <ul id="contas-pagar-lista-contas-cadastradas" class="lancamentos"></ul>
         </details>
+        <button type="button" class="exportar-mes" data-exportar="contas">Exportar Mês (CSV)</button>
       </div>
-      <button type="button" class="exportar-mes" data-exportar="contas">Exportar Mês (CSV)</button>
     </section>
 
     <!-- ===================== SALÁRIO =====================
@@ -640,6 +640,8 @@
         </div>
       </section>
 
+      <!-- Formulários à direita no desktop (pagamento e meta), um embaixo do outro -->
+      <div class="salario-formularios">
       <!-- Formulário: pagamento ou desconto que não foi Pix (almoço, metrô...) -->
       <form id="salario-pagamento-formulario" class="bloco">
         <p id="salario-hoje-aviso" class="salario-hoje-aviso" hidden></p>
@@ -666,13 +668,16 @@
         <input type="text" id="meta-vendas-valor" inputmode="decimal" placeholder="0,00">
         <button type="submit">Salvar Meta</button>
       </form>
+      </div>
 
       <!-- Histórico dos últimos lançamentos (vendas e pagamentos) -->
-      <details class="lista" open>
-        <summary>Últimos Lançamentos</summary>
-        <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
-      </details>
-      <button type="button" class="exportar-mes" data-exportar="salario">Exportar Mês (CSV)</button>
+      <div class="lista-grupo">
+        <details class="lista" open>
+          <summary>Últimos Lançamentos</summary>
+          <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
+        </details>
+        <button type="button" class="exportar-mes" data-exportar="salario">Exportar Mês (CSV)</button>
+      </div>
     </section>
   </div>
 
