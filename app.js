@@ -3676,13 +3676,16 @@ async function carregarContasPagar() {
     }
   }
 
-  // Primeiro dia (domingo) da semana da data, em DD/MM, para a dica "A Partir De" das semanas futuras.
+  // Primeiro dia (domingo) da semana da data, em DD/MM/AAAA.
   function inicioSemanaBR(isoData) {
     const [ano, mes, dia] = isoData.split('-').map(Number);
     const domingo = new Date(ano, mes - 1, dia - new Date(ano, mes - 1, dia).getDay());
-    return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}`;
+    return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}/${domingo.getFullYear()}`;
   }
-  const dicaSemana = (semana) => (semana.saltos > 0 ? `${rotuloDistanciaSemana(semana.saltos)} (A Partir De ${inicioSemanaBR(semana.dataRef)})` : '');
+  // Semanas a partir de 2 à frente aparecem pela data ("Semana Do 28/12/2026"); a distância
+  // ("Em 3 Semanas") fica na dica ao passar o mouse. Esta Semana e Próxima Semana seguem com o nome.
+  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Do ${inicioSemanaBR(semana.dataRef)}` : rotuloDistanciaSemana(semana.saltos));
+  const dicaSemana = (semana) => (semana.saltos >= 2 ? rotuloDistanciaSemana(semana.saltos) : semana.saltos === 1 ? `A Partir De ${inicioSemanaBR(semana.dataRef)}` : '');
 
   function rotuloDistanciaSemana(saltos) {
     if (saltos === 0) return 'Esta Semana';
@@ -3701,9 +3704,9 @@ async function carregarContasPagar() {
   contasPagarTotalSegundoCard = round2(proximaSemana.total);
   atualizarAbatimentoInfinitepayContasPagar();
   contasPagarRotuloSemanaAtualElemento.textContent = totalAtrasadas > 0
-    ? `Atrasadas + ${rotuloDistanciaSemana(semanaAtual.saltos)}`
-    : rotuloDistanciaSemana(semanaAtual.saltos);
-  contasPagarRotuloProximaSemanaElemento.textContent = rotuloDistanciaSemana(proximaSemana.saltos);
+    ? `Atrasadas + ${rotuloSemana(semanaAtual)}`
+    : rotuloSemana(semanaAtual);
+  contasPagarRotuloProximaSemanaElemento.textContent = rotuloSemana(proximaSemana);
   contasPagarRotuloSemanaAtualElemento.title = dicaSemana(semanaAtual);
   contasPagarRotuloProximaSemanaElemento.title = dicaSemana(proximaSemana);
 
@@ -3717,7 +3720,7 @@ async function carregarContasPagar() {
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
-  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloDistanciaSemana(semana.saltos), dica: dicaSemana(semana) }));
+  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloSemana(semana), dica: dicaSemana(semana) }));
   renderizarSemanasExtrasContasPagar();
 
   const anoHoje = semanaAtual.ano;
