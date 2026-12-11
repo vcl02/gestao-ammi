@@ -3738,7 +3738,8 @@ async function carregarContasPagar() {
     semanasExtras.push(seguinte);
     semanaAnterior = seguinte;
   }
-  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloSemana(semana), dica: dicaSemana(semana) }));
+  contasPagarSemanasExtras = semanasExtras.map((semana) => ({ total: round2(semana.total), rotulo: rotuloSemana(semana), dica: dicaSemana(semana), domingo: domingoDaSemanaISO(semana.dataRef) }));
+  contasPagarDomingosCards = [domingoDaSemanaISO(semanaAtual.dataRef), domingoDaSemanaISO(proximaSemana.dataRef)];
   renderizarSemanasExtrasContasPagar();
 
   const anoHoje = semanaAtual.ano;
@@ -4186,17 +4187,19 @@ bloquearDuranteSubmit(contasPagarFormularioElemento, async (e) => {
 });
 
 // ===================== PREVISÃO E SIMULAÇÃO DE COMPRA (Contas) =====================
-// Previsão: para cada semana, o que deve sobrar ou faltar contando o Saldo, o A Receber e as vendas
+// Previsão: badge em cima de cada semana do resumo com o que deve sobrar ou faltar contando o Saldo, o A Receber e as vendas
 // esperadas (média dos mesmos dias da semana), já sem os 15% do salário. Simulação de compra: boletos
 // de mentira guardados só no aparelho, que entram nas semanas de Contas enquanto a chavinha está ligada.
 
-const PREVISAO_SEMANAS = 8;
+// 10 semanas: cobre as semanas do resumo, que vão até 8 à frente de hoje.
+const PREVISAO_SEMANAS = 10;
+let contasPrevisaoPorDomingo = new Map();
+let contasPagarDomingosCards = [];
 const PREVISAO_SEMANAS_MEDIA = 4;
 const PREVISAO_PARTE_DA_LOJA = 0.85;
 const SIMULACAO_COMPRA_CHAVE = 'simulacaoCompra';
 let simulacaoCompra = lerSimulacaoCompraDoAparelho();
 
-const contasPrevisaoListaElemento = document.getElementById('contas-previsao-lista');
 const contasSimulacaoBarraElemento = document.getElementById('contas-simulacao-barra');
 const contasSimulacaoResumoElemento = document.getElementById('contas-simulacao-resumo');
 const contasSimulacaoChaveElemento = document.getElementById('contas-simulacao-chave');
@@ -4291,7 +4294,23 @@ function previsaoSemanasContas({ hoje, pendencias, medias, inicio, semanas = PRE
   return lista;
 }
 
-// Desenha a Previsão em Contas e a faixa da simulação (quando existe uma).
+// Domingo da semana de uma data ISO (as semanas da previsão vão de domingo a sábado).
+function domingoDaSemanaISO(isoDate) {
+  return somarDiasISO(isoDate, -diaDaSemanaISO(isoDate));
+}
+
+// Badge da previsão em cima de uma semana: "Sobra R$ X" verde ou "Falta R$ X" vermelho.
+// Sem previsão para aquele domingo (ou ainda sem contas carregadas), não aparece.
+function badgePrevisaoSemana(domingo) {
+  const semana = contasPrevisaoPorDomingo.get(domingo);
+  if (!semana) return '';
+  const sobra = semana.resultado >= 0;
+  const dica = `Previsão: Vendas ${formatMoney(semana.vendas)} · Contas ${formatMoney(semana.contas)}`;
+  return `<span class="contas-previsao-badge ${sobra ? 'contas-previsao-sobra' : 'contas-previsao-falta'}" title="${dica}">${sobra ? 'Sobra' : 'Falta'} ${formatMoney(Math.abs(semana.resultado))}</span>`;
+}
+
+// Calcula a previsão das semanas, põe o badge em cima de cada semana do resumo de Contas
+// e atualiza a faixa da simulação (quando existe uma).
 function renderizarPrevisaoContas() {
   if (contasPagarTotalPrimeiroCard === null) return;
   const hoje = hojeISO();
@@ -4304,18 +4323,14 @@ function renderizarPrevisaoContas() {
     medias: mediaVendasPorDiaDaSemana(salarioVendasHistoricas, hoje),
     inicio: round2(inicio),
   });
-  const rotulo = (indice, domingo) => (indice === 0 ? 'Esta Semana' : indice === 1 ? 'Próxima Semana' : `Semana ${formatDataBR(domingo).slice(0, 5)}`);
-  contasPrevisaoListaElemento.innerHTML = semanas.map((semana, indice) => {
-    const sobra = semana.resultado >= 0;
-    return `
-      <li class="lancamento-item">
-        <div class="lancamento-info">
-          <span class="lancamento-desc">${rotulo(indice, semana.domingo)}</span>
-          <span class="lancamento-data contas-previsao-detalhe">Vendas ${formatMoney(semana.vendas)} · Contas ${formatMoney(semana.contas)}</span>
-        </div>
-        <span class="lancamento-valor ${sobra ? 'positivo' : 'negativo'}">${sobra ? 'Sobra' : 'Falta'} ${formatMoney(Math.abs(semana.resultado))}</span>
-      </li>`;
-  }).join('');
+  contasPrevisaoPorDomingo = new Map(semanas.map((semana) => [semana.domingo, semana]));
+  ['contas-pagar-previsao-semana-atual', 'contas-pagar-previsao-proxima-semana'].forEach((id, indice) => {
+    const elemento = document.getElementById(id);
+    const html = badgePrevisaoSemana(contasPagarDomingosCards[indice]);
+    elemento.hidden = !html;
+    if (html) elemento.outerHTML = html.replace('<span ', `<span id="${id}" `);
+  });
+  renderizarSemanasExtrasContasPagar();
 
   contasSimulacaoBarraElemento.hidden = !simulacaoCompra;
   contasSimulacaoNovoElemento.hidden = Boolean(simulacaoCompra);
@@ -5344,7 +5359,6 @@ function atualizarAbatimentoInfinitepayContasPagar() {
     { total: contasPagarTotalPrimeiroCard, restante: cobertas ? 0 : restante },
     { total: contasPagarTotalSegundoCard, restante: segundoCoberto ? 0 : round2(contasPagarTotalSegundoCard - abatimentoSobra) },
   ];
-  renderizarSemanasExtrasContasPagar();
   renderizarPrevisaoContas();
 }
 
@@ -5378,7 +5392,7 @@ function renderizarSemanasExtrasContasPagar() {
       ? `<span class="saldo-valor-secundario valor-coberto" title="Coberta Pelo Saldo E A Receber">${formatMoney(semana.total)}</span>`
       : `<span class="saldo-valor-secundario">${formatMoney(restante)}</span>`;
     const etiqueta = !coberta && abatimento > 0 ? `<span class="contas-pagar-abatimento-sobra">−${formatMoney(abatimento)} Da Sobra</span>` : '';
-    return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo" title="${semana.dica || ''}">${semana.rotulo}</span>${etiqueta}</span>`;
+    return `<span class="saldo-semana-item">${valor}<span class="saldo-rotulo" title="${semana.dica || ''}">${semana.rotulo}</span>${etiqueta}${badgePrevisaoSemana(semana.domingo)}</span>`;
   }).join('');
   destacarPrimeiraSemanaPendente();
   esconderSemanasExtrasQueNaoCabem();
@@ -5398,7 +5412,7 @@ function copiaProximaSemanaParaFaixa() {
   const etiqueta = sobra.hidden ? '' : `<span class="contas-pagar-abatimento-sobra">${sobra.textContent}</span>`;
   const rotuloElemento = document.getElementById('contas-pagar-rotulo-proxima-semana');
   const rotulo = rotuloElemento.textContent;
-  return `<span class="saldo-semana-item copia-proxima-semana"><span class="saldo-valor-secundario${coberto}">${valor.textContent}</span><span class="saldo-rotulo" title="${rotuloElemento.title}">${rotulo}</span>${etiqueta}</span>`;
+  return `<span class="saldo-semana-item copia-proxima-semana"><span class="saldo-valor-secundario${coberto}">${valor.textContent}</span><span class="saldo-rotulo" title="${rotuloElemento.title}">${rotulo}</span>${etiqueta}${badgePrevisaoSemana(contasPagarDomingosCards[1])}</span>`;
 }
 
 function destacarPrimeiraSemanaPendente() {
@@ -6384,6 +6398,8 @@ function executarTestes() {
     igualJson(semanas[0], { domingo: '2026-12-06', vendas: 100, contas: 50, resultado: 85 });
     // Próxima: seg–sáb (600) → 85 + 510 − 600 = −5 (falta).
     igualJson(semanas[1], { domingo: '2026-12-13', vendas: 600, contas: 600, resultado: -5 });
+    // O badge de uma semana do resumo é achado pelo domingo dela.
+    igual(domingoDaSemanaISO('2026-12-11'), '2026-12-06');
   });
 
   teste('Simulação de compra — prazos em dias ou datas, desligada não entra', () => {

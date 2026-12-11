@@ -240,7 +240,7 @@ ligados.
 
 **Busca:** Ctrl+K (ou a lupa ao lado do olhinho) abre uma caixa que procura em todas as listas dos módulos, sem acento; Enter ou toque abre o módulo, rola até o item e ele pisca.
 
-**Calendário de Contas:** lista do módulo Contas logo depois da Previsão; mostra este mês e os dois seguintes numa faixa arrastável. Dia com conta ganha bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia abaixo (começa em hoje).
+**Calendário de Contas:** primeira lista do módulo Contas; mostra este mês e os dois seguintes numa faixa arrastável. Dia com conta ganha bolinhas (vermelha atrasada, roxa em aberto, verde paga); tocar ou passar o mouse lista as contas do dia abaixo (começa em hoje).
 
 **Hoje no Início:** abaixo dos 4 cards (celular e desktop), chips arrastáveis com o pago à Isabella hoje e as contas que vencem hoje e amanhã (bolinha verde paga, roxa em aberto, vermelha atrasada). Sem nada, some.
 
@@ -944,10 +944,12 @@ dividido, nem "recalcular" alterando o total.
 
 ### Previsão e Simulação De Compra
 
-**Previsão** (primeira lista do módulo, sempre ativa): para esta semana e as 7
-seguintes (domingo a sábado; "Esta Semana", "Próxima Semana", "Semana 20/12"),
-mostra quanto deve **sobrar** (verde) ou **faltar** (vermelho), acumulando de
-uma semana para a outra:
+**Previsão** (sempre ativa): um badge **em cima de cada semana do resumo** de
+Contas (os dois cards e a faixa) mostra quanto deve **sobrar** (*Sobra R$ X*,
+verde) ou **faltar** (*Falta R$ X*, vermelho) ao fim daquela semana (domingo a
+sábado), acumulando de uma semana para a outra. Passar o mouse mostra as vendas
+e contas da semana. Calculada até 10 semanas à frente; semana além disso fica
+sem badge. Até 11/12 era uma lista "Previsão" (trocada a pedido do Victor):
 
 ```
 media(dia da semana) = soma das vendas desse dia nas últimas 4 semanas ÷ 4   (dia sem venda = 0)
@@ -973,7 +975,7 @@ são divididos igual (centavos na última) e cada data e valor pode ser editado.
 - Ligada, os boletos ("Compra 1/3", tracejados, etiqueta *Simulação*, sem
   checkbox) entram nas semanas das Ocorrências, nos cards de Contas, na
   cobertura e na Previsão. Não entram no sininho, no calendário nem no CSV.
-- A faixa *Simulação · R$ 2.500,00 · 3 Boletos* no topo da Previsão tem a
+- A faixa *Simulação · R$ 2.500,00 · 3 Boletos* no topo das listas de Contas tem a
   chavinha Ligar/Desligar e Descartar; tocar no texto reabre a janela para editar.
 - Boleto com data que já passou some da simulação.
 
