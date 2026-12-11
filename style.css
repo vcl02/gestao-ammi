@@ -3775,3 +3775,136 @@ body {
     box-shadow: none;
   }
 }
+
+/* ===== Menu do avatar (PC) e coluna de pendências no Início ===== */
+.avatar-botao,
+.avatar-menu,
+.inicio-lateral {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .desktop-acoes {
+    position: relative;
+  }
+
+  .avatar-botao {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-left: var(--espaco-minimo);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primaria-clara), var(--primaria));
+    color: var(--texto-sobre-primaria);
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: var(--sombra-pequena);
+  }
+
+  .avatar-botao[aria-expanded="true"] {
+    outline: 2px solid var(--primaria-clara);
+    outline-offset: 2px;
+  }
+
+  .avatar-menu:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    z-index: 30;
+    min-width: 260px;
+    padding: 8px;
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background: var(--fundo-bloco);
+    box-shadow: var(--sombra-pequena), 0 18px 40px rgb(0 0 0 / 0.25);
+    animation: avatar-menu-abrir 0.16s ease-out;
+  }
+
+  @keyframes avatar-menu-abrir {
+    from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  }
+
+  .avatar-menu-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-item);
+    min-height: 44px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    color: var(--texto-suave);
+  }
+
+  .avatar-menu-linha:hover {
+    background: var(--neutro-fundo);
+  }
+
+  .avatar-menu .desktop-empresa {
+    margin: 0;
+    font-size: var(--fonte-base);
+  }
+
+  .avatar-menu .avatar-menu-sair {
+    display: flex;
+    align-items: center;
+    gap: var(--espaco-item);
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 4px 10px;
+    border: none;
+    border-top: 1px solid var(--borda);
+    border-radius: 0 0 10px 10px;
+    background: none;
+    color: var(--perigo);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .avatar-menu .avatar-menu-sair:hover {
+    background: var(--perigo-fundo-leve);
+  }
+}
+
+/* PC largo: pendências fixas à direita do Início, como a coluna de avisos das redes sociais */
+@media (min-width: 1280px) {
+  .desktop-inicio:not([hidden]) {
+    --largura-inicio: min(1300px, calc(100vw - 440px));
+    width: var(--largura-inicio);
+    margin-left: max(32px, calc((100vw - 330px - var(--largura-inicio)) / 2));
+    margin-right: auto;
+  }
+
+  .inicio-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espaco-item);
+    position: fixed;
+    right: 32px;
+    top: 120px;
+    width: 280px;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    padding: var(--espaco-pagina);
+    border: 1px solid var(--borda);
+    border-radius: 18px;
+    background: var(--fundo-bloco);
+  }
+
+  /* Com a coluna de pendências à vista, o sino do cabeçalho fica redundante no Início, mas continua nas outras telas */
+  .inicio-lateral-titulo {
+    font-weight: 700;
+    color: var(--texto);
+  }
+
+  .inicio-lateral-lista {
+    margin: 0;
+    padding: 0;
+  }
+}

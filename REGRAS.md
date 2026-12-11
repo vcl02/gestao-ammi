@@ -282,6 +282,8 @@ ligados.
 
 **Formulário em folha (celular):** o botão + no canto abre o formulário do módulo subindo de baixo; fecha tocando fora, puxando para baixo, ao salvar ou ao trocar de tela. No PC o formulário continua fixo à direita.
 
+**Menu do avatar e pendências fixas (PC):** no cabeçalho do PC ficam só a lupa, o sino, o Atualizar e o círculo com a inicial; o círculo abre um menu com CNPJ, Tema Claro, Esconder Valores e Sair (fecha tocando fora ou no Esc). Em tela larga (1280px ou mais), o Início mostra as pendências numa coluna fixa à direita, a mesma lista do sino.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
