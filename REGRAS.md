@@ -942,6 +942,10 @@ dividido, nem "recalcular" alterando o total.
 
 ---
 
+**Fechar janelas tocando fora:** toda janela (Vendas, Simular Compra, valor,
+pagamento, sessão etc.) fecha ao tocar no fundo escurecido, além do X; fechar
+assim é o mesmo que cancelar. Só a de *Atualizando Sessão* não fecha.
+
 ### Detalhamento De Vendas
 
 Tocar no bloco **Vendas** do topo (com a sessão em dia; com a sessão vencida ele

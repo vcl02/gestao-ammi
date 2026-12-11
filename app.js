@@ -4578,6 +4578,17 @@ function abrirDetalhamentoVendas() {
 
 document.getElementById('vendas-detalhe-fechar').addEventListener('click', () => vendasDetalheJanelaElemento.close());
 
+// Toda janela fecha ao tocar fora dela (no fundo escurecido), além do X. O clique cai no próprio
+// <dialog>; só fecha se foi fora do retângulo dele (o espaço interno também é o <dialog>).
+// A de "Atualizando Sessão" fica de fora, porque some sozinha.
+document.addEventListener('click', (evento) => {
+  const janela = evento.target;
+  if (!(janela instanceof HTMLDialogElement) || !janela.open || janela.id === 'infinitepay-carregando') return;
+  const caixa = janela.getBoundingClientRect();
+  const fora = evento.clientX < caixa.left || evento.clientX > caixa.right || evento.clientY < caixa.top || evento.clientY > caixa.bottom;
+  if (fora) janela.close();
+});
+
 // ===================== FIADO =====================
 
 const fiadoTotalElemento = document.getElementById('fiado-total');
