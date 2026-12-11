@@ -563,11 +563,14 @@
             <!-- Coberta pelo Saldo e A Receber: o valor fica verde com o ícone de check (classe valor-coberto) -->
             <span id="contas-pagar-total-semana-atual" class="saldo-valor">R$ 0,00</span>
             <span id="contas-pagar-rotulo-semana-atual" class="saldo-rotulo">Esta Semana</span>
+            <!-- Previsão da semana (Sobra/Falta), em cima do valor -->
+            <span id="contas-pagar-previsao-semana-atual" class="contas-previsao-badge" hidden></span>
           </span>
           <span class="saldo-semana-item">
             <span id="contas-pagar-total-proxima-semana" class="saldo-valor-secundario">R$ 0,00</span>
             <span id="contas-pagar-rotulo-proxima-semana" class="saldo-rotulo">Próxima Semana</span>
             <span id="contas-pagar-abatimento-sobra" class="contas-pagar-abatimento-sobra" hidden></span>
+            <span id="contas-pagar-previsao-proxima-semana" class="contas-previsao-badge" hidden></span>
           </span>
           <!-- Desktop: as semanas seguintes com conta, lado a lado, até onde couber na linha -->
           <span id="contas-pagar-semanas-extras" class="contas-pagar-semanas-extras"></span>
@@ -615,19 +618,13 @@
 
       <!-- Listas: ocorrências (por semana), dívidas, semanas fechadas e contas cadastradas -->
       <div class="lista-grupo">
-        <!-- Previsão: sobra ou falta por semana (Saldo + A Receber + vendas esperadas − 15% − contas).
-             Simulação de compra: boletos guardados só no aparelho, com chavinha Ligar/Desligar e Descartar -->
-        <details class="lista contas-previsao-grupo" open>
-          <summary>Previsão</summary>
-          <div id="contas-simulacao-barra" class="contas-simulacao-barra" hidden>
-            <button type="button" id="contas-simulacao-editar" class="contas-simulacao-editar" title="Editar Simulação"><span id="contas-simulacao-resumo"></span></button>
-            <button type="button" id="contas-simulacao-chave" class="contas-simulacao-chave" role="switch" aria-checked="true" aria-label="Simulação Ligada"><span class="contas-simulacao-chave-bolinha" aria-hidden="true"></span></button>
-            <button type="button" id="contas-simulacao-descartar" class="contas-simulacao-descartar">Descartar</button>
-          </div>
-          <ul id="contas-previsao-lista" class="lancamentos contas-previsao-lista"></ul>
-          <p class="contas-previsao-nota">Vendas Pela Média De 4 Semanas, Já Sem Os 15%</p>
-          <button type="button" id="contas-simulacao-novo" class="exportar-mes">Simular Compra</button>
-        </details>
+        <!-- Simulação de compra: boletos guardados só no aparelho, com chavinha Ligar/Desligar e Descartar -->
+        <div id="contas-simulacao-barra" class="contas-simulacao-barra" hidden>
+          <button type="button" id="contas-simulacao-editar" class="contas-simulacao-editar" title="Editar Simulação"><span id="contas-simulacao-resumo"></span></button>
+          <button type="button" id="contas-simulacao-chave" class="contas-simulacao-chave" role="switch" aria-checked="true" aria-label="Simulação Ligada"><span class="contas-simulacao-chave-bolinha" aria-hidden="true"></span></button>
+          <button type="button" id="contas-simulacao-descartar" class="contas-simulacao-descartar">Descartar</button>
+        </div>
+        <button type="button" id="contas-simulacao-novo" class="exportar-mes contas-simulacao-novo">Simular Compra</button>
 
         <!-- Calendário: meses numa faixa arrastável, bolinha por dia com conta; tocar/passar o mouse lista as contas do dia -->
         <details class="lista contas-calendario-grupo">

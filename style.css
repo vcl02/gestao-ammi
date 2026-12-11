@@ -2253,11 +2253,39 @@ input[readonly] {
   font-size: var(--fonte-pequena);
 }
 
-.contas-previsao-nota {
-  margin: var(--espaco-minimo) 0 0;
-  color: var(--texto-suave);
-  font-size: var(--fonte-pequena);
-  text-align: center;
+/* Simular Compra fica no topo das listas, logo abaixo do formulário */
+.exportar-mes.contas-simulacao-novo {
+  margin: 0 auto var(--espaco-item);
+}
+
+.exportar-mes.contas-simulacao-novo[hidden] {
+  display: none;
+}
+
+/* Badge da previsão em cima de cada semana do resumo: Sobra verde, Falta vermelho */
+.contas-previsao-badge {
+  order: -1;
+  grid-column: 1 / -1;
+  justify-self: start;
+  white-space: nowrap;
+  padding: 2px var(--espaco-item);
+  border-radius: var(--raio-pilula);
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+}
+
+.contas-previsao-badge[hidden] {
+  display: none;
+}
+
+.contas-previsao-sobra {
+  color: var(--sucesso);
+  background: var(--sucesso-fundo);
+}
+
+.contas-previsao-falta {
+  color: var(--perigo);
+  background: var(--perigo-fundo);
 }
 
 /* Janela Simular Compra: uma linha por boleto (número, data, valor) */
@@ -2843,7 +2871,7 @@ input[readonly] {
 .valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
-  .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo) {
+  .salario-hoje-situacao, .contas-previsao-badge, #contas-simulacao-resumo) {
   position: relative;
   -webkit-text-fill-color: transparent;
   user-select: none;
@@ -2855,14 +2883,14 @@ input[readonly] {
 }
 
 .valores-ocultos :is(.saldo-subtitulo, .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay,
-  .contas-pagar-abatimento-sobra, .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo)::after {
+  .contas-pagar-abatimento-sobra, .salario-hoje-situacao, .contas-previsao-badge, #contas-simulacao-resumo)::after {
   content: "****";
 }
 
 .valores-ocultos :is(.saldo-valor, .saldo-valor-secundario, .inicio-card-valor, .menu-valor, .inicio-hoje-valor, .lancamento-valor,
   .infinitepay-saldo-valor, .infinitepay-receber-valor, .semana-grupo-total, .saldo-subtitulo,
   .caixa-casa-abatimento-aluguel, .contas-pagar-abatimento-infinitepay, .contas-pagar-abatimento-sobra,
-  .salario-hoje-situacao, .contas-previsao-detalhe, #contas-simulacao-resumo)::after {
+  .salario-hoje-situacao, .contas-previsao-badge, #contas-simulacao-resumo)::after {
   position: absolute;
   inset: 0;
   white-space: nowrap;
