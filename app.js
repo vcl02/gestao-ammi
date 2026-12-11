@@ -949,7 +949,7 @@ function trocarTelaComTransicao(tela, trocar) {
     trocar();
     return;
   }
-  document.documentElement.dataset.direcao = tela === 'home' ? 'voltar' : 'avancar';
+  document.documentElement.dataset.direcao = direcaoDoDeslize ?? (tela === 'home' ? 'voltar' : 'avancar');
   document.startViewTransition(trocar).finished.finally(() => {
     delete document.documentElement.dataset.direcao;
   });
@@ -1243,6 +1243,76 @@ document.querySelectorAll('.exportar-mes').forEach((botao) => botao.addEventList
   baixarCsv(`${botao.dataset.exportar}-${hoje.slice(0, 7)}.csv`, linhas);
   mostrarAviso('Exportado');
 }));
+
+// Deslizar entre telas (como app de cartas): no celular, arrastar o dedo para o lado; no computador, deslizar
+// dois dedos no touchpad (ou as setas ← →). Ordem: Início, Fiado, Caixa Casa, Contas, Salário.
+// Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
+const ORDEM_TELAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
+let direcaoDoDeslize = null;
+
+function telaVizinha(atual, passo) {
+  const indice = ORDEM_TELAS.indexOf(atual);
+  if (indice === -1) return null;
+  return ORDEM_TELAS[indice + passo] ?? null;
+}
+
+function deslizarParaTela(passo) {
+  const tela = telaVizinha(telaAtual, passo);
+  if (!tela || gradeDesktopElemento.hidden || document.querySelector('dialog[open]')) return;
+  direcaoDoDeslize = passo > 0 ? 'avancar' : 'voltar';
+  navegarPara(tela);
+  direcaoDoDeslize = null;
+}
+
+function deslizeIgnorado(alvo) {
+  if (!(alvo instanceof Element)) return true;
+  if (alvo.closest('input, textarea, select, [contenteditable], dialog')) return true;
+  if (alvo.closest('li')?.querySelector(SELETOR_APAGAR_LANCAMENTO)) return true;
+  for (let elemento = alvo; elemento && elemento !== document.body; elemento = elemento.parentElement) {
+    const overflow = getComputedStyle(elemento).overflowX;
+    if ((overflow === 'auto' || overflow === 'scroll') && elemento.scrollWidth > elemento.clientWidth + 2) return true;
+  }
+  return false;
+}
+
+{
+  let inicio = null;
+  document.addEventListener('touchstart', (evento) => {
+    inicio = evento.touches.length === 1 && !deslizeIgnorado(evento.target)
+      ? { x: evento.touches[0].clientX, y: evento.touches[0].clientY, t: Date.now() }
+      : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (evento) => {
+    if (!inicio) return;
+    const toque = evento.changedTouches[0];
+    const dx = toque.clientX - inicio.x;
+    const dy = toque.clientY - inicio.y;
+    const rapido = Date.now() - inicio.t < 700;
+    inicio = null;
+    if (rapido && Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) deslizarParaTela(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  let acumulado = 0;
+  let travadoAte = 0;
+  document.addEventListener('wheel', (evento) => {
+    if (Math.abs(evento.deltaX) <= Math.abs(evento.deltaY) || deslizeIgnorado(evento.target)) {
+      acumulado = 0;
+      return;
+    }
+    if (Date.now() < travadoAte) return;
+    acumulado += evento.deltaX;
+    if (Math.abs(acumulado) < 120) return;
+    deslizarParaTela(acumulado > 0 ? 1 : -1);
+    acumulado = 0;
+    travadoAte = Date.now() + 900;
+  }, { passive: true });
+
+  document.addEventListener('keydown', (evento) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(evento.key) || atalhoIgnorado(evento)) return;
+    evento.preventDefault();
+    deslizarParaTela(evento.key === 'ArrowRight' ? 1 : -1);
+  });
+}
 
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
@@ -1978,7 +2048,8 @@ function exibirSalarioHoje() {
   definirProgressoInicio('salario', devidoComPagoHoje > 0 ? salarioPagoHoje / devidoComPagoHoje : null);
   atualizarHojeInicio();
   salarioHojeValorElemento.textContent = formatMoney(salarioSaldoAtual);
-  salarioHojeValorElemento.classList.toggle('negativo', salarioSaldoAtual < 0);
+  // Sem vermelho: zero ou negativo (pago adiantado) é bom, como nos outros cards.
+  salarioHojeValorElemento.classList.remove('negativo');
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
   salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
@@ -5526,6 +5597,13 @@ function executarTestes() {
     ];
     igual(ultimoDescontoManualSalario(lancamentos).descricao, 'Mercado');
     igual(ultimoDescontoManualSalario([]), null);
+  });
+
+  teste('Navegação — deslizar segue a ordem Início, Fiado, Caixa Casa, Contas, Salário', () => {
+    igual(telaVizinha('home', 1), 'fiado');
+    igual(telaVizinha('salario', 1), null);
+    igual(telaVizinha('fiado', -1), 'home');
+    igual(telaVizinha('contas-pagar', 1), 'salario');
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
