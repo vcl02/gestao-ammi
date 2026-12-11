@@ -3512,6 +3512,7 @@ async function carregarContasPagar() {
     { data: robertaRows, error: errRoberta },
     { data: extratoRows },
     { data: pixAluguelRows },
+    { data: simulacaoLinha, error: errSimulacao },
   ] = await Promise.all([
     supabase.from(CONTAS_PAGAR_TABELA).select('*').order('data_inicio', { ascending: true }),
     supabase.from(CONTAS_PAGAR_EXDATES_TABELA).select('*'),
@@ -3526,7 +3527,10 @@ async function carregarContasPagar() {
     supabase.from(CONTAS_PAGAR_EXTRATO_TABELA).select('conta_id, data').not('conta_id', 'is', null),
     // Aluguel pago pelo Pix ao dono do imóvel também ganha o ✓.
     supabase.from(CONTAS_PAGAR_PIX_ALUGUEL_TABELA).select('conta_id, data').not('conta_id', 'is', null),
+    // Simulação de compra (migration 040). Sem a tabela, fica só a cópia do aparelho.
+    supabase.from('contas_simulacao').select('ligada, parcelas').eq('id', 1).maybeSingle(),
   ]);
+  if (!errSimulacao) sincronizarSimulacaoCompraComBanco(simulacaoLinha);
   const pagasPeloExtrato = new Set([...(extratoRows ?? []), ...(pixAluguelRows ?? [])].map((linha) => `${linha.conta_id}|${linha.data}`));
 
   if (errContas || errEx || errParc || errPag || errAjustes || errRemarcacoes || errCaixa || errEmprestimo || errRoberta) {
@@ -4198,6 +4202,8 @@ let contasPagarDomingosCards = [];
 const PREVISAO_SEMANAS_MEDIA = 4;
 const PREVISAO_PARTE_DA_LOJA = 0.85;
 const SIMULACAO_COMPRA_CHAVE = 'simulacaoCompra';
+const SIMULACAO_NO_BANCO_CHAVE = 'simulacaoCompraNoBanco';
+const CONTAS_SIMULACAO_TABELA = 'contas_simulacao';
 let simulacaoCompra = lerSimulacaoCompraDoAparelho();
 
 const contasSimulacaoBarraElemento = document.getElementById('contas-simulacao-barra');
@@ -4221,12 +4227,41 @@ function lerSimulacaoCompraDoAparelho() {
   }
 }
 
-// Guarda (ou apaga, com null) a simulação no aparelho e redesenha Contas.
-function guardarSimulacaoCompra(simulacao) {
-  simulacaoCompra = simulacao;
+// Cópia da simulação no aparelho, só para desenhar rápido antes do banco responder.
+function guardarSimulacaoNoAparelho(simulacao) {
   if (simulacao) localStorage.setItem(SIMULACAO_COMPRA_CHAVE, JSON.stringify(simulacao));
   else localStorage.removeItem(SIMULACAO_COMPRA_CHAVE);
+}
+
+// Salva (ou apaga, com null) a simulação no banco (contas_simulacao, uma linha só, igual em todo
+// aparelho), guarda a cópia no aparelho e redesenha Contas.
+async function guardarSimulacaoCompra(simulacao) {
+  simulacaoCompra = simulacao;
+  guardarSimulacaoNoAparelho(simulacao);
+  const { error } = simulacao
+    ? await supabase.from(CONTAS_SIMULACAO_TABELA).upsert({ id: 1, ligada: Boolean(simulacao.ligada), parcelas: simulacao.parcelas, updated_at: new Date().toISOString() })
+    : await supabase.from(CONTAS_SIMULACAO_TABELA).delete().eq('id', 1);
+  if (error) mostrarAvisoErro('Não foi possível salvar a simulação.');
+  else localStorage.setItem(SIMULACAO_NO_BANCO_CHAVE, '1');
   carregarContasPagar();
+}
+
+// Acerta a simulação com a linha do banco ao carregar Contas. Sem linha: se o aparelho tem uma
+// simulação de antes do banco (nunca sincronizou), leva ela para o banco; senão, foi descartada em outro aparelho.
+function sincronizarSimulacaoCompraComBanco(linha) {
+  if (linha) {
+    simulacaoCompra = { ligada: Boolean(linha.ligada), parcelas: (linha.parcelas || []).map((parcela) => ({ data: parcela.data, valor: Number(parcela.valor) })) };
+    guardarSimulacaoNoAparelho(simulacaoCompra);
+    localStorage.setItem(SIMULACAO_NO_BANCO_CHAVE, '1');
+    return;
+  }
+  if (simulacaoCompra && !localStorage.getItem(SIMULACAO_NO_BANCO_CHAVE)) {
+    supabase.from(CONTAS_SIMULACAO_TABELA).upsert({ id: 1, ligada: Boolean(simulacaoCompra.ligada), parcelas: simulacaoCompra.parcelas })
+      .then(({ error }) => { if (!error) localStorage.setItem(SIMULACAO_NO_BANCO_CHAVE, '1'); });
+    return;
+  }
+  simulacaoCompra = null;
+  guardarSimulacaoNoAparelho(null);
 }
 
 // Data ISO somada de N dias (N pode ser negativo).
