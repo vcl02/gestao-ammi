@@ -248,6 +248,8 @@ ligados.
 
 **Avatar do Fiado:** cada pessoa da lista e da faixa de devedores tem um círculo com as iniciais (primeiro e último nome; com um nome só, as duas primeiras letras), com cor fixa calculada pelo nome.
 
+**Meta de vendas do mês:** formulário "Meta De Vendas Do Mês" no Salário (guardada no aparelho, localStorage metaVendas; vazio remove). O bloco Vendas ganha um fio no pé que enche com o vendido no mês (dias do mês até ontem + líquido de hoje) sobre a meta. Some sem meta e com o olhinho fechado.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

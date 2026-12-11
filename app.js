@@ -1840,10 +1840,55 @@ function variacaoVendasSemana(vendas, hoje) {
   return Math.round(((ultima - anterior) / anterior) * 100);
 }
 
+// Meta de vendas do mês (guardada no aparelho): a barrinha do bloco Vendas mostra o quanto do mês já foi vendido
+// (dias do mês até ontem + o líquido de hoje).
+const META_VENDAS_CHAVE = 'metaVendas';
+
+function vendidoNoMes(vendas, hoje, liquidoHoje) {
+  const mes = hoje.slice(0, 7);
+  const antesDeHoje = vendas
+    .filter((venda) => venda.data.startsWith(mes) && venda.data < hoje)
+    .reduce((total, venda) => total + Number(venda.venda_base || 0), 0);
+  const hojeRegistrado = vendas
+    .filter((venda) => venda.data === hoje)
+    .reduce((total, venda) => total + Number(venda.venda_base || 0), 0);
+  return round2(antesDeHoje + (liquidoHoje !== null ? liquidoHoje : hojeRegistrado));
+}
+
+function desenharMetaVendas(liquidoHoje) {
+  const meta = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
+  const fracao = meta > 0 ? Math.min(vendidoNoMes(salarioVendasHistoricas, hojeISO(), liquidoHoje) / meta, 1) : null;
+  salarioVendasHojeBlocos.forEach((bloco) => {
+    let barra = bloco.querySelector('.vendas-meta');
+    if (!barra) {
+      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-meta" title="Meta de vendas do mês"><span class="vendas-meta-barra"></span></span>');
+      barra = bloco.querySelector('.vendas-meta');
+    }
+    barra.hidden = fracao === null;
+    barra.style.setProperty('--meta', fracao ?? 0);
+  });
+}
+
+const metaVendasCampo = document.getElementById('meta-vendas-valor');
+aplicarMascaraMoney(metaVendasCampo);
+{
+  const salva = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
+  if (salva > 0) metaVendasCampo.value = formatarValorCampo(salva);
+}
+document.getElementById('meta-vendas-formulario').addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  const valor = parseMoney(metaVendasCampo.value);
+  if (valor > 0) localStorage.setItem(META_VENDAS_CHAVE, String(round2(valor)));
+  else localStorage.removeItem(META_VENDAS_CHAVE);
+  desenharGraficoVendas();
+  mostrarAviso(valor > 0 ? 'Meta Salva' : 'Meta Removida');
+});
+
 function desenharGraficoVendas() {
   const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
   const valores = vendasUltimosDias(salarioVendasHistoricas, hojeISO(), liquidoHoje);
   const percentual = variacaoVendasSemana(salarioVendasHistoricas, hojeISO());
+  desenharMetaVendas(liquidoHoje);
   const maximo = Math.max(...valores);
   const largura = 100;
   const altura = 30;
@@ -5374,6 +5419,14 @@ function executarTestes() {
     igual(iniciaisFiado('Samara Ligia'), 'SL');
     igual(iniciaisFiado('Bruna'), 'BR');
     igual(corAvatarFiado('Bruna'), corAvatarFiado(' bruna '));
+  });
+
+  teste('Meta de vendas — soma do mês até ontem mais o líquido de hoje', () => {
+    const vendas = [
+      { data: '2026-12-01', venda_base: 100 }, { data: '2026-11-30', venda_base: 999 }, { data: '2026-12-10', venda_base: 50 },
+    ];
+    igual(vendidoNoMes(vendas, '2026-12-10', 30), 130);
+    igual(vendidoNoMes(vendas, '2026-12-10', null), 150);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
