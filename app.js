@@ -2443,7 +2443,8 @@ function atualizarRepetirUltimoSalario(lancamentos) {
   salarioUltimoDescontoManual = ultimoDescontoManualSalario(lancamentos);
   botao.hidden = !salarioUltimoDescontoManual;
   if (salarioUltimoDescontoManual) {
-    botao.textContent = `Repetir ${salarioUltimoDescontoManual.descricao} ${formatMoney(Number(salarioUltimoDescontoManual.valor))}`;
+    botao.querySelector('.repetir-ultimo-texto').textContent = `${salarioUltimoDescontoManual.descricao} · ${formatMoney(Number(salarioUltimoDescontoManual.valor))}`;
+    botao.title = `Repetir ${botao.querySelector('.repetir-ultimo-texto').textContent}`;
   }
 }
 
@@ -2452,6 +2453,14 @@ document.getElementById('salario-repetir-ultimo').addEventListener('click', () =
   salarioPagamentoValorCampo.value = formatarValorCampo(salarioUltimoDescontoManual.valor);
   salarioPagamentoDescricaoCampo.value = salarioUltimoDescontoManual.descricao;
   salarioPagamentoDataCampo.value = hojeISO();
+  salarioPagamentoValorCampo.focus();
+});
+
+// Limpar: volta o formulário ao início (valor vazio, descrição padrão, data de hoje).
+document.getElementById('salario-limpar').addEventListener('click', () => {
+  document.getElementById('salario-pagamento-formulario').reset();
+  salarioPagamentoDataCampo.value = hojeISO();
+  document.getElementById('salario-pagamento-erro').hidden = true;
   salarioPagamentoValorCampo.focus();
 });
 
