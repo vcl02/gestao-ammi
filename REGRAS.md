@@ -955,11 +955,12 @@ continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
   dias já vendidos (na semana atual, domingo até hoje contra os mesmos dias da
   anterior); semana prevista não tem %. No celular (até 480px) o mini gráfico some.
 - Abrir uma semana mostra cada dia com uma barra proporcional ao **maior dia** da
-  janela e o valor. A % contra a média daquele dia da semana (verde acima,
-  vermelho abaixo) só aparece na semana atual: nas antigas, a média de agora
-  distorceria. Os números dizem contra o que comparam, sem legenda: dia "−14% Vs Média",
-  semana atual "+133% Vs Passada", semanas antigas "Vs Anterior"; a dica do mouse
-  dá o detalhe (média em reais, período) e a da barra o maior dia. Dia até ontem =
+  janela, o valor e a % contra o **mesmo dia da semana anterior** (ex.: "−14% Vs
+  04/12"; verde acima, vermelho abaixo), em todas as semanas. Sem venda naquele dia
+  (R$ 0,00) ou sem semana anterior na janela, não há %. A média fica só na
+  previsão (pedido do Victor em 11/12: % sem comparar com média). Semana atual
+  "+133% Vs Passada", antigas "Vs Anterior"; a dica do mouse mostra o valor do dia
+  comparado e a da barra o maior dia. Dia até ontem =
   vendido (`venda_base` do Salário); hoje = líquido da InfinitePay (ou o
   registrado); depois de hoje = média, marcado *Previsão*.
 - A janela é mais larga que as outras (até 640px) e não rola para o lado.
