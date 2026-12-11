@@ -2185,17 +2185,27 @@ function vendidoNoMes(vendas, hoje, liquidoHoje) {
   return round2(antesDeHoje + (liquidoHoje !== null ? liquidoHoje : hojeRegistrado));
 }
 
+// Meta do mês na própria linha do gráfico de Vendas: a linha fica forte até a fração vendida
+// do mês e apagada depois dela. Sem meta, a linha é toda forte.
 function desenharMetaVendas(liquidoHoje) {
   const meta = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
-  const fracao = meta > 0 ? Math.min(vendidoNoMes(salarioVendasHistoricas, hojeISO(), liquidoHoje) / meta, 1) : null;
-  salarioVendasHojeBlocos.forEach((bloco) => {
-    let barra = bloco.querySelector('.vendas-meta');
-    if (!barra) {
-      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-meta" title="Meta de vendas do mês"><span class="vendas-meta-barra"></span></span>');
-      barra = bloco.querySelector('.vendas-meta');
+  const fracao = meta > 0 ? Math.min(vendidoNoMes(salarioVendasHistoricas, hojeISO(), liquidoHoje) / meta, 1) : 1;
+  salarioVendasHojeBlocos.forEach((bloco, indice) => {
+    const grafico = bloco.querySelector('.vendas-grafico');
+    if (!grafico) return;
+    let gradiente = grafico.querySelector('linearGradient');
+    if (!gradiente) {
+      grafico.insertAdjacentHTML('afterbegin', `<defs><linearGradient id="vendas-meta-${indice}" gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0"><stop class="vendas-meta-feito"></stop><stop class="vendas-meta-feito"></stop><stop class="vendas-meta-falta"></stop><stop class="vendas-meta-falta" offset="1"></stop></linearGradient></defs>`);
+      gradiente = grafico.querySelector('linearGradient');
+      grafico.querySelector('.vendas-grafico-linha').style.stroke = `url(#vendas-meta-${indice})`;
     }
-    barra.hidden = fracao === null;
-    barra.style.setProperty('--meta', fracao ?? 0);
+    const paradas = gradiente.querySelectorAll('stop');
+    paradas[0].setAttribute('offset', '0');
+    paradas[1].setAttribute('offset', String(fracao));
+    paradas[2].setAttribute('offset', String(fracao));
+    grafico.classList.toggle('vendas-grafico-com-meta', meta > 0);
+    grafico.querySelector('title')?.remove();
+    if (meta > 0) grafico.insertAdjacentHTML('afterbegin', `<title>Meta do mês: ${Math.round(fracao * 100)}%</title>`);
   });
 }
 
@@ -2218,7 +2228,6 @@ function desenharGraficoVendas() {
   const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
   const valores = vendasUltimosDias(salarioVendasHistoricas, hojeISO(), liquidoHoje);
   const percentual = variacaoVendasSemana(salarioVendasHistoricas, hojeISO());
-  desenharMetaVendas(liquidoHoje);
   const maximo = Math.max(...valores);
   const largura = 100;
   const altura = 30;
@@ -2248,6 +2257,7 @@ function desenharGraficoVendas() {
     grafico.querySelector('.vendas-grafico-linha').setAttribute('points', linha);
     bloco.dataset.vendasDias = JSON.stringify(valores);
   });
+  desenharMetaVendas(liquidoHoje);
 }
 
 // Passar o mouse ou o dedo no gráfico de Vendas mostra o dia e o valor do ponto mais perto.

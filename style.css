@@ -1098,31 +1098,14 @@ button[type="submit"]:disabled {
   font-size: 0.55rem;
 }
 
-/* Meta de vendas: fio fino no pé do bloco Vendas, enche até a meta do mês */
-.vendas-meta {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--primaria) 18%, transparent);
-  pointer-events: none;
+/* Meta de vendas na linha do gráfico: forte até o vendido no mês, apagada no que falta */
+.vendas-meta-feito {
+  stop-color: var(--primaria-clara);
 }
 
-.vendas-meta[hidden] {
-  display: none;
-}
-
-.vendas-meta-barra {
-  display: block;
-  width: calc(var(--meta, 0) * 100%);
-  height: 100%;
-  background: var(--primaria);
-  transition: width 0.6s ease;
-}
-
-.valores-ocultos .vendas-meta {
-  visibility: hidden;
+.vendas-meta-falta {
+  stop-color: var(--primaria-clara);
+  stop-opacity: 0.28;
 }
 
 /* Exportar Mês: botão discreto no fim do módulo */
@@ -3213,14 +3196,11 @@ input[readonly] {
   }
 
   /* Textos do bloco por cima do gráfico; o fio da meta e a dica do gráfico continuam soltos (absolutos) */
-  .infinitepay-blocos-desktop .infinitepay-vendas-hoje > span:not(.vendas-meta):not(.vendas-grafico-dica) {
+  .infinitepay-blocos-desktop .infinitepay-vendas-hoje > span:not(.vendas-grafico-dica) {
     position: relative;
     z-index: 1;
   }
 
-  .infinitepay-blocos-desktop .vendas-meta {
-    z-index: 2;
-  }
 
 
 
