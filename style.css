@@ -4113,6 +4113,8 @@ body {
   border-radius: var(--raio-grande);
   background: var(--fundo-bloco);
   box-shadow: var(--sombra-flutuante);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
   pointer-events: none;
   animation: previa-flutuante-abre 0.35s var(--mola);
 }
