@@ -3908,3 +3908,8 @@ body {
     padding: 0;
   }
 }
+
+/* Listas longas: itens além dos primeiros ficam escondidos até a rolagem chegar perto do fim */
+.lancamentos > .item-adiado {
+  display: none;
+}
