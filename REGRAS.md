@@ -270,6 +270,8 @@ ligados.
 
 **Salário, Hoje na faixa:** quando o salário do dia já está todo pago (falta pagar zero), a faixa de dias começa em Hoje com a comissão do dia; antes disso começa em Ontem.
 
+**Pendências (sininho):** a lista abre logo abaixo do sino tocado, como notificação (setinha apontando para ele, bolinha na cor do módulo em cada item), sem botão de fechar: fecha tocando de novo no sino, fora da lista, no Esc ou escolhendo um item. No celular ocupa a tela toda, com a setinha de voltar ao lado do título.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

@@ -1623,14 +1623,41 @@ function atualizarPendencias(modulo, pendencias) {
     elemento.textContent = total;
   });
   pendenciasListaElemento.innerHTML = itens
-    .map((item) => `<li><button type="button" class="pendencias-item" data-modulo="${item.modulo}">${item.texto}</button></li>`)
+    .map((item) => `<li><button type="button" class="pendencias-item pendencias-item-${item.modulo}" data-modulo="${item.modulo}">${item.texto}</button></li>`)
     .join('') || '<li class="estado-vazio">Nada Pendente</li>';
 }
 
+// Abre a lista logo abaixo do sino tocado (alinhada pela direita, sem sair da tela), como notificação:
+// sem botão de fechar; fecha tocando de novo no sino, fora da lista ou no Esc.
+function abrirPendencias(botao) {
+  if (pendenciasJanelaElemento.open) {
+    pendenciasJanelaElemento.close();
+    return;
+  }
+  const caixa = botao.getBoundingClientRect();
+  const largura = Math.min(340, window.innerWidth - 16);
+  const esquerda = Math.min(Math.max(caixa.right - largura, 8), window.innerWidth - largura - 8);
+  pendenciasJanelaElemento.style.width = `${largura}px`;
+  pendenciasJanelaElemento.style.left = `${esquerda}px`;
+  pendenciasJanelaElemento.style.top = `${caixa.bottom + 10}px`;
+  pendenciasJanelaElemento.style.setProperty('--seta', `${caixa.left + caixa.width / 2 - esquerda}px`);
+  pendenciasJanelaElemento.show();
+}
+
 document.querySelectorAll('.pendencias-botao').forEach((botao) => {
-  botao.addEventListener('click', () => pendenciasJanelaElemento.showModal());
+  botao.addEventListener('click', (evento) => {
+    evento.stopPropagation();
+    abrirPendencias(botao);
+  });
 });
-document.getElementById('pendencias-janela-fechar').addEventListener('click', () => pendenciasJanelaElemento.close());
+document.addEventListener('click', (evento) => {
+  if (pendenciasJanelaElemento.open && !pendenciasJanelaElemento.contains(evento.target)) pendenciasJanelaElemento.close();
+});
+document.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Escape' && pendenciasJanelaElemento.open) pendenciasJanelaElemento.close();
+});
+window.addEventListener('resize', () => pendenciasJanelaElemento.close());
+document.querySelector('.pendencias-voltar').addEventListener('click', () => pendenciasJanelaElemento.close());
 // Item da lista: fecha a janela e leva ao módulo, do topo. Dias sem
 // pagamento abrem direto o aviso Pagamentos Não Registrados.
 pendenciasListaElemento.addEventListener('click', (e) => {
