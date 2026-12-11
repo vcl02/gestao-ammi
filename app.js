@@ -2170,9 +2170,31 @@ function variacaoVendasSemana(vendas, hoje) {
   return Math.round(((ultima - anterior) / anterior) * 100);
 }
 
-// Meta de vendas do mês (guardada no aparelho): a barrinha do bloco Vendas mostra o quanto do mês já foi vendido
-// (dias do mês até ontem + o líquido de hoje).
+// Meta de vendas do mês: fica no banco (vendas_metas, uma linha por mês 'AAAA-MM'), igual em todo aparelho.
+// O aparelho guarda uma cópia (localStorage) só para desenhar rápido antes do banco responder.
+// A linha do gráfico de Vendas mostra o quanto do mês já foi vendido (dias do mês até ontem + o líquido de hoje).
 const META_VENDAS_CHAVE = 'metaVendas';
+let metaVendasAtual = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
+
+function guardarMetaNoAparelho(valor) {
+  metaVendasAtual = valor > 0 ? round2(valor) : 0;
+  if (metaVendasAtual > 0) localStorage.setItem(META_VENDAS_CHAVE, String(metaVendasAtual));
+  else localStorage.removeItem(META_VENDAS_CHAVE);
+}
+
+// Lê a meta do mês no banco. Sem linha no mês e com meta antiga só no aparelho, leva ela para o banco.
+async function carregarMetaVendas() {
+  const mes = hojeISO().slice(0, 7);
+  const { data, error } = await supabase.from('vendas_metas').select('valor').eq('mes', mes).maybeSingle();
+  if (error) return;
+  if (data) guardarMetaNoAparelho(Number(data.valor));
+  else if (metaVendasAtual > 0) {
+    const { error: erroGravar } = await supabase.from('vendas_metas').upsert({ mes, valor: metaVendasAtual });
+    if (erroGravar) return;
+  } else guardarMetaNoAparelho(0);
+  metaVendasCampo.value = metaVendasAtual > 0 ? formatarValorCampo(metaVendasAtual) : '';
+  desenharGraficoVendas();
+}
 
 function vendidoNoMes(vendas, hoje, liquidoHoje) {
   const mes = hoje.slice(0, 7);
@@ -2188,7 +2210,7 @@ function vendidoNoMes(vendas, hoje, liquidoHoje) {
 // Meta do mês na própria linha do gráfico de Vendas: a linha fica forte até a fração vendida
 // do mês e apagada depois dela. Sem meta, a linha é toda forte.
 function desenharMetaVendas(liquidoHoje) {
-  const meta = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
+  const meta = metaVendasAtual;
   const fracao = meta > 0 ? Math.min(vendidoNoMes(salarioVendasHistoricas, hojeISO(), liquidoHoje) / meta, 1) : 1;
   salarioVendasHojeBlocos.forEach((bloco, indice) => {
     const grafico = bloco.querySelector('.vendas-grafico');
@@ -2211,15 +2233,19 @@ function desenharMetaVendas(liquidoHoje) {
 
 const metaVendasCampo = document.getElementById('meta-vendas-valor');
 aplicarMascaraMoney(metaVendasCampo);
-{
-  const salva = Number(localStorage.getItem(META_VENDAS_CHAVE)) || 0;
-  if (salva > 0) metaVendasCampo.value = formatarValorCampo(salva);
-}
-document.getElementById('meta-vendas-formulario').addEventListener('submit', (evento) => {
+if (metaVendasAtual > 0) metaVendasCampo.value = formatarValorCampo(metaVendasAtual);
+document.getElementById('meta-vendas-formulario').addEventListener('submit', async (evento) => {
   evento.preventDefault();
-  const valor = parseMoney(metaVendasCampo.value);
-  if (valor > 0) localStorage.setItem(META_VENDAS_CHAVE, String(round2(valor)));
-  else localStorage.removeItem(META_VENDAS_CHAVE);
+  const valor = round2(parseMoney(metaVendasCampo.value) || 0);
+  const mes = hojeISO().slice(0, 7);
+  const { error } = valor > 0
+    ? await supabase.from('vendas_metas').upsert({ mes, valor })
+    : await supabase.from('vendas_metas').delete().eq('mes', mes);
+  if (error) {
+    mostrarAviso('Não foi possível salvar a meta.', { tipo: 'erro' });
+    return;
+  }
+  guardarMetaNoAparelho(valor);
   desenharGraficoVendas();
   mostrarAviso(valor > 0 ? 'Meta Salva' : 'Meta Removida');
 });
@@ -2653,6 +2679,7 @@ function exibirListaSalario(lancamentos) {
 // e o teto do mês.
 async function carregarSalario() {
   salarioPagamentoDataCampo.value = salarioPagamentoDataCampo.value || hojeISO();
+  carregarMetaVendas();
   const { data: lancamentos, error } = await carregarLancamentosSalario();
   if (error) {
     salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Erro ao carregar lançamentos.</li>`;
