@@ -1317,6 +1317,11 @@ function deslizeIgnorado(alvo) {
   });
 }
 
+// Celular: o título do módulo começa grande e encolhe para a barra fina quando a tela rola (como no iPhone).
+window.addEventListener('scroll', () => {
+  document.documentElement.classList.toggle('tela-rolou', window.scrollY > 24);
+}, { passive: true });
+
 function abrirTelaInicialAposLogin() {
   const cookie = tirarCookieInfinitepayDoEndereco();
   showView(telaDoEndereco(window.location.search));
@@ -1508,7 +1513,7 @@ function showView(name) {
   gradeDesktopElemento.hidden = !logado;
   // No desktop, a Home é o Início; a aba da tela atual fica destacada.
   desktopInicioElemento.hidden = name !== 'home';
-  document.querySelectorAll('.desktop-aba').forEach((aba) => {
+  document.querySelectorAll('.desktop-aba, .aba-celular').forEach((aba) => {
     aba.setAttribute('aria-current', aba.dataset.nav === name ? 'page' : 'false');
   });
   if (!logado) limparSelecaoContasPagar();

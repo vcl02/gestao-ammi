@@ -89,6 +89,10 @@
       <line x1="3" y1="12" x2="3.01" y2="12"></line>
       <line x1="3" y1="18" x2="3.01" y2="18"></line>
     </symbol>
+    <symbol id="icone-casa" viewBox="0 0 24 24">
+      <path d="M3 10.5 12 3l9 7.5"></path>
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+    </symbol>
     <symbol id="icone-busca" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="7"></circle>
       <path d="m20 20-3.5-3.5"></path>
@@ -234,6 +238,14 @@
        fixo e só a tela da aba atual. Cuidado ao mexer: já causou tela em branco no mobile. -->
 
   <div id="grade-desktop" class="grade-desktop" hidden>
+    <!-- Celular: barra de abas fixa no pé da tela, como os apps do iPhone -->
+    <nav class="abas-celular" aria-label="Módulos">
+      <button type="button" class="aba-celular" data-nav="home"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-casa"></use></svg><span>Início</span></button>
+      <button type="button" class="aba-celular" data-nav="fiado"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-fiado"></use></svg><span>Fiado</span></button>
+      <button type="button" class="aba-celular" data-nav="caixa-casa"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-caixa-casa"></use></svg><span>Caixa Casa</span></button>
+      <button type="button" class="aba-celular" data-nav="contas-pagar"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-contas"></use></svg><span>Contas</span></button>
+      <button type="button" class="aba-celular" data-nav="salario"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-gastos"></use></svg><span>Salário</span></button>
+    </nav>
     <!-- Cabeçalho do desktop, fixo no topo de todas as telas: resumos da InfinitePay à esquerda,
          abas no meio e Pendências, Atualizar e Sair à direita -->
     <header class="desktop-cabecalho">

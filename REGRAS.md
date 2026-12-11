@@ -278,6 +278,8 @@ ligados.
 
 **Polimento:** cabeçalho do desktop e barra do topo dos módulos no celular com vidro fosco (translúcido e desfocado, fixo ao rolar); cards e botões afundam de leve ao tocar e os cards sobem ao passar o mouse; valores com dígitos de mesma largura.
 
+**Barra de abas do celular:** fixa no pé da tela (vidro fosco), com Início, Fiado, Caixa Casa, Contas e Salário; a aba da tela atual fica roxa. No desktop as abas seguem no cabeçalho. O título do módulo no celular começa grande e encolhe ao rolar.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

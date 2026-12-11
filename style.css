@@ -3605,3 +3605,77 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
+/* Barra de abas do celular (fixa no pé, vidro fosco); no desktop as abas ficam no cabeçalho */
+.abas-celular {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .abas-celular {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--fundo) 72%, transparent);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-top: 1px solid color-mix(in srgb, var(--borda) 60%, transparent);
+  }
+
+  .aba-celular {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 0;
+    border: none;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s ease, transform 0.15s ease;
+  }
+
+  .aba-celular .icone {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .aba-celular[aria-current="page"] {
+    color: var(--primaria-clara);
+  }
+
+  .aba-celular:active {
+    transform: scale(0.92);
+  }
+
+  /* Espaço no fim das telas para a barra não cobrir o conteúdo; avisos sobem acima dela */
+  .pagina {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .aviso-flutuante {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* Título grande que encolhe ao rolar */
+  .painel > .barra-topo h1 {
+    font-size: 26px;
+    transition: font-size 0.25s ease;
+  }
+
+  .tela-rolou .painel > .barra-topo h1 {
+    font-size: var(--fonte-base);
+  }
+}
