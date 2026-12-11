@@ -773,6 +773,15 @@
     </form>
   </dialog>
 
+  <!-- Vendas: média por dia da semana e semanas (previstas e antigas) com o valor de cada dia. Só leitura -->
+  <dialog id="vendas-detalhe-janela" class="modal-aviso vendas-detalhe-janela" aria-labelledby="vendas-detalhe-titulo">
+    <button type="button" id="vendas-detalhe-fechar" class="botao-icone modal-aviso-fechar" aria-label="Fechar">×</button>
+    <h2 id="vendas-detalhe-titulo">Vendas</h2>
+    <p class="vendas-detalhe-subtitulo">Média Das Últimas 4 Semanas</p>
+    <div id="vendas-detalhe-medias" class="vendas-detalhe-medias"></div>
+    <ul id="vendas-detalhe-semanas" class="vendas-detalhe-semanas"></ul>
+  </dialog>
+
   <!-- Simular Compra: Valor Total, prazos (dias ou datas) e os boletos gerados, editáveis. Fica só no aparelho -->
   <dialog id="contas-simulacao-janela" class="modal-aviso" aria-labelledby="contas-simulacao-titulo">
     <button type="button" id="contas-simulacao-fechar" class="botao-icone modal-aviso-fechar" aria-label="Cancelar">×</button>
