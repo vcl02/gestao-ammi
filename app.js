@@ -4632,6 +4632,11 @@ function abrirPreviaModulo(modulo) {
       flutuante.style.top = `${caixa.bottom + 8}px`;
       card.classList.add('card-em-previa');
       flutuante.hidden = false;
+      // Sem espaço embaixo: abre em cima do card; nunca sai da tela.
+      const altura = flutuante.offsetHeight;
+      let topo = caixa.bottom + 8;
+      if (topo + altura > window.innerHeight - 8) topo = caixa.top - altura - 8;
+      flutuante.style.top = `${Math.max(8, Math.min(topo, window.innerHeight - altura - 8))}px`;
     }, 700);
   });
   window.addEventListener('scroll', esconder, { passive: true });
