@@ -2375,12 +2375,12 @@ function desenharGraficoVendas() {
     grafico.hidden = maximo <= 0;
     let variacao = bloco.querySelector('.vendas-variacao');
     if (!variacao) {
-      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-variacao" title="Últimos 7 dias até ontem contra os 7 anteriores"></span>');
+      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-variacao" title="Últimos 7 Dias (Até Ontem) Vs Os 7 Anteriores"></span>');
       variacao = bloco.querySelector('.vendas-variacao');
     }
     variacao.hidden = percentual === null;
     variacao.classList.toggle('vendas-variacao-baixa', percentual < 0);
-    variacao.innerHTML = percentual === null ? '' : `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%<span class="vendas-variacao-sufixo"> Vs Semana Passada</span>`;
+    variacao.innerHTML = percentual === null ? '' : `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%<span class="vendas-variacao-sufixo"> Vs 7 Dias Antes</span>`;
     grafico.querySelector('.vendas-grafico-area').setAttribute('points', area);
     grafico.querySelector('.vendas-grafico-linha').setAttribute('points', linha);
     bloco.dataset.vendasDias = JSON.stringify(valores);
@@ -4340,8 +4340,8 @@ function badgePrevisaoSemana(domingo) {
   const semana = contasPrevisaoPorDomingo.get(domingo);
   if (!semana) return '';
   const sobra = semana.resultado >= 0;
-  const dica = `Previsão: Vendas ${formatMoney(semana.vendas)} · Contas ${formatMoney(semana.contas)}`;
-  return `<span class="contas-previsao-badge ${sobra ? 'contas-previsao-sobra' : 'contas-previsao-falta'}" title="${dica}">${sobra ? 'Sobra' : 'Falta'} ${formatMoney(Math.abs(semana.resultado))}</span>`;
+  const dica = `${sobra ? 'Deve Sobrar' : 'Deve Faltar'} No Fim Da Semana · Vendas ${formatMoney(semana.vendas)} · Contas ${formatMoney(semana.contas)}`;
+  return `<span class="contas-previsao-badge ${sobra ? 'contas-previsao-sobra' : 'contas-previsao-falta'}" title="${dica}">Previsão ${sobra ? '+' : '−'}${formatMoney(Math.abs(semana.resultado))}</span>`;
 }
 
 // Calcula a previsão das semanas, põe o badge em cima de cada semana do resumo de Contas
@@ -4551,14 +4551,14 @@ function abrirDetalhamentoVendas() {
       const media = medias[diaDaSemanaISO(dia.data)];
       // % contra a média só na semana atual: nas antigas a média de agora distorce.
       const mostraVersus = semana.passo === 0 && !dia.previsto;
-      const versus = dia.previsto ? 'Previsão' : mostraVersus ? textoVariacaoVendas(dia.valor, media) : '';
+      const versus = dia.previsto ? 'Previsão' : mostraVersus ? `${textoVariacaoVendas(dia.valor, media)} Vs Média` : '';
       const classeVersus = mostraVersus ? (dia.valor >= media ? ' vendas-acima' : ' vendas-abaixo') : '';
       return `
       <li class="vendas-detalhe-dia${dia.previsto ? ' vendas-detalhe-previsto' : ''}${dia.data === hoje ? ' vendas-detalhe-hoje' : ''}">
         <span class="vendas-detalhe-dia-nome">${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}</span>
-        <span class="vendas-detalhe-dia-trilho"><span style="width:${Math.max((dia.valor / maiorDia) * 100, 1)}%"></span></span>
+        <span class="vendas-detalhe-dia-trilho" title="Tamanho Vs Maior Dia (${formatMoney(maiorDia)})"><span style="width:${Math.max((dia.valor / maiorDia) * 100, 1)}%"></span></span>
         <span class="vendas-detalhe-valor">${formatMoney(dia.valor)}</span>
-        <span class="vendas-detalhe-versus${classeVersus}" title="${dia.previsto ? '' : 'Vs Média Do Dia'}">${versus}</span>
+        <span class="vendas-detalhe-versus${classeVersus}" title="${mostraVersus ? `Média Das Últimas 4 ${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]}: ${formatMoney(media)}` : ''}">${versus}</span>
       </li>`;
     }).join('');
     return `
@@ -4567,7 +4567,7 @@ function abrirDetalhamentoVendas() {
           <summary>
             <span class="vendas-semana-nome">${rotulo(semana.passo, semana.domingo)}${semana.passo > 0 ? '<span class="vendas-semana-tag">Previsão</span>' : ''}</span>
             <span class="vendas-mini" aria-hidden="true">${miniBarras}</span>
-            <span class="vendas-semana-total"><span class="vendas-detalhe-valor">${formatMoney(semana.total)}</span>${variacao ? `<span class="vendas-semana-variacao ${variacao.startsWith('+') ? 'vendas-acima' : 'vendas-abaixo'}">${variacao}</span>` : ''}</span>
+            <span class="vendas-semana-total"><span class="vendas-detalhe-valor">${formatMoney(semana.total)}</span>${variacao ? `<span class="vendas-semana-variacao ${variacao.startsWith('+') ? 'vendas-acima' : 'vendas-abaixo'}" title="${semana.passo === 0 ? 'Domingo Até Hoje Vs Os Mesmos Dias Da Semana Anterior' : 'Vs Semana Anterior'}">${variacao} Vs ${semana.passo === 0 ? 'Passada' : 'Anterior'}</span>` : ''}</span>
           </summary>
           <ul>${diasHtml}</ul>
         </details>
