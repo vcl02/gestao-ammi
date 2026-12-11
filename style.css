@@ -2483,7 +2483,7 @@ input[readonly] {
 
 .vendas-detalhe-dia {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto 96px;
+  grid-template-columns: 64px minmax(0, 1fr) auto 112px;
   align-items: center;
   gap: var(--espaco-item);
   padding: 6px 8px;
@@ -2544,7 +2544,7 @@ input[readonly] {
   }
 
   .vendas-detalhe-dia {
-    grid-template-columns: 56px minmax(0, 1fr) auto 84px;
+    grid-template-columns: 56px minmax(0, 1fr) auto 96px;
     gap: var(--espaco-linha);
   }
 }

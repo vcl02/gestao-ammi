@@ -4547,18 +4547,18 @@ function abrirDetalhamentoVendas() {
   document.getElementById('vendas-detalhe-semanas').innerHTML = semanas.map((semana, indice) => {
     const variacao = variacaoSemanaDetalheVendas(semana, semanas[indice + 1]);
     const miniBarras = semana.dias.map((dia) => `<i class="${dia.previsto ? 'vendas-mini-prevista' : ''}" style="height:${Math.max((dia.valor / maiorDia) * 100, 4)}%"></i>`).join('');
-    const diasHtml = semana.dias.map((dia) => {
-      const media = medias[diaDaSemanaISO(dia.data)];
-      // % contra a média só na semana atual: nas antigas a média de agora distorce.
-      const mostraVersus = semana.passo === 0 && !dia.previsto;
-      const versus = dia.previsto ? 'Previsão' : mostraVersus ? `${textoVariacaoVendas(dia.valor, media)} Vs Média` : '';
-      const classeVersus = mostraVersus ? (dia.valor >= media ? ' vendas-acima' : ' vendas-abaixo') : '';
+    const diasHtml = semana.dias.map((dia, posicao) => {
+      // % contra o mesmo dia da semana anterior (sem média). Sem venda naquele dia, não há %.
+      const mesmoDiaAntes = semanas[indice + 1]?.dias[posicao];
+      const percentual = !dia.previsto && mesmoDiaAntes ? textoVariacaoVendas(dia.valor, mesmoDiaAntes.valor) : '';
+      const versus = dia.previsto ? 'Previsão' : percentual ? `${percentual} Vs ${formatDataBR(mesmoDiaAntes.data).slice(0, 5)}` : '';
+      const classeVersus = percentual ? (dia.valor >= mesmoDiaAntes.valor ? ' vendas-acima' : ' vendas-abaixo') : '';
       return `
       <li class="vendas-detalhe-dia${dia.previsto ? ' vendas-detalhe-previsto' : ''}${dia.data === hoje ? ' vendas-detalhe-hoje' : ''}">
         <span class="vendas-detalhe-dia-nome">${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}</span>
         <span class="vendas-detalhe-dia-trilho" title="Tamanho Vs Maior Dia (${formatMoney(maiorDia)})"><span style="width:${Math.max((dia.valor / maiorDia) * 100, 1)}%"></span></span>
         <span class="vendas-detalhe-valor">${formatMoney(dia.valor)}</span>
-        <span class="vendas-detalhe-versus${classeVersus}" title="${mostraVersus ? `Média Das Últimas 4 ${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]}: ${formatMoney(media)}` : ''}">${versus}</span>
+        <span class="vendas-detalhe-versus${classeVersus}" title="${percentual ? `${DIAS_SEMANA_CURTOS[diaDaSemanaISO(mesmoDiaAntes.data)]} ${formatDataBR(mesmoDiaAntes.data).slice(0, 5)}: ${formatMoney(mesmoDiaAntes.valor)}` : ''}">${versus}</span>
       </li>`;
     }).join('');
     return `
