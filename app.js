@@ -1637,6 +1637,7 @@ const PENDENCIAS_ORDEM = ['fiado', 'contas-pagar', 'salario'];
 const pendenciasPorModulo = new Map();
 const pendenciasJanelaElemento = document.getElementById('pendencias-janela');
 const pendenciasListaElemento = document.getElementById('pendencias-lista');
+const pendenciasListasElementos = document.querySelectorAll('.pendencias-lista');
 
 // Pix do Fiado que esperam Venda, Não Venda ou Abatimento.
 function pendenciasFiado(pixPendentes) {
@@ -1673,9 +1674,10 @@ function atualizarPendencias(modulo, pendencias) {
     elemento.hidden = total === 0;
     elemento.textContent = total;
   });
-  pendenciasListaElemento.innerHTML = itens
+  const html = itens
     .map((item) => `<li><button type="button" class="pendencias-item pendencias-item-${item.modulo}" data-modulo="${item.modulo}">${item.texto}</button></li>`)
     .join('') || '<li class="estado-vazio">Nada Pendente</li>';
+  pendenciasListasElementos.forEach((lista) => { lista.innerHTML = html; });
 }
 
 // Abre a lista logo abaixo do sino tocado (alinhada pela direita, sem sair da tela), como notificação:
@@ -1708,19 +1710,38 @@ document.addEventListener('keydown', (evento) => {
   if (evento.key === 'Escape' && pendenciasJanelaElemento.open) pendenciasJanelaElemento.close();
 });
 window.addEventListener('resize', () => pendenciasJanelaElemento.close());
+
+// Menu do avatar (PC): guarda CNPJ, tema, olhinho e Sair. Abre embaixo do círculo;
+// fecha tocando de novo, fora dele ou no Esc. O CNPJ e as chavinhas não fecham o menu.
+const avatarBotaoElemento = document.querySelector('.avatar-botao');
+const avatarMenuElemento = document.querySelector('.avatar-menu');
+function alternarMenuAvatar(abrir) {
+  avatarMenuElemento.hidden = !abrir;
+  avatarBotaoElemento.setAttribute('aria-expanded', String(abrir));
+}
+avatarBotaoElemento.addEventListener('click', (evento) => {
+  evento.stopPropagation();
+  alternarMenuAvatar(avatarMenuElemento.hidden);
+});
+document.addEventListener('click', (evento) => {
+  if (!avatarMenuElemento.hidden && !avatarMenuElemento.contains(evento.target)) alternarMenuAvatar(false);
+});
+document.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Escape' && !avatarMenuElemento.hidden) alternarMenuAvatar(false);
+});
 document.querySelector('.pendencias-voltar').addEventListener('click', () => pendenciasJanelaElemento.close());
 // Item da lista: fecha a janela e leva ao módulo, do topo. Dias sem
 // pagamento abrem direto o aviso Pagamentos Não Registrados.
-pendenciasListaElemento.addEventListener('click', (e) => {
+pendenciasListasElementos.forEach((lista) => lista.addEventListener('click', (e) => {
   const botao = e.target.closest('.pendencias-item');
   if (!botao) return;
-  pendenciasJanelaElemento.close();
+  if (pendenciasJanelaElemento.open) pendenciasJanelaElemento.close();
   if (botao.dataset.modulo === 'salario') {
     abrirAvisoDiasSemVenda();
     return;
   }
   navegarPara(botao.dataset.modulo);
-});
+}));
 
 // ===================== CAIXA CASA =====================
 
@@ -5843,7 +5864,7 @@ function executarTestes() {
   });
   teste('Interface — CNPJ aparece no início do mobile e no cabeçalho do desktop', () => {
     igual(document.querySelector('#view-home .empresa-cnpj').textContent, '47.154.673/0001-60');
-    igual(document.querySelector('.desktop-acoes > .desktop-empresa:first-child').textContent, '47.154.673/0001-60');
+    igual(document.querySelector('.desktop-acoes > .avatar-menu .desktop-empresa').textContent, '47.154.673/0001-60');
     igual(document.querySelector('.desktop-cabecalho > .infinitepay-blocos-desktop + .desktop-abas + .desktop-acoes') !== null, true);
   });
   teste('Valores — janela de valor aceita zero só quando permitido', () => {
@@ -6164,7 +6185,7 @@ function executarTestes() {
   });
   teste('Interface — atualizar saldo fica ao lado do Sair, fora do bloco do saldo', () => {
     igual(document.querySelector('#view-home .barra-topo .infinitepay-atualizar-botao + #botao-sair') !== null, true);
-    igual(document.querySelector('.desktop-acoes > .desktop-atualizar + #botao-sair-desktop') !== null, true);
+    igual(document.querySelector('.desktop-acoes > .desktop-atualizar + .avatar-botao + .avatar-menu #botao-sair-desktop') !== null, true);
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));

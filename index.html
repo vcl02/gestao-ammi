@@ -280,19 +280,6 @@
       </nav>
 
       <div class="desktop-acoes">
-        <button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button>
-        <!-- Tema claro/escuro: chavinha; a bolinha desliza e mostra a lua (escuro) ou o sol (claro). Fica salva no aparelho -->
-        <button type="button" class="tema-botao" role="switch" aria-checked="false" aria-label="Tema Claro" title="Tema Claro">
-          <span class="tema-trilho" aria-hidden="true">
-            <span class="tema-bolinha">
-              <svg class="icone tema-icone tema-icone-sol" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-sol"></use></svg>
-              <svg class="icone tema-icone tema-icone-lua" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-lua"></use></svg>
-            </span>
-          </span>
-        </button>
-        <button type="button" class="botao-icone botao-icone-neutro olho-botao" aria-label="Esconder Valores" title="Esconder Valores" aria-pressed="false">
-          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-olho"></use></svg>
-        </button>
         <button type="button" class="botao-icone botao-icone-neutro busca-botao" aria-label="Buscar" title="Buscar (Ctrl+K)">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-busca"></use></svg>
         </button>
@@ -303,9 +290,26 @@
         <button class="botao-icone infinitepay-atualizar-botao desktop-atualizar" aria-label="Atualizar saldo" title="Atualizar saldo">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
         </button>
-        <button id="botao-sair-desktop" class="botao-icone desktop-logout" aria-label="Sair" title="Sair">
+        <!-- Menu do avatar: CNPJ, tema, olhinho e Sair ficam guardados aqui (abre embaixo, fecha tocando fora ou no Esc) -->
+        <button type="button" class="avatar-botao" aria-label="Menu" title="Menu" aria-expanded="false" aria-haspopup="true">I</button>
+        <div class="avatar-menu" hidden>
+          <div class="avatar-menu-linha"><span>CNPJ</span><button type="button" class="empresa-cnpj desktop-empresa" title="Copiar CNPJ">47.154.673/0001-60</button></div>
+          <div class="avatar-menu-linha"><span>Tema Claro</span><button type="button" class="tema-botao" role="switch" aria-checked="false" aria-label="Tema Claro" title="Tema Claro">
+          <span class="tema-trilho" aria-hidden="true">
+            <span class="tema-bolinha">
+              <svg class="icone tema-icone tema-icone-sol" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-sol"></use></svg>
+              <svg class="icone tema-icone tema-icone-lua" viewBox="0 0 24 24" width="12" height="12"><use href="#icone-lua"></use></svg>
+            </span>
+          </span>
+        </button></div>
+          <div class="avatar-menu-linha"><span>Esconder Valores</span><button type="button" class="botao-icone botao-icone-neutro olho-botao" aria-label="Esconder Valores" title="Esconder Valores" aria-pressed="false">
+          <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-olho"></use></svg>
+        </button></div>
+          <button id="botao-sair-desktop" class="desktop-logout avatar-menu-sair">
           <svg class="icone" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#icone-sair"></use></svg>
+          Sair
         </button>
+        </div>
       </div>
     </header>
 
@@ -360,6 +364,11 @@
       </div>
       <!-- Hoje: o que vence hoje e amanhã e quanto já foi pago à Isabella hoje (se arrasta para o lado) -->
       <div class="inicio-hoje" aria-label="Hoje" hidden></div>
+      <!-- Coluna fixa à direita no PC largo: as pendências sempre à vista (mesma lista do sino) -->
+      <aside class="inicio-lateral" aria-label="Pendências">
+        <span class="inicio-lateral-titulo">Pendências</span>
+        <ul class="pendencias-lista inicio-lateral-lista"></ul>
+      </aside>
     </section>
 
     <!-- ===================== FIADO =====================
