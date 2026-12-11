@@ -3791,8 +3791,8 @@ body {
   .avatar-botao {
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     margin-left: var(--espaco-minimo);
     padding: 0;
     border: none;
@@ -3800,7 +3800,7 @@ body {
     background: linear-gradient(135deg, var(--primaria-clara), var(--primaria));
     color: var(--texto-sobre-primaria);
     font-weight: 600;
-    font-size: 12px;
+    font-size: 13px;
     cursor: pointer;
   }
 
