@@ -4470,25 +4470,60 @@ function semanasDetalheVendas(vendas, hoje, liquidoHoje, medias, passadas = 8, f
   return semanas;
 }
 
-// Abre a janela Vendas com a média por dia da semana e as semanas (previstas em cima, antigas embaixo).
+// Valor curto para gráficos: reais sem centavos ("R$ 1.353").
+function formatMoneyCurto(valor) {
+  return `R$ ${Math.round(valor).toLocaleString('pt-BR')}`;
+}
+
+// Diferença em % de um valor contra uma referência ("+12%", "−8%"); vazio sem referência.
+function textoVariacaoVendas(valor, referencia) {
+  if (!(referencia > 0)) return '';
+  const percentual = Math.round(((valor - referencia) / referencia) * 100);
+  return `${percentual >= 0 ? '+' : '−'}${Math.abs(percentual)}%`;
+}
+
+// Abre a janela Vendas: gráfico da média por dia da semana e as semanas com um mini gráfico dos dias,
+// total e variação contra a semana anterior. Abrir uma semana mostra cada dia com barra e % contra a média do dia.
 function abrirDetalhamentoVendas() {
   const hoje = hojeISO();
   const liquidoHoje = salarioVendasHoje?.estado === 'ok' ? Number(salarioVendasHoje.liquido) : null;
   const medias = mediaVendasPorDiaDaSemana(salarioVendasHistoricas, hoje);
+  const diaHoje = diaDaSemanaISO(hoje);
+  const maiorMedia = Math.max(...medias, 1);
   document.getElementById('vendas-detalhe-medias').innerHTML = medias.map((media, indice) => `
-    <span class="vendas-detalhe-media"><span>${DIAS_SEMANA_CURTOS[indice]}</span><strong class="vendas-detalhe-valor">${formatMoney(media)}</strong></span>`).join('');
+    <span class="vendas-barra-coluna${indice === diaHoje ? ' vendas-barra-hoje' : ''}">
+      <span class="vendas-barra-valor vendas-detalhe-valor">${formatMoneyCurto(media)}</span>
+      <span class="vendas-barra-trilho"><span class="vendas-barra" style="height:${Math.max((media / maiorMedia) * 100, 3)}%"></span></span>
+      <span class="vendas-barra-dia">${DIAS_SEMANA_CURTOS[indice]}</span>
+    </span>`).join('');
+
+  const semanas = semanasDetalheVendas(salarioVendasHistoricas, hoje, liquidoHoje, medias);
+  const maiorDia = Math.max(...semanas.flatMap((semana) => semana.dias.map((dia) => dia.valor)), 1);
   const rotulo = (passo, domingo) => (passo === 0 ? 'Esta Semana' : passo === 1 ? 'Próxima Semana' : passo === -1 ? 'Semana Passada' : `Semana ${formatDataBR(domingo).slice(0, 5)}`);
-  document.getElementById('vendas-detalhe-semanas').innerHTML = semanasDetalheVendas(salarioVendasHistoricas, hoje, liquidoHoje, medias).map((semana) => {
-    const prevista = semana.passo > 0;
-    const diasHtml = semana.dias.map((dia) => `
+  document.getElementById('vendas-detalhe-semanas').innerHTML = semanas.map((semana, indice) => {
+    const anterior = semanas[indice + 1];
+    const variacao = anterior ? textoVariacaoVendas(semana.total, anterior.total) : '';
+    const miniBarras = semana.dias.map((dia) => `<i class="${dia.previsto ? 'vendas-mini-prevista' : ''}" style="height:${Math.max((dia.valor / maiorDia) * 100, 4)}%"></i>`).join('');
+    const diasHtml = semana.dias.map((dia) => {
+      const media = medias[diaDaSemanaISO(dia.data)];
+      const versus = dia.previsto ? 'Previsão' : textoVariacaoVendas(dia.valor, media);
+      const classeVersus = dia.previsto ? '' : dia.valor >= media ? ' vendas-acima' : ' vendas-abaixo';
+      return `
       <li class="vendas-detalhe-dia${dia.previsto ? ' vendas-detalhe-previsto' : ''}${dia.data === hoje ? ' vendas-detalhe-hoje' : ''}">
-        <span>${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}${dia.previsto ? ' <span class="tag-simulacao">Previsão</span>' : ''}</span>
+        <span class="vendas-detalhe-dia-nome">${DIAS_SEMANA_CURTOS[diaDaSemanaISO(dia.data)]} ${formatDataBR(dia.data).slice(0, 5)}</span>
+        <span class="vendas-detalhe-dia-trilho"><span style="width:${Math.max((dia.valor / maiorDia) * 100, 1)}%"></span></span>
         <span class="vendas-detalhe-valor">${formatMoney(dia.valor)}</span>
-      </li>`).join('');
+        <span class="vendas-detalhe-versus${classeVersus}" title="${dia.previsto ? '' : 'Vs Média Do Dia'}">${versus}</span>
+      </li>`;
+    }).join('');
     return `
       <li>
-        <details class="vendas-detalhe-semana"${semana.passo === 0 ? ' open' : ''}>
-          <summary><span>${rotulo(semana.passo, semana.domingo)}${prevista ? ' <span class="tag-simulacao">Previsão</span>' : ''}</span><span class="vendas-detalhe-valor">${formatMoney(semana.total)}</span></summary>
+        <details class="vendas-detalhe-semana${semana.passo > 0 ? ' vendas-semana-prevista' : ''}${semana.passo === 0 ? ' vendas-semana-atual' : ''}"${semana.passo === 0 ? ' open' : ''}>
+          <summary>
+            <span class="vendas-semana-nome">${rotulo(semana.passo, semana.domingo)}${semana.passo > 0 ? '<span class="vendas-semana-tag">Previsão</span>' : ''}</span>
+            <span class="vendas-mini" aria-hidden="true">${miniBarras}</span>
+            <span class="vendas-semana-total"><span class="vendas-detalhe-valor">${formatMoney(semana.total)}</span>${variacao ? `<span class="vendas-semana-variacao ${variacao.startsWith('+') ? 'vendas-acima' : 'vendas-abaixo'}">${variacao}</span>` : ''}</span>
+          </summary>
           <ul>${diasHtml}</ul>
         </details>
       </li>`;
@@ -6463,6 +6498,9 @@ function executarTestes() {
     const detalhe = semanasDetalheVendas([{ data: '2026-12-10', venda_base: 70 }], '2026-12-11', 300, medias, 1, 1);
     igualJson(detalhe.map((semana) => semana.passo), [1, 0, -1]);
     igualJson(detalhe[1].dias.slice(4).map((dia) => [dia.valor, dia.previsto]), [[70, false], [300, false], [100, true]]);
+    igual(textoVariacaoVendas(112, 100), '+12%');
+    igual(textoVariacaoVendas(92, 100), '−8%');
+    igual(textoVariacaoVendas(5, 0), '');
     // O badge de uma semana do resumo é achado pelo domingo dela.
     igual(domingoDaSemanaISO('2026-12-11'), '2026-12-06');
   });
