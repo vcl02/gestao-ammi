@@ -248,6 +248,8 @@ ligados.
 
 **Avatar do Fiado:** cada pessoa da lista e da faixa de devedores tem um círculo com as iniciais (primeiro e último nome; com um nome só, as duas primeiras letras), com cor fixa calculada pelo nome.
 
+**Exportar Mês (CSV):** botão no fim de Salário e de Contas baixa as linhas do mês atual (Salário: lançamentos; Contas: ocorrências do calendário com situação). Separador ";" e vírgula decimal, abre direto no Excel.
+
 **Repetir Último (Salário):** botão acima do Salvar com o último desconto lançado à mão (sem origem automática), ex.: "Repetir Mercado R$ 20,00"; toca e valor, descrição e data (hoje) vão para o formulário, sem salvar.
 
 **Sininho, vence amanhã:** Contas soma "N Contas Vencem Amanhã" (em aberto, vencimento amanhã) às pendências.
