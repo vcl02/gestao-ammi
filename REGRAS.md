@@ -155,7 +155,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   novo (Fiado: total; Caixa Casa: total, o após aluguel fica no módulo;
   Contas: **espelho do número em destaque do módulo** (a primeira semana ainda
   não coberta, já com Saldo, A Receber e sobra descontados), com o rótulo dessa
-  semana no título (ex.: "Contas Próxima Semana", "Contas Semana Dia 28/12"; desde
+  semana no título (ex.: "Contas Próxima Semana", "Contas Semana 28/12"; desde
   10/12/2026, a pedido do Victor, para o Início bater sempre com o módulo); com
   todas as semanas cobertas, título "Contas" e
   valor "Tudo Coberto"; Salário: devido). Ao entrar, as listas de Fiado (Pessoas),
@@ -163,7 +163,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   Contas vêm fechadas. No módulo Contas do desktop o resumo mostra
   só as semanas, sem o "Pagos De ... No Mês" (que segue no celular), e
   estende a projeção: depois da próxima, as semanas seguintes que têm conta
-  (até 26, "Semana Dia DD/MM" (sem ano, celular e PC), com "Em N Semanas" na dica do mouse) lado a lado, numa faixa que se arrasta (ver
+  (até 26, "Semana DD/MM" (sem ano, celular e PC), com "Em N Semanas" na dica do mouse) lado a lado, numa faixa que se arrasta (ver
   *Faixa arrastável do resumo*). A sobra
   escorre em cascata: o que passar da Próxima Semana cobre Em 2 Semanas, o
   resto cobre a seguinte, e assim por diante, cada uma com a etiqueta
