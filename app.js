@@ -1779,6 +1779,13 @@ window.addEventListener('resize', () => pendenciasJanelaElemento.close());
 
 // Menu do avatar (PC): guarda CNPJ, tema, olhinho e Sair. Abre embaixo do círculo;
 // fecha tocando de novo, fora dele ou no Esc. O CNPJ e as chavinhas não fecham o menu.
+// Altura real do cabeçalho do PC (cresce quando os dados carregam): a coluna de pendências fica sempre abaixo dele.
+const cabecalhoDesktopElemento = document.querySelector('.desktop-cabecalho');
+if (cabecalhoDesktopElemento && 'ResizeObserver' in window) {
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--altura-cabecalho', `${cabecalhoDesktopElemento.offsetHeight}px`);
+  }).observe(cabecalhoDesktopElemento);
+}
 const avatarBotaoElemento = document.querySelector('.avatar-botao');
 const avatarMenuElemento = document.querySelector('.avatar-menu');
 function alternarMenuAvatar(abrir) {

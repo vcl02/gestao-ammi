@@ -3791,18 +3791,17 @@ body {
   .avatar-botao {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 26px;
+    height: 26px;
     margin-left: var(--espaco-minimo);
     padding: 0;
     border: none;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--primaria-clara), var(--primaria));
     color: var(--texto-sobre-primaria);
-    font-weight: 700;
-    font-size: 15px;
+    font-weight: 600;
+    font-size: 12px;
     cursor: pointer;
-    box-shadow: var(--sombra-pequena);
   }
 
   .avatar-botao[aria-expanded="true"] {
@@ -3887,9 +3886,9 @@ body {
     gap: var(--espaco-item);
     position: fixed;
     right: 32px;
-    top: 120px;
+    top: calc(var(--altura-cabecalho, 96px) + 24px);
     width: 280px;
-    max-height: calc(100vh - 150px);
+    max-height: calc(100vh - var(--altura-cabecalho, 96px) - 48px);
     overflow-y: auto;
     padding: var(--espaco-pagina);
     border: 1px solid var(--borda);
