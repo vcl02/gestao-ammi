@@ -990,8 +990,13 @@ e **Prazos**: números são dias a partir de hoje (`15 30 45`), e `DD/MM` ou
 `DD/MM/AAAA` são datas (DD/MM que já passou vai para o ano seguinte). Os boletos
 são divididos igual (centavos na última) e cada data e valor pode ser editado.
 
-- Fica **só no aparelho** (`localStorage`, chave `simulacaoCompra`), até
-  Descartar (com Desfazer). Nunca vai para o banco. Uma simulação por vez.
+- Fica **no banco**, separada das contas reais: tabela `contas_simulacao`
+  (migration 040), uma linha só (`ligada`, `parcelas` em JSON), igual em todo
+  aparelho, até Descartar (com Desfazer), que apaga a linha. Nada dela entra em
+  `contas_pagar`. Uma simulação por vez. O aparelho guarda uma cópia
+  (`localStorage`, `simulacaoCompra`) só para desenhar antes do banco responder;
+  uma simulação que existia só no aparelho (antes de 11/12) sobe para o banco na
+  primeira carga. Sem a tabela, funciona só no aparelho.
 - Ligada, os boletos ("Compra 1/3", tracejados, etiqueta *Simulação*, sem
   checkbox) entram nas semanas das Ocorrências, nos cards de Contas, na
   cobertura e na Previsão. Não entram no sininho, no calendário nem no CSV.
