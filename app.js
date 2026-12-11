@@ -1313,6 +1313,8 @@ function deslizeIgnorado(alvo) {
   if (!(alvo instanceof Element)) return true;
   if (alvo.closest('input, textarea, select, [contenteditable], dialog')) return true;
   if (document.documentElement.classList.contains('folha-aberta-na-tela')) return true;
+  // Tela com zoom de pinça (trackpad ou dedo): arrastar para o lado é para olhar o detalhe, não trocar de módulo.
+  if (window.visualViewport && window.visualViewport.scale > 1.01) return true;
   if (alvo.closest('li')?.querySelector(SELETOR_APAGAR_LANCAMENTO)) return true;
   for (let elemento = alvo; elemento && elemento !== document.body; elemento = elemento.parentElement) {
     const overflow = getComputedStyle(elemento).overflowX;
