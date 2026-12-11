@@ -684,8 +684,17 @@
         <label for="salario-pagamento-data">Data</label>
         <input type="date" id="salario-pagamento-data" required>
 
-        <!-- Repetir Último: preenche valor e descrição com o último desconto lançado à mão -->
-        <button type="button" id="salario-repetir-ultimo" class="repetir-ultimo" hidden></button>
+        <!-- Atalhos do formulário: Repetir (preenche com o último desconto lançado à mão) e Limpar (volta ao início) -->
+        <div class="form-atalhos">
+          <button type="button" id="salario-repetir-ultimo" class="form-atalho repetir-ultimo" hidden>
+            <svg class="icone" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#icone-atualizar"></use></svg>
+            <span class="repetir-ultimo-texto"></span>
+          </button>
+          <button type="button" id="salario-limpar" class="form-atalho form-atalho-limpar">
+            <svg class="icone" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            Limpar
+          </button>
+        </div>
 
         <button type="submit" id="salario-pagamento-salvar">Salvar</button>
         <p id="salario-pagamento-erro" class="erro" hidden></p>

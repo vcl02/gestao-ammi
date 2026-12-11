@@ -290,6 +290,8 @@ ligados.
 
 **Toques de apps grandes:** aviso "Salvo"/erro vira uma pílula escura no topo que se expande (estilo iPhone); aberturas com efeito de mola; folha do formulário em duas alturas (metade; puxar para cima abre tela cheia, para baixo volta e depois fecha); gráfico de Vendas mostra dia e valor ao passar o mouse ou o dedo; cada módulo tem um degradê suave da sua cor no topo; o app reabre na última tela e rolagem usadas (salvas no aparelho; `?tela=` e `?testes=1` mandam); no PC, parar o mouse num card do Início mostra o resumo do módulo logo abaixo; risco fino no topo enquanto a InfinitePay responde.
 
+**Atalhos do formulário do Salário:** pílulas "↻ <Descrição> · R$ X" (Repetir) (preenche com o último desconto manual) e "Limpar" (volta ao início: valor vazio, Mercado, hoje). Tudo que é clicável mostra a mãozinha; desabilitado mostra o cursor de proibido.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
