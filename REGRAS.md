@@ -312,7 +312,7 @@ item da faixa (nunca empilhada abaixo do destaque). A faixa começa um pouco
 mais para dentro (28px à esquerda). Com tudo pago, as semanas
 pagas continuam aparecendo para o resumo não ficar vazio.
 
-**Faixa arrastável do resumo:** as semanas seguintes de Contas, os devedores
+**Faixa arrastável do resumo:** as semanas seguintes de Contas (até 13 semanas à frente, uns 3 meses, para caber uma simulação de 30/60/90 dias; até 11/12 eram 8), os devedores
 do Fiado e os dias do Salário aparecem **todos**, numa faixa de uma linha que
 se arrasta para o lado: com o dedo no celular e segurando o mouse no
 computador (a roda do mouse também anda a faixa). Sem barra de rolagem nem
@@ -968,7 +968,7 @@ continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
 Contas (os dois cards e a faixa) mostra quanto deve **sobrar** (*Sobra R$ X*,
 verde) ou **faltar** (*Falta R$ X*, vermelho) ao fim daquela semana (domingo a
 sábado), acumulando de uma semana para a outra. Passar o mouse mostra as vendas
-e contas da semana. Calculada até 10 semanas à frente; semana além disso fica
+e contas da semana. Calculada até 15 semanas à frente; semana além disso fica
 sem badge. Até 11/12 era uma lista "Previsão" (trocada a pedido do Victor):
 
 ```
