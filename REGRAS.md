@@ -264,7 +264,7 @@ ligados.
 
 **Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
 
-**Fiado, pessoas zeradas:** na lista de pessoas, quem tem saldo (devendo ou com crédito) vem primeiro, do maior valor para o menor; os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
+**Fiado, pessoas zeradas:** na lista de pessoas, quem tem saldo (devendo ou com crédito) vem primeiro, do maior valor para o menor sem olhar o sinal (crédito de R$ 80 vem antes de dívida de R$ 50); os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
 
 **Rótulos do Salário:** comissão sem descrição aparece como "Comissão · Venda R$ X".
 

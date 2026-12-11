@@ -3890,11 +3890,12 @@ function devedoresFiadoOrdenados(pessoas) {
     .sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-// Lista de pessoas do Fiado: com saldo (positivo ou negativo) primeiro, do maior para o menor;
+// Lista de pessoas do Fiado: com saldo (devendo ou com crédito) primeiro, do maior valor para o menor (sem sinal);
 // zerados no fim, em ordem alfabética.
 function ordenarPessoasFiado(pessoas, saldoDe) {
   const zerado = (nome) => Math.abs(saldoDe(nome)) < 0.005;
-  const comSaldo = pessoas.filter((nome) => !zerado(nome)).sort((a, b) => saldoDe(b) - saldoDe(a));
+  // Pelo tamanho do valor, sem olhar o sinal: quem tem crédito grande não vai para o fim.
+  const comSaldo = pessoas.filter((nome) => !zerado(nome)).sort((a, b) => Math.abs(saldoDe(b)) - Math.abs(saldoDe(a)));
   const zerados = pessoas.filter(zerado).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return [...comSaldo, ...zerados];
 }
@@ -5625,8 +5626,8 @@ function executarTestes() {
   });
 
   teste('Fiado — lista com saldo do maior para o menor e zerados no fim em ordem alfabética', () => {
-    const saldos = { Bruna: 0, Ana: 0, Rose: 50, Thais: -10, Simone: 120 };
-    igualJson(ordenarPessoasFiado(Object.keys(saldos), (nome) => saldos[nome]), ['Simone', 'Rose', 'Thais', 'Ana', 'Bruna']);
+    const saldos = { Bruna: 0, Ana: 0, Rose: 50, Thais: -80, Simone: 120 };
+    igualJson(ordenarPessoasFiado(Object.keys(saldos), (nome) => saldos[nome]), ['Simone', 'Thais', 'Rose', 'Ana', 'Bruna']);
   });
 
   teste('Navegação — a tela fica no endereço (?tela=) e volta com o recarregar', () => {
