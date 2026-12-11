@@ -276,6 +276,8 @@ ligados.
 
 **Fiado, crédito no resumo:** a faixa de devedores do resumo começa por quem tem crédito com a loja, com o valor em verde.
 
+**Polimento:** cabeçalho do desktop e barra do topo dos módulos no celular com vidro fosco (translúcido e desfocado, fixo ao rolar); cards e botões afundam de leve ao tocar e os cards sobem ao passar o mouse; valores com dígitos de mesma largura.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.

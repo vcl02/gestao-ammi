@@ -3536,3 +3536,72 @@ input[readonly] {
 @keyframes infinitepay-carregando-girar {
   to { transform: rotate(360deg); }
 }
+
+/* ===================== POLIMENTO (estilo iPhone / sites grandes) ===================== */
+/* Vidro fosco: cabeçalho do desktop e barra do topo dos módulos no celular ficam translúcidos e
+   desfocam o que passa por baixo. */
+.desktop-cabecalho {
+  background: color-mix(in srgb, var(--fundo) 72%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+}
+
+@media (max-width: 899.98px) {
+  .painel > .barra-topo {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: calc(-1 * var(--espaco-secao)) calc(-1 * var(--espaco-pagina)) var(--espaco-pagina);
+    padding: calc(env(safe-area-inset-top) + 10px) var(--espaco-pagina) 10px;
+    background: color-mix(in srgb, var(--fundo) 72%, transparent);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, transparent);
+  }
+}
+
+/* Resposta ao toque: cards, itens e botões afundam de leve ao apertar; no mouse, os cards sobem um pouco */
+.inicio-card,
+.menu-opcao,
+.infinitepay-sessao-botao,
+.pendencias-item,
+.busca-resultado,
+.desktop-aba,
+button[type="submit"] {
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.inicio-card:active,
+.menu-opcao:active,
+.infinitepay-sessao-botao:active,
+.pendencias-item:active,
+.busca-resultado:active,
+button[type="submit"]:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .inicio-card:hover,
+  .menu-opcao:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-flutuante);
+  }
+}
+
+/* Números alinhados: todos os valores com dígitos de mesma largura (as colunas batem) */
+.lancamento-valor,
+.saldo-valor,
+.saldo-valor-secundario,
+.inicio-card-valor,
+.menu-valor,
+.inicio-hoje-valor,
+.semana-grupo-total {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fonte do sistema (San Francisco no iPhone/Mac, Segoe no Windows) com o desenho mais "app" */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
