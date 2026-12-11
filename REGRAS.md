@@ -260,6 +260,10 @@ ligados.
 
 **Resumos sem zero:** Caixa Casa esconde Após Aluguel quando ele é zero (fica só o Total); a faixa de dias do Salário pula dias com comissão zero. No celular, Vendas fica centralizado na altura do card Saldo + Amanhã.
 
+**Deslizar entre telas:** no celular, arrastar o dedo para o lado troca de tela; no computador, deslizar dois dedos no touchpad ou as setas ← →. Ordem: Início, Fiado, Caixa Casa, Contas, Salário (para no começo e no fim). Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
+
+**Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
