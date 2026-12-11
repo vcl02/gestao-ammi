@@ -1166,6 +1166,20 @@ button[type="submit"]:disabled {
   font-size: 0.6rem;
 }
 
+/* Salário: pagamento e meta empilhados (no desktop, juntos na coluna da direita) */
+.salario-formularios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-item, 12px);
+}
+
+/* Cópia da Próxima Semana nunca aparece no desktop (lá o card da Próxima já está à mostra) */
+@media (min-width: 900px) {
+  .contas-pagar-semanas-extras > .copia-proxima-semana {
+    display: none !important;
+  }
+}
+
 /* Confete: tela por cima de tudo, sem pegar toque, só durante a animação */
 .confete {
   position: fixed;
@@ -3223,6 +3237,7 @@ input[readonly] {
 
   /* Formulário: painel fino à direita que acompanha a rolagem */
   .grade-desktop .painel > form.bloco,
+  .grade-desktop .painel > .salario-formularios,
   .grade-desktop .painel > .abas-paineis {
     grid-area: formulario;
     position: sticky;
