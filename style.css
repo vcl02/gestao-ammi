@@ -2326,6 +2326,12 @@ input[readonly] {
   font-weight: 600;
 }
 
+.modal-aviso .vendas-detalhe-legenda {
+  margin: calc(var(--espaco-linha) * -1) 0 var(--espaco-linha);
+  color: var(--texto-suave);
+  font-size: var(--fonte-minuscula);
+}
+
 /* Gráfico da média por dia: 7 colunas com valor em cima, barra e dia embaixo; o dia de hoje em roxo */
 .vendas-barras {
   display: grid;

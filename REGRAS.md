@@ -951,10 +951,13 @@ continua abrindo a troca de sessão) abre a janela *Vendas*, só leitura:
   gráfico de 7 barras, Dom a Sáb, com o valor sem centavos; o dia de hoje em roxo.
 - **Semanas** de domingo a sábado, das 3 à frente até 8 para trás (mais nova em
   cima; Esta Semana aberta). Cada linha tem um mini gráfico dos 7 dias (barra
-  tracejada = previsão), o total e a variação contra a semana de baixo. No
-  celular (até 480px) o mini gráfico some.
-- Abrir uma semana mostra cada dia com uma barra proporcional, o valor e a % contra
-  a média daquele dia da semana (verde acima, vermelho abaixo). Dia até ontem =
+  tracejada = previsão), o total e a variação contra a semana de baixo, só nos
+  dias já vendidos (na semana atual, domingo até hoje contra os mesmos dias da
+  anterior); semana prevista não tem %. No celular (até 480px) o mini gráfico some.
+- Abrir uma semana mostra cada dia com uma barra proporcional ao **maior dia** da
+  janela e o valor. A % contra a média daquele dia da semana (verde acima,
+  vermelho abaixo) só aparece na semana atual: nas antigas, a média de agora
+  distorceria. Uma legenda curta explica barra e %. Dia até ontem =
   vendido (`venda_base` do Salário); hoje = líquido da InfinitePay (ou o
   registrado); depois de hoje = média, marcado *Previsão*.
 - A janela é mais larga que as outras (até 640px) e não rola para o lado.
