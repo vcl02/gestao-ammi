@@ -1954,11 +1954,21 @@ function exibirSaldoAposAluguelCaixaCasa(saldoCaixa, valorAluguel) {
   definirProgressoInicio('caixa-casa', valorAluguel > 0 ? Math.max(saldoCaixa, 0) / valorAluguel : null);
   const aposAluguel = calcularSaldoAposAluguel(saldoCaixa, valorAluguel);
   caixaCasaSaldoAposAluguelElemento.textContent = formatMoney(aposAluguel);
-  // Após Aluguel zerado não aparece no resumo: só o Total.
-  caixaCasaSaldoAposAluguelElemento.closest('.saldo-semana-item').hidden = aposAluguel <= 0;
-  const abatimento = valorAluguel ? calcularAbatimentoAluguel(saldoCaixa, valorAluguel) : 0;
-  caixaCasaAbatimentoAluguelElemento.hidden = abatimento <= 0;
-  caixaCasaAbatimentoAluguelElemento.textContent = `−${formatMoney(abatimento)} Do Aluguel`;
+  // Regra do Victor: igual ao Total, só o Total aparece. Diferente, os dois aparecem: Após Aluguel
+  // grande à esquerda (o destaque, que o card do Início copia) e o Total menor à direita. Sem etiqueta.
+  // Caixa zerado ou negativo não abate nada do aluguel: conta como igual (só o Total).
+  const diferente = valorAluguel > 0 && saldoCaixa > 0.005 && Math.abs(aposAluguel - saldoCaixa) > 0.005;
+  const itemApos = caixaCasaSaldoAposAluguelElemento.closest('.saldo-semana-item');
+  itemApos.hidden = !diferente;
+  itemApos.style.order = diferente ? '-1' : '';
+  caixaCasaSaldoAposAluguelElemento.className = diferente ? 'saldo-valor' : 'saldo-valor-secundario';
+  caixaCasaSaldoAposAluguelElemento.classList.toggle('negativo', aposAluguel < 0);
+  document.getElementById('caixa-casa-saldo-total').className = diferente ? 'saldo-valor-secundario' : 'saldo-valor';
+  const destaque = diferente ? aposAluguel : saldoCaixa;
+  const destaqueElemento = document.getElementById('caixa-casa-destaque');
+  destaqueElemento.textContent = formatMoney(destaque);
+  destaqueElemento.classList.toggle('negativo', destaque < 0);
+  caixaCasaAbatimentoAluguelElemento.hidden = true;
 }
 const caixaCasaSaldoTotalElemento = document.getElementById('caixa-casa-saldo-total');
 const caixaCasaListaLancamentosElemento = document.getElementById('caixa-casa-lista-lancamentos');
@@ -3684,11 +3694,10 @@ async function carregarContasPagar() {
     const domingo = new Date(ano, mes - 1, dia - new Date(ano, mes - 1, dia).getDay());
     return `${String(domingo.getDate()).padStart(2, '0')}/${String(domingo.getMonth() + 1).padStart(2, '0')}/${domingo.getFullYear()}`;
   }
-  // Semanas a partir de 2 à frente aparecem pela data ("Semana Do 28/12/2026"); a distância
+  // Semanas a partir de 2 à frente aparecem pela data ("Semana Dia 28/12"); a distância
   // ("Em 3 Semanas") fica na dica ao passar o mouse. Esta Semana e Próxima Semana seguem com o nome.
-  // No celular, sem o ano (mais curto): "Semana Do 28/12".
-  const celular = window.matchMedia('(max-width: 899.98px)').matches;
-  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Do ${celular ? inicioSemanaBR(semana.dataRef).slice(0, 5) : inicioSemanaBR(semana.dataRef)}` : rotuloDistanciaSemana(semana.saltos));
+  // Sem o ano, no celular e no PC: "Semana Dia 28/12" (regra do Victor).
+  const rotuloSemana = (semana) => (semana.saltos >= 2 ? `Semana Dia ${inicioSemanaBR(semana.dataRef).slice(0, 5)}` : rotuloDistanciaSemana(semana.saltos));
   const dicaSemana = (semana) => (semana.saltos >= 2 ? rotuloDistanciaSemana(semana.saltos) : semana.saltos === 1 ? `A Partir De ${inicioSemanaBR(semana.dataRef)}` : '');
 
   function rotuloDistanciaSemana(saltos) {
@@ -5587,13 +5596,16 @@ function executarTestes() {
   teste('Caixa — saldo após aluguel preserva a sobra', () => igual(calcularSaldoAposAluguel(800, 500), 300));
   teste('Aluguel — abatimento não ultrapassa o aluguel', () => igual(calcularAbatimentoAluguel(800, 500), 500));
   teste('Aluguel — saldo negativo não gera abatimento', () => igual(calcularAbatimentoAluguel(-10, 500), 0));
-  teste('Caixa — etiqueta mostra quanto do aluguel saiu do caixa e some sem desconto', () => {
+  teste('Caixa — Após Aluguel só aparece (e vira destaque) quando difere do Total; sem etiqueta', () => {
     const etiqueta = document.getElementById('caixa-casa-abatimento-aluguel');
+    const itemApos = document.getElementById('caixa-casa-saldo-apos-aluguel').closest('.saldo-semana-item');
     exibirSaldoAposAluguelCaixaCasa(800, 500);
-    igual(etiqueta.hidden, false);
-    igual(etiqueta.textContent, `−${formatMoney(500)} Do Aluguel`);
-    exibirSaldoAposAluguelCaixaCasa(-10, 500);
+    igual(itemApos.hidden, false);
+    igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(300));
     igual(etiqueta.hidden, true);
+    exibirSaldoAposAluguelCaixaCasa(-10, 500);
+    igual(itemApos.hidden, true);
+    igual(document.getElementById('caixa-casa-destaque').textContent, formatMoney(-10));
   });
   teste('Aluguel — primeira ocorrência aberta mostra etiqueta do desconto do Caixa Casa', () => {
     igual(etiquetaAbatimentoCaixaOcorrencia({ abatimentoCaixa: 300 }).includes(`−${formatMoney(300)} Do Caixa Casa`), true);
@@ -6015,7 +6027,7 @@ function executarTestes() {
   });
   teste('Interface — card do Caixa possui os dois saldos, com o Total em destaque', () => {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
-    igual(document.getElementById('caixa-casa-saldo-total').classList.contains('saldo-valor'), true);
+    igual(['saldo-valor', 'saldo-valor-secundario'].includes(document.getElementById('caixa-casa-saldo-total').className), true);
     igual(document.getElementById('caixa-casa-saldo-apos-aluguel').classList.contains('saldo-valor-secundario'), true);
   });
   teste('Interface — os cards do topo seguem o mesmo padrão (valor em cima, rótulo embaixo, etiqueta no rodapé)', () => {
@@ -6177,7 +6189,7 @@ function executarTestes() {
   });
   teste('Início — cards sem subtítulo; Caixa Casa mostra o total', () => {
     igual(document.querySelectorAll('#desktop-inicio .inicio-card').length, 4);
-    igual(document.querySelector('.inicio-card-caixa-casa .inicio-card-valor').dataset.espelho, 'caixa-casa-saldo-total');
+    igual(document.querySelector('.inicio-card-caixa-casa .inicio-card-valor').dataset.espelho, 'caixa-casa-destaque');
     ['fiado', 'caixa-casa', 'gastos'].forEach((modulo) => igual(document.querySelector(`.inicio-card-${modulo} .inicio-card-detalhe`), null));
   });
   teste('Interface — título de cada módulo no desktop usa o mesmo ícone do card do Início', () => {
