@@ -3913,3 +3913,21 @@ body {
 .lancamentos > .item-adiado {
   display: none;
 }
+
+/* Tela vazia: carinha sorrindo e frase curta do contexto */
+.estado-vazio-alegre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-item);
+  list-style: none;
+}
+
+.estado-vazio-icone {
+  color: var(--primaria-clara);
+  opacity: 0.7;
+}
+
+.pendencias-lista .estado-vazio-alegre {
+  padding: var(--espaco-secao) 8px;
+}

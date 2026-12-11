@@ -622,7 +622,7 @@ function renderizarDividaEspecial({ grupo, classe, titulo, tabela, lancamentos, 
           </svg>
         </button>`}
       </li>`;
-  }).join('') || '<li class="estado-vazio">Nenhum movimento registrado.</li>';
+  }).join('') || estadoVazio('contas');
 
   const pendente = somenteLeitura ? emprestimoPendente(lancamentos) : null;
   const botoes = somenteLeitura
@@ -1367,6 +1367,29 @@ document.querySelectorAll(SELETOR_FOLHA).forEach((folha) => {
   }, { passive: true });
 });
 
+// Telas vazias: um ícone e uma frase curta e bem-humorada do contexto. A frase muda
+// de um dia para o outro, mas fica a mesma o dia todo (não pisca a cada Atualizar).
+const FRASES_VAZIAS = {
+  fiado: ['Caderninho Limpinho', 'Ninguém Pendurado Por Aqui', 'Fiado Zerado, Paz Na Terra', 'Todo Mundo Em Dia, Que Milagre', 'Nem Um Real Na Conta'],
+  'fiado-pessoa': ['Nada Anotado Ainda', 'Ficha Em Branco', 'Cliente Exemplar Até Agora', 'Sem Rabisco No Caderno'],
+  caixa: ['Cofrinho Esperando O Primeiro Real', 'Silêncio No Caixa', 'O Aluguel Agradece Qualquer Ajuda', 'Bora Começar A Juntar', 'Caixa Em Modo Zen'],
+  contas: ['Nenhum Boleto, Que Sonho', 'Boletos Tirando Folga', 'Nada Para Pagar Por Aqui', 'Contas De Férias', 'Calendário Livre De Boletos'],
+  semanas: ['Nenhuma Semana Fechada Ainda', 'O Passado Está Limpo', 'Histórico Em Branco'],
+  salario: ['Tudo Calmo No Salário', 'Nada Lançado Ainda', 'Aguardando A Primeira Venda', 'Ninguém Mexeu Aqui Hoje'],
+  pendencias: ['Nada Pendente, Vai Tomar Um Café', 'Zero Pendências, Pode Respirar', 'Sino Quietinho Hoje', 'Nenhum Pepino À Vista', 'Tudo Em Ordem Por Aqui'],
+};
+
+function fraseVazia(contexto, data = new Date()) {
+  const frases = FRASES_VAZIAS[contexto] ?? FRASES_VAZIAS.pendencias;
+  const dia = Math.floor(Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()) / 86400000);
+  const deslocamento = [...contexto].reduce((soma, letra) => soma + letra.charCodeAt(0), 0);
+  return frases[(dia + deslocamento) % frases.length];
+}
+
+function estadoVazio(contexto) {
+  return `<li class="estado-vazio estado-vazio-alegre"><svg class="estado-vazio-icone" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"></path><path d="M9 9.5h.01M15 9.5h.01"></path></svg><span>${fraseVazia(contexto)}</span></li>`;
+}
+
 // Listas longas carregam aos poucos: mostram 30 itens e, quando o último aparece na tela
 // ao rolar, mostram mais 30. Os itens escondidos continuam na página (a busca os acha).
 const ITENS_POR_VEZ = 30;
@@ -1719,7 +1742,7 @@ function atualizarPendencias(modulo, pendencias) {
   });
   const html = itens
     .map((item) => `<li><button type="button" class="pendencias-item pendencias-item-${item.modulo}" data-modulo="${item.modulo}">${item.texto}</button></li>`)
-    .join('') || '<li class="estado-vazio">Nada Pendente</li>';
+    .join('') || estadoVazio('pendencias');
   pendenciasListasElementos.forEach((lista) => { lista.innerHTML = html; });
 }
 
@@ -1887,7 +1910,7 @@ async function carregarCaixaCasa() {
   caixaCasaSaldoTotalElemento.classList.toggle('negativo', saldo < 0);
 
   if (data.length === 0) {
-    caixaCasaListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento ainda.</li>`;
+    caixaCasaListaLancamentosElemento.innerHTML = estadoVazio('caixa');
     return;
   }
 
@@ -2481,7 +2504,7 @@ function ultimosLancamentosSalario(lancamentos, quantidade = 50) {
 // Monta a lista "Últimos lançamentos" do painel do Salário.
 function exibirListaSalario(lancamentos) {
   if (lancamentos.length === 0) {
-    salarioListaLancamentosElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento ainda.</li>`;
+    salarioListaLancamentosElemento.innerHTML = estadoVazio('salario');
     return;
   }
   salarioListaLancamentosElemento.innerHTML = lancamentos.map((l) => {
@@ -3287,9 +3310,9 @@ async function carregarContasPagar() {
   caixaCasaSaldoTotalElemento.classList.toggle('negativo', saldoCaixa < 0);
 
   if (contas.length === 0) {
-    contasPagarListaOcorrenciasElemento.innerHTML = '<li class="estado-vazio">Nenhuma conta cadastrada.</li>';
-    contasPagarListaSemanasFechadasElemento.innerHTML = '<li class="estado-vazio">Nenhuma semana fechada.</li>';
-    contasPagarListaContasCadastradasElemento.innerHTML = `<li class="estado-vazio">Nenhuma conta cadastrada.</li>`;
+    contasPagarListaOcorrenciasElemento.innerHTML = estadoVazio('contas');
+    contasPagarListaSemanasFechadasElemento.innerHTML = estadoVazio('semanas');
+    contasPagarListaContasCadastradasElemento.innerHTML = estadoVazio('contas');
     contasPagarTotalMesPagoElemento.textContent = formatMoney(0);
     contasPagarTotalMesGeralElemento.textContent = formatMoney(0);
     contasPagarTotalSemanaAtualElemento.textContent = formatMoney(0);
@@ -3544,9 +3567,9 @@ async function carregarContasPagar() {
   const gruposSemana = agruparPorSemana(ocorrenciasResumoSemanal);
   const ehSemanaFechada = (grupo) => semanaFechadaContasPagar(grupo, hoje);
   contasPagarListaOcorrenciasElemento.innerHTML = renderizarGruposSemana(gruposSemana.filter((grupo) => !ehSemanaFechada(grupo)))
-    || '<li class="estado-vazio">Nenhuma ocorrência em aberto.</li>';
+    || estadoVazio('contas');
   contasPagarListaSemanasFechadasElemento.innerHTML = renderizarMesesSemanasFechadas(agruparSemanasFechadasPorMes(gruposSemana.filter(ehSemanaFechada)))
-    || '<li class="estado-vazio">Nenhuma semana fechada.</li>';
+    || estadoVazio('semanas');
   contasPagarListaOcorrenciasElemento.querySelectorAll('.contas-pagar-pago-checkbox[data-parcial="true"]').forEach((checkbox) => {
     checkbox.indeterminate = true;
   });
@@ -3940,7 +3963,7 @@ async function carregarFiado() {
     .map((nome) => `<option value="${nome}">`).join('');
 
   if (pessoas.length === 0) {
-    fiadoListaPessoasElemento.innerHTML = `<li class="estado-vazio">Nenhum lançamento de fiado.</li>`;
+    fiadoListaPessoasElemento.innerHTML = estadoVazio('fiado');
     fiadoTotalElemento.textContent = formatMoney(0);
     fiadoPessoasDevendoElemento.textContent = textoPessoasDevendoFiado([]);
     renderizarDevedoresFiado([]);
@@ -3974,7 +3997,7 @@ async function carregarFiado() {
     totalGeral += saldoPessoa;
 
     const lancamentosHtml = lancamentosDaPessoa.length === 0
-      ? `<li class="estado-vazio">Nenhum lançamento ainda.</li>`
+      ? estadoVazio('fiado-pessoa')
       : lancamentosDaPessoa.map((lancamento) => {
         const pagamento = lancamento.tipo === 'pagamento';
         const descricao = lancamento.descricao || (pagamento ? 'Pagamento' : 'Sem Descrição');
@@ -6232,6 +6255,13 @@ function executarTestes() {
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));
+  teste('Telas vazias — frase do contexto, a mesma o dia todo', () => {
+    const manha = new Date(2026, 11, 11, 8);
+    const noite = new Date(2026, 11, 11, 22);
+    igual(fraseVazia('fiado', manha), fraseVazia('fiado', noite));
+    igual(FRASES_VAZIAS.fiado.includes(fraseVazia('fiado', manha)), true);
+    igual(estadoVazio('caixa').includes('estado-vazio-alegre'), true);
+  });
   teste('Listas — mostram 30 itens e mais 30 a cada fim de rolagem', () => {
     const lista = document.createElement('ul');
     for (let i = 0; i < 70; i += 1) lista.append(document.createElement('li'));

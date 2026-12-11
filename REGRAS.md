@@ -286,6 +286,8 @@ ligados.
 
 **Listas que carregam ao rolar:** os lançamentos do Caixa Casa, do Salário e as semanas fechadas de Contas mostram 30 itens; ao rolar até o fim aparecem mais 30. A busca continua achando todos (abre a lista até o achado).
 
+**Telas vazias:** lista sem nada mostra uma carinha sorrindo e uma frase curta do contexto (Fiado, Caixa Casa, Contas, Salário, Pendências; cerca de 30 frases). A frase troca de um dia para o outro e fica a mesma o dia todo. Erros continuam com o texto de erro.
+
 **Olhinho:** no topo da Home (celular) e no cabeçalho do desktop, o olho
 esconde e mostra os valores em dinheiro de todas as telas (viram "R$ ****").
 A escolha fica salva no aparelho (localStorage), sem dado nenhum do banco.
