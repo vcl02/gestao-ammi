@@ -872,6 +872,37 @@ function lerReais(texto) {
   return casamento[1] ? -numero : numero;
 }
 
+// Odômetro: cada dígito é uma fita de 0 a 9 que rola do dígito antigo até o novo (com mola),
+// alinhado pela direita. Terminada a rolagem, o elemento volta a ter só o texto final.
+const odometroTimer = new WeakMap();
+function montarOdometro(elemento, textoAntes, textoFinal) {
+  const largura = Math.max(textoAntes.length, textoFinal.length);
+  const antes = textoAntes.padStart(largura, ' ');
+  const depois = textoFinal.padStart(largura, ' ');
+  const fita = '<span class="odometro-fita">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span>';
+  const html = [...depois].map((caractere, indice) => {
+    if (!/\d/.test(caractere)) return caractere === ' ' ? '' : `<span class="odometro-fixo">${caractere}</span>`;
+    const de = /\d/.test(antes[indice]) ? Number(antes[indice]) : 0;
+    return `<span class="odometro-digito" data-de="${de}" data-para="${caractere}">${fita}</span>`;
+  }).join('');
+  numeroAnimadoEscrito.set(elemento, null);
+  elemento.innerHTML = `<span class="odometro" aria-hidden="true">${html}</span><span class="somente-leitor-de-tela">${textoFinal}</span>`;
+  numeroAnimadoEscrito.set(elemento, elemento.textContent);
+  const digitos = [...elemento.querySelectorAll('.odometro-digito')];
+  digitos.forEach((digito) => { digito.firstChild.style.transform = `translateY(-${digito.dataset.de}em)`; });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    digitos.forEach((digito, indice) => {
+      digito.firstChild.style.transitionDelay = `${(digitos.length - 1 - indice) * 25}ms`;
+      digito.firstChild.style.transform = `translateY(-${digito.dataset.para}em)`;
+    });
+  }));
+  clearTimeout(odometroTimer.get(elemento));
+  odometroTimer.set(elemento, setTimeout(() => {
+    numeroAnimadoEscrito.set(elemento, textoFinal);
+    elemento.textContent = textoFinal;
+  }, 1100));
+}
+
 function animarNumero(elemento, de, para, textoFinal) {
   cancelAnimationFrame(numeroAnimadoQuadro.get(elemento));
   // Brilho verde só quando o valor zera (estava maior que zero e chegou a zero ou menos): é coisa boa.
@@ -880,6 +911,11 @@ function animarNumero(elemento, de, para, textoFinal) {
     elemento.classList.remove('valor-zerou');
     void elemento.offsetWidth; // reinicia o brilho se zerar de novo
     elemento.classList.add('valor-zerou');
+  }
+  // Com valor anterior em reais, os dígitos rolam (odômetro); sem ele (primeira carga), conta do zero.
+  if (de !== null) {
+    montarOdometro(elemento, formatMoney(de), textoFinal);
+    return;
   }
   const inicio = performance.now();
   const duracao = 600;
@@ -1399,6 +1435,54 @@ function estadoVazio(contexto) {
   return `<li class="estado-vazio estado-vazio-alegre"><svg class="estado-vazio-icone" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"></path><path d="M9 9.5h.01M15 9.5h.01"></path></svg><span>${fraseVazia(contexto)}</span></li>`;
 }
 
+// Filtros rápidos (Hoje, 7 Dias, Mês, Tudo) no topo das listas de lançamentos do Caixa Casa e do
+// Salário. A data vem do próprio item (DD/MM/AAAA). Com filtro, a lista mostra todos os que batem.
+const LISTAS_COM_FILTRO = ['caixa-casa-lista-lancamentos', 'salario-lista-lancamentos'];
+const FILTROS_PERIODO = [['hoje', 'Hoje'], ['semana', '7 Dias'], ['mes', 'Mês'], ['tudo', 'Tudo']];
+
+function dataDoItem(item) {
+  const casamento = /(\d{2})\/(\d{2})\/(\d{4})/.exec(item.querySelector('.lancamento-data')?.textContent || '');
+  return casamento ? `${casamento[3]}-${casamento[2]}-${casamento[1]}` : null;
+}
+
+function itemNoPeriodo(data, filtro, hoje) {
+  if (filtro === 'tudo') return true;
+  if (!data) return false;
+  if (filtro === 'hoje') return data === hoje;
+  if (filtro === 'mes') return data.slice(0, 7) === hoje.slice(0, 7);
+  const limite = new Date(`${hoje}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() - 6);
+  return data >= limite.toISOString().slice(0, 10) && data <= hoje;
+}
+
+function aplicarFiltroPeriodo(lista) {
+  const filtro = lista.dataset.filtro || 'tudo';
+  const hoje = hojeISO();
+  [...lista.children].forEach((item) => {
+    item.classList.toggle('item-filtrado', !item.classList.contains('estado-vazio') && !itemNoPeriodo(dataDoItem(item), filtro, hoje));
+  });
+}
+
+LISTAS_COM_FILTRO.forEach((id) => {
+  const lista = document.getElementById(id);
+  if (!lista) return;
+  const barra = document.createElement('div');
+  barra.className = 'filtro-periodo';
+  barra.setAttribute('role', 'group');
+  barra.setAttribute('aria-label', 'Período');
+  barra.innerHTML = FILTROS_PERIODO.map(([valor, rotulo]) => `<button type="button" data-filtro="${valor}" aria-pressed="${valor === 'tudo'}">${rotulo}</button>`).join('');
+  lista.before(barra);
+  barra.addEventListener('click', (evento) => {
+    const botao = evento.target.closest('button[data-filtro]');
+    if (!botao) return;
+    lista.dataset.filtro = botao.dataset.filtro;
+    barra.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
+    aplicarFiltroPeriodo(lista);
+    limitarItensVisiveis(lista, Number(lista.dataset.visiveis || ITENS_POR_VEZ));
+  });
+  new MutationObserver(() => aplicarFiltroPeriodo(lista)).observe(lista, { childList: true });
+});
+
 // Listas longas carregam aos poucos: mostram 30 itens e, quando o último aparece na tela
 // ao rolar, mostram mais 30. Os itens escondidos continuam na página (a busca os acha).
 const ITENS_POR_VEZ = 30;
@@ -1417,7 +1501,9 @@ const observadorFimDaLista = 'IntersectionObserver' in window
 function limitarItensVisiveis(lista, limite) {
   const itens = [...lista.children];
   lista.dataset.visiveis = String(limite);
-  itens.forEach((item, indice) => item.classList.toggle('item-adiado', indice >= limite));
+  // Com filtro de período ativo, mostra todos os que batem (sem carregar aos poucos).
+  const filtrando = lista.dataset.filtro && lista.dataset.filtro !== 'tudo';
+  itens.forEach((item, indice) => item.classList.toggle('item-adiado', !filtrando && indice >= limite));
   if (observadorFimDaLista && itens.length > limite) observadorFimDaLista.observe(itens[limite - 1]);
 }
 
@@ -1775,6 +1861,10 @@ function atualizarPendencias(modulo, pendencias) {
     elemento.hidden = total === 0;
     elemento.textContent = total;
   });
+  // Número no ícone do app instalado (Android/PC; no iPhone só com notificações permitidas).
+  if ('setAppBadge' in navigator) {
+    (total > 0 ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(() => {});
+  }
   const html = itens
     .map((item) => `<li><button type="button" class="pendencias-item pendencias-item-${item.modulo}" data-modulo="${item.modulo}">${item.texto}</button></li>`)
     .join('') || estadoVazio('pendencias');
@@ -4574,7 +4664,17 @@ function aplicarTema(tema) {
     botao.title = rotulo;
   });
 }
-aplicarTema(localStorage.getItem(TEMA_CHAVE) === 'claro' ? 'claro' : 'escuro');
+// Sem escolha salva, segue o claro/escuro do sistema (e muda junto quando o sistema muda).
+const temaDoSistema = window.matchMedia('(prefers-color-scheme: light)');
+function temaInicial() {
+  const salvo = localStorage.getItem(TEMA_CHAVE);
+  if (salvo === 'claro' || salvo === 'escuro') return salvo;
+  return temaDoSistema.matches ? 'claro' : 'escuro';
+}
+aplicarTema(temaInicial());
+temaDoSistema.addEventListener?.('change', () => {
+  if (!localStorage.getItem(TEMA_CHAVE)) aplicarTema(temaInicial());
+});
 document.querySelectorAll('.tema-botao').forEach((botao) => botao.addEventListener('click', () => {
   const tema = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
   localStorage.setItem(TEMA_CHAVE, tema);
@@ -6399,6 +6499,13 @@ function executarTestes() {
     igual(document.querySelector('.infinitepay-saldo-botao .infinitepay-atualizar-botao'), null);
   });
   teste('Parcelas — quantidade é limitada a 24', () => igual(limitarQuantidadeParcelas('99'), 24));
+  teste('Listas — filtro de período', () => {
+    igual(itemNoPeriodo('2026-12-11', 'hoje', '2026-12-11'), true);
+    igual(itemNoPeriodo('2026-12-05', 'semana', '2026-12-11'), true);
+    igual(itemNoPeriodo('2026-12-04', 'semana', '2026-12-11'), false);
+    igual(itemNoPeriodo('2026-11-30', 'mes', '2026-12-11'), false);
+    igual(itemNoPeriodo(null, 'tudo', '2026-12-11'), true);
+  });
   teste('Vendas — rótulo do dia no gráfico', () => {
     igual(rotuloDiaGrafico(6, 7, '2026-12-11'), 'Hoje');
     igual(rotuloDiaGrafico(5, 7, '2026-12-11'), 'Ontem');
