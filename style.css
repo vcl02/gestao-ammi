@@ -1144,7 +1144,7 @@ button[type="submit"]:disabled {
   display: flex;
   align-items: center;
   gap: var(--espaco-item);
-  margin: 4px 0 12px;
+  margin: 12px 0 12px;
 }
 
 .form-atalho {
@@ -3252,7 +3252,8 @@ input[readonly] {
       "lista formulario";
     align-items: start;
     gap: 0 40px;
-    max-width: 1180px;
+    /* Mesma largura em todos os módulos (Fiado, Caixa Casa, Contas, Salário) */
+    max-width: min(1600px, 92vw);
     margin: 0 auto;
     padding: 40px 32px 0;
   }
