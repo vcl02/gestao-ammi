@@ -2260,8 +2260,14 @@ function rotuloDiaGrafico(indice, total, hoje = hojeISO()) {
   dia.setUTCDate(dia.getUTCDate() - atras);
   return `${DIAS_SEMANA_CURTOS[dia.getUTCDay()]} ${String(dia.getUTCDate()).padStart(2, '0')}`;
 }
+// A dica é uma só, solta na página (fora do bloco, que corta o que passa da borda): aparece logo
+// abaixo do bloco, sobre o ponto mais perto, e nunca sai da tela.
+const vendasGraficoDica = document.createElement('span');
+vendasGraficoDica.className = 'vendas-grafico-dica';
+vendasGraficoDica.hidden = true;
+document.body.appendChild(vendasGraficoDica);
 salarioVendasHojeBlocos.forEach((bloco) => {
-  const esconderDica = () => { const dica = bloco.querySelector('.vendas-grafico-dica'); if (dica) dica.hidden = true; };
+  const esconderDica = () => { vendasGraficoDica.hidden = true; };
   const mostrarDica = (evento) => {
     const grafico = bloco.querySelector('.vendas-grafico');
     if (!grafico || grafico.hidden || document.documentElement.classList.contains('valores-ocultos')) return;
@@ -2274,16 +2280,12 @@ salarioVendasHojeBlocos.forEach((bloco) => {
     try { valores = JSON.parse(bloco.dataset.vendasDias || '[]'); } catch { valores = []; }
     if (valores.length < 2) return;
     const indice = Math.round(Math.min(Math.max((evento.clientX - caixa.left) / caixa.width, 0), 1) * (valores.length - 1));
-    let dica = bloco.querySelector('.vendas-grafico-dica');
-    if (!dica) {
-      bloco.insertAdjacentHTML('beforeend', '<span class="vendas-grafico-dica" hidden></span>');
-      dica = bloco.querySelector('.vendas-grafico-dica');
-    }
-    const blocoCaixa = bloco.getBoundingClientRect();
-    dica.textContent = `${rotuloDiaGrafico(indice, valores.length)} · ${formatMoney(valores[indice])}`;
-    dica.style.left = `${caixa.left - blocoCaixa.left + (indice / (valores.length - 1)) * caixa.width}px`;
-    dica.style.top = `${caixa.top - blocoCaixa.top}px`;
-    dica.hidden = false;
+    vendasGraficoDica.textContent = `${rotuloDiaGrafico(indice, valores.length)} · ${formatMoney(valores[indice])}`;
+    vendasGraficoDica.hidden = false;
+    const metade = vendasGraficoDica.offsetWidth / 2;
+    const x = caixa.left + (indice / (valores.length - 1)) * caixa.width;
+    vendasGraficoDica.style.left = `${Math.min(Math.max(x, metade + 8), window.innerWidth - metade - 8)}px`;
+    vendasGraficoDica.style.top = `${bloco.getBoundingClientRect().bottom + 6}px`;
   };
   bloco.addEventListener('pointermove', mostrarDica);
   bloco.addEventListener('pointerdown', mostrarDica);
@@ -4640,6 +4642,7 @@ function abrirPreviaModulo(modulo) {
     }, 700);
   });
   window.addEventListener('scroll', esconder, { passive: true });
+  window.addEventListener('scroll', () => { vendasGraficoDica.hidden = true; }, { passive: true });
   document.addEventListener('pointerdown', esconder);
 })();
 

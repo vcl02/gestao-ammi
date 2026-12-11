@@ -3222,11 +3222,7 @@ input[readonly] {
     z-index: 2;
   }
 
-  /* Bloco baixo no cabeçalho: a dica fica dentro dele, no alto, sem ser cortada */
-  .infinitepay-blocos-desktop .vendas-grafico-dica {
-    top: 4px !important;
-    transform: translateX(-50%);
-  }
+
 
   .infinitepay-blocos-desktop .vendas-grafico {
     right: 0;
@@ -4084,10 +4080,10 @@ body {
   }
 }
 
-/* Dica do gráfico de Vendas: dia e valor sobre o ponto */
+/* Dica do gráfico de Vendas: dia e valor, solta na página logo abaixo do bloco (por cima de tudo) */
 .vendas-grafico-dica {
-  position: absolute;
-  z-index: 2;
+  position: fixed;
+  z-index: 60;
   padding: 3px 8px;
   border-radius: var(--raio-pilula);
   background: var(--ilha);
@@ -4096,7 +4092,8 @@ body {
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 4px));
+  transform: translateX(-50%);
+  box-shadow: var(--sombra-flutuante);
   font-variant-numeric: tabular-nums;
 }
 
