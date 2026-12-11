@@ -4726,7 +4726,12 @@ function aplicarVisaoInicio(visao) {
     botao.setAttribute('aria-pressed', String(botao.dataset.visao === visao));
   });
 }
-aplicarVisaoInicio(localStorage.getItem(INICIO_VISAO_CHAVE) === 'lista' ? 'lista' : 'blocos');
+// Sem escolha salva no aparelho: celular começa em Lista e PC em Blocos.
+{
+  const salva = localStorage.getItem(INICIO_VISAO_CHAVE);
+  const padrao = window.matchMedia('(max-width: 899.98px)').matches ? 'lista' : 'blocos';
+  aplicarVisaoInicio(salva === 'lista' || salva === 'blocos' ? salva : padrao);
+}
 document.querySelectorAll('.inicio-visao-botao').forEach((botao) => botao.addEventListener('click', () => {
   localStorage.setItem(INICIO_VISAO_CHAVE, botao.dataset.visao);
   aplicarVisaoInicio(botao.dataset.visao);
