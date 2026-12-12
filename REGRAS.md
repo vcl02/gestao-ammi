@@ -1727,8 +1727,8 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 ## Módulo: Estoque
 
 Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
-InfinitePay), o carrinho da venda no balcão, o Pix por QR e o cartão casado
-com a maquininha. A baixa de estoque ainda não existe.
+InfinitePay, exceto a baixa de estoque), o carrinho da venda no balcão, o Pix
+por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
   card no Início.
@@ -1794,6 +1794,26 @@ com a maquininha. A baixa de estoque ainda não existe.
 - Janela: Cancelar (desiste da venda), Conferir (aperta o Atualizar do topo, com
   as mesmas regras de chamada à InfinitePay) e Recebi (marca paga na mão, sem
   Pix ligado).
+### Baixa de estoque na InfinitePay
+
+- É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`).
+- Toda venda do balcão **paga** criada a partir de 12/12/2026 17:40 baixa
+  estoque: dinheiro ao finalizar, Recebi, Pix ou cartão casados. Também roda na
+  rodada do extrato (~5 min), para pegar o que ficou para trás.
+- Como a InfinitePay não tem "dar baixa", o app faz o que o painel faz: relê o
+  produto (`GET /v1/products/<id>`) logo antes e regrava o produto inteiro
+  (`PUT`) com a quantidade da variação vendida menos as unidades (nunca abaixo
+  de zero). Variação sem controle de estoque não muda. O PUT usa o write-token
+  (pedido com o mesmo cookie do read-token, só com escopos de produtos).
+- Cada item é reservado no banco antes do PUT (`vendas_balcao_itens.estoque_baixado_em`)
+  e solto se o PUT falhar: dois aparelhos nunca baixam o mesmo item duas vezes.
+  A venda ganha `estoque_baixado_em` quando todos os itens baixaram.
+- Falha passageira (sessão, limite 429, bloqueio) tenta de novo sozinha depois.
+  Outra falha grava `estoque_erro`, mostra "Baixa Falhou" e só tenta de novo com
+  **Tentar De Novo**.
+- Na lista de vendas, ao lado da hora: Estoque Baixado, Baixa Pendente ou Baixa
+  Falhou. A quantidade na lista de produtos cai na hora, sem reler o catálogo.
+
 ### Cartão do balcão
 
 - Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
