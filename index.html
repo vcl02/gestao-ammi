@@ -255,7 +255,7 @@
       <button type="button" class="aba-celular" data-nav="caixa-casa"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-caixa-casa"></use></svg><span>Caixa Casa</span></button>
       <button type="button" class="aba-celular" data-nav="contas-pagar"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-contas"></use></svg><span>Contas</span></button>
       <button type="button" class="aba-celular" data-nav="salario"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-gastos"></use></svg><span>Salário</span></button>
-      <button type="button" class="aba-celular" data-nav="estoque"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-estoque"></use></svg><span>Estoque</span></button>
+      <button type="button" class="aba-celular" data-nav="estoque"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-estoque"></use></svg><span>Vendas</span></button>
     </nav>
     <!-- Cabeçalho do desktop, fixo no topo de todas as telas: resumos da InfinitePay à esquerda,
          abas no meio e Pendências, Atualizar e Sair à direita -->
@@ -288,7 +288,7 @@
         <button type="button" class="desktop-aba" data-nav="caixa-casa">Caixa Casa</button>
         <button type="button" class="desktop-aba" data-nav="contas-pagar">Contas</button>
         <button type="button" class="desktop-aba" data-nav="salario">Salário</button>
-        <button type="button" class="desktop-aba" data-nav="estoque">Estoque</button>
+        <button type="button" class="desktop-aba" data-nav="estoque">Vendas</button>
       </nav>
 
       <div class="desktop-acoes">
@@ -746,21 +746,21 @@
     <!-- ===================== ESTOQUE =====================
          Catálogo de produtos da InfinitePay, só leitura (nada é gravado lá daqui), e o carrinho
          da venda no balcão: tocar num produto põe no carrinho; a venda fica em vendas_balcao. -->
-    <section id="view-estoque" class="pagina painel" aria-label="Estoque" hidden>
+    <section id="view-estoque" class="pagina painel" aria-label="Vendas" hidden>
 
       <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
       <header class="barra-topo">
         <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
           <img src="pwa-icon-192.png" alt="" class="cabecalho-logo botao-inicio-logo">
         </button>
-        <h1>Estoque</h1>
+        <h1>Vendas</h1>
       </header>
       <!-- Celular: botão do carrinho que sobe o carrinho como folha de baixo (com a quantidade de itens) -->
       <button type="button" class="novo-lancamento-botao estoque-carrinho-botao" aria-label="Carrinho" title="Carrinho">
         <svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-carrinho"></use></svg>
         <span id="estoque-carrinho-contador" class="estoque-carrinho-contador" hidden></span>
       </button>
-      <h2 class="painel-titulo"><span class="painel-titulo-icone" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24" width="22" height="22"><use href="#icone-estoque"></use></svg></span>Estoque</h2>
+      <h2 class="painel-titulo"><span class="painel-titulo-icone" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24" width="22" height="22"><use href="#icone-estoque"></use></svg></span>Vendas</h2>
 
       <!-- Resumo: quantos produtos e quantos estão sem estoque -->
       <section class="saldo-bloco">
@@ -793,7 +793,10 @@
           <button type="button" data-forma="pix" aria-pressed="true">Pix</button>
           <button type="button" data-forma="cartao" aria-pressed="false">Cartão</button>
           <button type="button" data-forma="dinheiro" aria-pressed="false">Dinheiro</button>
+          <button type="button" data-forma="fiado" aria-pressed="false">Fiado</button>
         </div>
+        <!-- Fiado: cliente com as mesmas sugestões do Fiado; a venda vira dívida dela e baixa o estoque -->
+        <input type="text" id="estoque-fiado-pessoa" class="estoque-fiado-pessoa" list="fiado-pessoas-datalist" placeholder="Cliente" autocomplete="off" aria-label="Cliente Do Fiado" hidden>
         <p id="estoque-pix-obs" class="estoque-pix-obs">Finalize O Pix Com O Cliente Já Com A Câmera Aberta</p>
         <button type="submit" id="estoque-carrinho-finalizar" disabled>Finalizar Venda</button>
         <p id="estoque-carrinho-erro" class="erro" hidden></p>

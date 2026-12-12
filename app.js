@@ -1039,7 +1039,7 @@ document.addEventListener('keydown', (evento) => {
 });
 
 // Busca rápida (Ctrl+K ou lupa): procura nas listas dos módulos; escolher abre o módulo e pisca o item.
-const MODULOS_DA_BUSCA = [['fiado', 'Fiado'], ['caixa-casa', 'Caixa Casa'], ['contas-pagar', 'Contas'], ['salario', 'Salário'], ['estoque', 'Estoque']];
+const MODULOS_DA_BUSCA = [['fiado', 'Fiado'], ['caixa-casa', 'Caixa Casa'], ['contas-pagar', 'Contas'], ['salario', 'Salário'], ['estoque', 'Vendas']];
 const buscaElemento = document.getElementById('busca');
 const buscaCampo = document.getElementById('busca-campo');
 const buscaResultados = document.getElementById('busca-resultados');
@@ -5106,7 +5106,7 @@ estoqueBuscaCampo.addEventListener('input', exibirEstoque);
 // cartão ficam Aguardando (a conferência pelo extrato e pela maquininha vem depois); dinheiro já é Paga.
 // Nada é gravado na InfinitePay.
 const ESTOQUE_CARRINHO_CHAVE = 'carrinhoBalcao';
-const ESTOQUE_FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
+const ESTOQUE_FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', fiado: 'Fiado' };
 const estoqueCarrinhoFormulario = document.getElementById('estoque-carrinho-formulario');
 const estoqueCarrinhoItensElemento = document.getElementById('estoque-carrinho-itens');
 const estoqueCarrinhoTotalElemento = document.getElementById('estoque-carrinho-total');
@@ -5221,7 +5221,28 @@ estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('cli
   estoqueFormaEscolhida = botao.dataset.forma;
   botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
   document.getElementById('estoque-pix-obs').hidden = estoqueFormaEscolhida !== 'pix';
+  estoqueFiadoPessoaCampo.hidden = estoqueFormaEscolhida !== 'fiado';
+  if (estoqueFormaEscolhida === 'fiado') estoqueFiadoPessoaCampo.focus();
 });
+
+const estoqueFiadoPessoaCampo = document.getElementById('estoque-fiado-pessoa');
+
+// Descrição da venda fiado no Fiado: "2x Moranguete, Papel Higiênico Best".
+function estoqueDescricaoDoFiado(itens) {
+  return itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}x ` : ''}${item.nome}`).join(', ');
+}
+
+// Lança a venda fiado do balcão no Fiado (tipo venda, data de hoje, origem balcao:<id da venda>),
+// reaproveitando a grafia do nome que já existe no Fiado. O recebimento segue o Fiado de sempre.
+async function lancarFiadoDoBalcao(vendaId, pessoa, total, itens) {
+  const { data: nomes, error } = await supabase.from(FIADO_TABELA).select('pessoa_nome');
+  if (error) return { error };
+  const existente = nomes.find((linha) => chavePessoaFiado(linha.pessoa_nome) === chavePessoaFiado(pessoa))?.pessoa_nome;
+  return supabase.from(FIADO_TABELA).insert({
+    tipo: 'venda', pessoa_nome: existente || pessoa, valor: total, data: hojeISO(),
+    descricao: estoqueDescricaoDoFiado(itens), origem: `balcao:${vendaId}`,
+  });
+}
 
 // Grava a venda e os itens. Se os itens falharem, apaga a venda para não ficar venda sem item.
 estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
@@ -5232,8 +5253,18 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   const subtotal = estoqueCarrinhoTotal(estoqueCarrinho);
   const total = estoqueTotalComDesconto(subtotal, estoqueDescontoDigitado());
   if (total === null) return;
+  // Fiado: precisa da cliente; a venda nasce paga (baixa o estoque) e o valor vira dívida no Fiado.
+  const fiado = estoqueFormaEscolhida === 'fiado';
+  const pessoaDigitada = estoqueFiadoPessoaCampo.value.trim().replace(/\s+/g, ' ');
+  if (fiado && !pessoaDigitada) {
+    estoqueCarrinhoErroElemento.textContent = 'Informe A Cliente Do Fiado';
+    estoqueCarrinhoErroElemento.hidden = false;
+    estoqueCarrinhoFinalizarBotao.disabled = false;
+    estoqueFiadoPessoaCampo.focus();
+    return;
+  }
   // Venda zerada (desconto do valor todo) nasce paga em qualquer forma: só baixa o estoque.
-  const paga = estoqueFormaEscolhida === 'dinheiro' || total === 0;
+  const paga = estoqueFormaEscolhida === 'dinheiro' || fiado || total === 0;
   const { data: venda, error } = await supabase.from(VENDAS_BALCAO_TABELA).insert({
     forma: estoqueFormaEscolhida,
     total,
@@ -5246,7 +5277,9 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
       venda_id: venda.id, produto_id: item.produtoId, variacao_id: item.variacaoId, nome: item.nome, preco: item.preco, quantidade: item.quantidade,
     })),
   );
-  if (erroItens) {
+  const { error: erroFiado } = erroItens || !fiado || total === 0 ? { error: null }
+    : await lancarFiadoDoBalcao(venda.id, pessoaDigitada, total, estoqueCarrinho);
+  if (erroItens || erroFiado) {
     if (venda) await supabase.from(VENDAS_BALCAO_TABELA).delete().eq('id', venda.id);
     estoqueCarrinhoErroElemento.textContent = 'Não Foi Possível Salvar A Venda';
     estoqueCarrinhoErroElemento.hidden = false;
@@ -5254,6 +5287,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
     return;
   }
   estoqueCarrinhoDescontoCampo.value = '';
+  estoqueFiadoPessoaCampo.value = '';
   estoqueTrocarCarrinho([]);
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
@@ -5348,12 +5382,17 @@ async function cancelarVendaBalcao(id) {
     return;
   }
   if (estoquePixVendaAberta === id) estoquePixJanela.close();
+  // Venda fiado cancelada sai também do Fiado (o Desfazer põe de volta).
+  const { data: fiadoApagado } = await supabase.from(FIADO_TABELA).delete().eq('origem', `balcao:${id}`).select('*');
+  if (fiadoApagado?.length) carregarFiado();
   carregarVendasBalcao();
   if (anterior === 'paga') setTimeout(baixarEstoqueDoBalcao, ESTOQUE_DEVOLVER_APOS_MS);
   mostrarAviso('Venda Cancelada', {
     desfazer: async () => {
       const { error: erroDesfazer } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: anterior }).eq('id', id).eq('situacao', 'cancelada');
+      if (!erroDesfazer && fiadoApagado?.length) await supabase.from(FIADO_TABELA).insert(fiadoApagado);
       if (erroDesfazer) mostrarAvisoErro('Não Foi Possível Desfazer');
+      if (fiadoApagado?.length) carregarFiado();
       carregarVendasBalcao();
     },
   });
@@ -7369,6 +7408,7 @@ function executarTestes() {
     igual(estoqueTotalComDesconto(11, 10.99), 0.01);
     igual(estoqueTotalComDesconto(11, 11), 0);
     igual(estoqueTotalComDesconto(11, 11.5), null);
+    igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
