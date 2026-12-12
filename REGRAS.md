@@ -1775,7 +1775,8 @@ com a maquininha. A baixa de estoque ainda não existe.
   chave CNPJ 47154673000160, nome AMMI STORE, cidade SAO PAULO, valor fixo da
   venda, txid `***`. Sem a integração de link da InfinitePay. O desenho do QR
   vem da biblioteca `qrcode-generator` pelo CDN (carregada só ao abrir; se
-  falhar, a janela avisa e o Copiar continua funcionando).
+  falhar, a janela avisa). A janela é grande (QR proporcional à tela, para o
+  cliente ler), sem X e sem Copia e Cola: fecha tocando fora ou no Esc.
 - Conferência automática: a leitura do extrato de sempre (a cada ~5 min) traz
   os Pix recebidos nas últimas 24 h (sem a gerente e a AMMI PLASTICOS). Cada
   venda Pix Aguardando das últimas 25 h é paga pelo Pix de **mesmo valor** feito

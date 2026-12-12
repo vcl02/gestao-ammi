@@ -4953,7 +4953,7 @@ textarea {
 }
 
 /* Janela do QR do Pix: grande, para o cliente ler da tela. O QR ocupa a largura da janela, mas
-   nunca passa da altura que sobra da tela tirando título, valor e botões (~330px). */
+   nunca passa da altura que sobra da tela tirando título, valor e botões (~280px). */
 .estoque-pix-janela {
   width: min(92vw, 760px);
   max-width: none;
@@ -4969,7 +4969,7 @@ textarea {
 }
 
 .estoque-pix-qr {
-  width: min(100%, calc(96dvh - 330px));
+  width: min(100%, calc(96dvh - 280px));
   min-width: min(100%, 240px);
   aspect-ratio: 1;
   margin: 0 auto var(--espaco-linha);
@@ -4987,7 +4987,7 @@ textarea {
   height: 100%;
 }
 
-.estoque-pix-janela button:not(.modal-aviso-fechar) {
+.estoque-pix-janela button {
   width: 100%;
   padding: 12px;
   border: 1px solid var(--borda);
@@ -5001,7 +5001,7 @@ textarea {
   transition: transform 0.15s ease;
 }
 
-.estoque-pix-janela button:not(.modal-aviso-fechar):active {
+.estoque-pix-janela button:active {
   transform: scale(0.97);
 }
 
