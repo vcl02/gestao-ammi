@@ -5298,7 +5298,7 @@ const ESTOQUE_SITUACOES = { aguardando: 'Aguardando', paga: 'Paga', cancelada: '
 // no catálogo da InfinitePay pela Edge Function (ação 'baixar_estoque', a única que grava lá). Roda
 // também na rodada do extrato (~5 min), para pegar o que ficou para trás. Só vendas criadas a partir
 // de BAIXA_ESTOQUE_DESDE (o mesmo valor da Edge Function).
-const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:40:00-03:00';
+const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:30:00-03:00';
 let estoqueBaixando = false;
 
 // Situação da baixa, ao lado da hora na lista de vendas (só para venda paga que entra na baixa).
@@ -5507,6 +5507,7 @@ async function abrirPixDaVenda(venda) {
   const qrElemento = document.getElementById('estoque-pix-qr');
   qrElemento.textContent = 'Gerando QR…';
   if (!estoquePixJanela.open) estoquePixJanela.showModal();
+  vigiarPixDaVenda();
   try {
     const { default: qrcode } = await import(QR_GERADOR_URL);
     const qr = qrcode(0, 'M');
@@ -5519,7 +5520,43 @@ async function abrirPixDaVenda(venda) {
   }
 }
 
-estoquePixJanela.addEventListener('close', () => { estoquePixVendaAberta = null; });
+estoquePixJanela.addEventListener('close', () => {
+  estoquePixVendaAberta = null;
+  clearInterval(estoquePixVigia);
+});
+
+// Com o QR aberto, lê o extrato a cada 30 s (até 10 vezes, ~5 min), uma chamada por vez e nunca na
+// pausa por 429. Antes só a rodada de ~5 min conferia, e o cliente pagava e ia embora sem ver Paga.
+const PIX_VIGIA_INTERVALO_MS = 30 * 1000;
+const PIX_VIGIA_MAXIMO = 10;
+let estoquePixVigia = null;
+let estoquePixConferindo = false;
+
+// Lê o extrato agora (só a ação do extrato, não o Atualizar inteiro) e casa os Pix com as vendas.
+async function conferirPixAgora() {
+  if (estoquePixConferindo || Date.now() < infinitepayPausaAteMs) return;
+  estoquePixConferindo = true;
+  try {
+    const resposta = await chamarInfinitepay({ acao: 'pagamentos_pix' });
+    if (resposta?.estado === 'ok' && await conferirVendasDoBalcao('pix', resposta.pix_recebidos) > 0) carregarVendasBalcao();
+  } finally {
+    estoquePixConferindo = false;
+  }
+}
+
+// Liga a vigia do Pix enquanto a janela do QR está aberta.
+function vigiarPixDaVenda() {
+  clearInterval(estoquePixVigia);
+  let vezes = 0;
+  estoquePixVigia = setInterval(() => {
+    vezes += 1;
+    if (!estoquePixJanela.open || vezes > PIX_VIGIA_MAXIMO) {
+      clearInterval(estoquePixVigia);
+      return;
+    }
+    conferirPixAgora();
+  }, PIX_VIGIA_INTERVALO_MS);
+}
 
 // Cancelar na janela do QR: o cliente desistiu da venda aberta.
 document.getElementById('estoque-pix-cancelar').addEventListener('click', () => {
@@ -5527,9 +5564,7 @@ document.getElementById('estoque-pix-cancelar').addEventListener('click', () => 
 });
 
 // Conferir: aperta o mesmo Atualizar do topo (lê o extrato respeitando as regras da InfinitePay).
-document.getElementById('estoque-pix-conferir').addEventListener('click', () => {
-  document.querySelector('.infinitepay-atualizar-botao:not(:disabled)')?.click();
-});
+document.getElementById('estoque-pix-conferir').addEventListener('click', () => conferirPixAgora());
 
 // Recebi: marca a venda aberta como paga na mão (sem Pix do extrato ligado a ela).
 document.getElementById('estoque-pix-recebi').addEventListener('click', async () => {
