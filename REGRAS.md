@@ -1765,8 +1765,9 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   finalizar, para não sumir ao recarregar.
 - **Desconto** (R$, opcional) abaixo dos itens: o Total mostrado já vem com
   desconto e é o que o QR do Pix cobra e o que se espera da maquininha. Não
-  deixa finalizar se o desconto passar do total. Desconto do valor todo
-  (**venda zerada**) nasce Paga em qualquer forma, sem QR: só baixa o estoque.
+  deixa finalizar se o desconto passar do total. A forma **De Graça** (forma
+  `gratis`, migration 046) zera o total; ela e o desconto do valor todo (**venda
+  zerada**) nascem Paga, sem QR: só baixam o estoque.
   O desconto fica gravado na venda
   (`desconto`); os itens guardam o preço cheio. Limpa ao finalizar.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`

@@ -5106,7 +5106,7 @@ estoqueBuscaCampo.addEventListener('input', exibirEstoque);
 // cartão ficam Aguardando (a conferência pelo extrato e pela maquininha vem depois); dinheiro já é Paga.
 // Nada é gravado na InfinitePay.
 const ESTOQUE_CARRINHO_CHAVE = 'carrinhoBalcao';
-const ESTOQUE_FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', fiado: 'Fiado' };
+const ESTOQUE_FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', fiado: 'Fiado', gratis: 'De Graça' };
 const estoqueCarrinhoFormulario = document.getElementById('estoque-carrinho-formulario');
 const estoqueCarrinhoItensElemento = document.getElementById('estoque-carrinho-itens');
 const estoqueCarrinhoTotalElemento = document.getElementById('estoque-carrinho-total');
@@ -5156,6 +5156,12 @@ function estoqueTotalComDesconto(subtotal, desconto) {
   return total >= 0 ? total : null;
 }
 
+// Total a cobrar do carrinho: De Graça é sempre zero (venda que só baixa o estoque).
+function estoqueTotalDoCarrinho() {
+  if (estoqueFormaEscolhida === 'gratis') return 0;
+  return estoqueTotalComDesconto(estoqueCarrinhoTotal(estoqueCarrinho), estoqueDescontoDigitado());
+}
+
 // Desconto digitado no carrinho, em reais (0 se vazio).
 function estoqueDescontoDigitado() {
   const desconto = parseMoney(estoqueCarrinhoDescontoCampo.value || '0');
@@ -5175,7 +5181,7 @@ function exibirCarrinho() {
   const unidades = estoqueCarrinho.reduce((soma, item) => soma + item.quantidade, 0);
   estoqueCarrinhoContadorElemento.hidden = !unidades;
   estoqueCarrinhoContadorElemento.textContent = String(unidades);
-  const total = estoqueTotalComDesconto(estoqueCarrinhoTotal(estoqueCarrinho), estoqueDescontoDigitado());
+  const total = estoqueTotalDoCarrinho();
   estoqueCarrinhoTotalElemento.textContent = formatMoney(total ?? 0);
   estoqueCarrinhoFinalizarBotao.disabled = !estoqueCarrinho.length || total === null;
   estoqueCarrinhoItensElemento.innerHTML = estoqueCarrinho.length
@@ -5222,6 +5228,7 @@ estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('cli
   botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
   document.getElementById('estoque-pix-obs').hidden = estoqueFormaEscolhida !== 'pix';
   estoqueFiadoPessoaCampo.hidden = estoqueFormaEscolhida !== 'fiado';
+  exibirCarrinho();
   if (estoqueFormaEscolhida === 'fiado') estoqueFiadoPessoaCampo.focus();
 });
 
@@ -5251,7 +5258,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   estoqueCarrinhoErroElemento.hidden = true;
   estoqueCarrinhoFinalizarBotao.disabled = true;
   const subtotal = estoqueCarrinhoTotal(estoqueCarrinho);
-  const total = estoqueTotalComDesconto(subtotal, estoqueDescontoDigitado());
+  const total = estoqueTotalDoCarrinho();
   if (total === null) return;
   // Fiado: precisa da cliente; a venda nasce paga (baixa o estoque) e o valor vira dívida no Fiado.
   const fiado = estoqueFormaEscolhida === 'fiado';
