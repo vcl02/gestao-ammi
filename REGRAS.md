@@ -1796,8 +1796,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   para a venda virar Paga sozinha logo que o Pix cai. Por isso, com Pix
   escolhido, o carrinho avisa "Finalize O Pix Com O Cliente Já Com A Câmera
   Aberta".
+- Quando a vigia acaba, a janela troca "Aguardando Pagamento…" por "Parou De
+  Conferir".
 - Janela: Cancelar (desiste da venda), Já Pagou (recomeça a vigia com a 1ª
-  leitura na hora) e Recebi (marca paga na mão, sem Pix ligado).
+  leitura na hora; uma vez só por venda, depois fica apagado e só resta Recebi)
+  e Recebi (marca paga na mão, sem Pix ligado).
 ### Baixa de estoque na InfinitePay
 
 - É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`).

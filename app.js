@@ -5508,6 +5508,7 @@ async function abrirPixDaVenda(venda) {
   const qrElemento = document.getElementById('estoque-pix-qr');
   qrElemento.textContent = 'Gerando QR…';
   if (!estoquePixJanela.open) estoquePixJanela.showModal();
+  document.getElementById('estoque-pix-conferir').disabled = false;
   vigiarPixDaVenda();
   try {
     const { default: qrcode } = await import(QR_GERADOR_URL);
@@ -5548,13 +5549,26 @@ async function conferirPixAgora() {
   }
 }
 
+// Mostra na janela se a vigia está conferindo ou já parou (aí só resta Já Pagou, se ainda der, ou Recebi).
+function exibirVigiaDoPix(conferindo) {
+  const situacao = document.getElementById('estoque-pix-situacao');
+  situacao.textContent = conferindo ? 'Aguardando Pagamento…' : 'Parou De Conferir';
+  situacao.classList.toggle('parado', !conferindo);
+}
+
 // Liga a vigia do Pix enquanto a janela do QR está aberta: 1ª leitura após `inicioMs`, depois a cada 7 s.
+// Roda no máximo 2 vezes por venda: a que começa ao abrir e a de um toque no Já Pagou.
 function vigiarPixDaVenda(inicioMs = PIX_VIGIA_INICIO_MS) {
   clearTimeout(estoquePixVigia);
+  exibirVigiaDoPix(true);
   let vezes = 0;
   const rodada = () => {
+    if (!estoquePixJanela.open) return;
     vezes += 1;
-    if (!estoquePixJanela.open || vezes > PIX_VIGIA_MAXIMO) return;
+    if (vezes > PIX_VIGIA_MAXIMO) {
+      exibirVigiaDoPix(false);
+      return;
+    }
     conferirPixAgora();
     estoquePixVigia = setTimeout(rodada, PIX_VIGIA_INTERVALO_MS);
   };
@@ -5566,8 +5580,11 @@ document.getElementById('estoque-pix-cancelar').addEventListener('click', () => 
   if (estoquePixVendaAberta) cancelarVendaBalcao(estoquePixVendaAberta);
 });
 
-// Já Pagou: recomeça a vigia com a 1ª leitura na hora.
-document.getElementById('estoque-pix-conferir').addEventListener('click', () => vigiarPixDaVenda(0));
+// Já Pagou: recomeça a vigia com a 1ª leitura na hora, uma vez só por venda; depois só Recebi.
+document.getElementById('estoque-pix-conferir').addEventListener('click', (evento) => {
+  evento.currentTarget.disabled = true;
+  vigiarPixDaVenda(0);
+});
 
 // Recebi: marca a venda aberta como paga na mão (sem Pix do extrato ligado a ela).
 document.getElementById('estoque-pix-recebi').addEventListener('click', async () => {

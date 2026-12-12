@@ -5087,6 +5087,11 @@ textarea {
   animation: estoque-pix-pulsar 1.6s ease-in-out infinite;
 }
 
+.estoque-pix-aguardando.parado {
+  animation: none;
+  color: var(--perigo);
+}
+
 @keyframes estoque-pix-pulsar {
   50% { opacity: 0.45; }
 }
