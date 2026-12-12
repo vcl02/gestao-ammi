@@ -5369,17 +5369,21 @@ async function carregarVendasBalcao() {
     const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
     const aguardando = venda.situacao === 'aguardando';
     const abrePix = aguardando && venda.forma === 'pix';
+    const itens = venda.vendas_balcao_itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome}`).join(', ');
+    const botoes = [
+      venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : '',
+      aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : '',
+      aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : '',
+    ].join('');
+    // Cartão de duas linhas: forma e total em cima; hora, baixa e situação embaixo; itens; botões no pé.
     return `
-      <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
-        <span class="estoque-venda-info">
-          <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
-          <span class="lancamento-data">${hora}${estoqueTextoDaBaixa(venda)}</span>
-        </span>
-        ${venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : ''}
-        <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
+      <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}${venda.estoque_erro ? ' estoque-venda-com-erro' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
+        <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
         <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
-        ${aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : ''}
-        ${aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : ''}
+        <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
+        <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
+        ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
+        ${botoes ? `<span class="estoque-venda-botoes">${botoes}</span>` : ''}
       </li>`;
   }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
   estoqueVendasDoDia = data;

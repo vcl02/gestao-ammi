@@ -1103,13 +1103,22 @@ async function pedirWriteToken() {
   return { token, cabecalhos: cabecalhosDoNavegador(sessao) };
 }
 
+// Ids numéricos das categorias do produto. A InfinitePay recusa o PUT ('"[0]" must be a number', 12/12)
+// quando vai algo que não é número; o GET pode trazer category_ids ou categories como objetos.
+function idsDasCategorias(produto: any): number[] {
+  const origem = Array.isArray(produto?.category_ids) ? produto.category_ids : Array.isArray(produto?.categories) ? produto.categories : [];
+  return origem
+    .map((categoria: any) => Number(typeof categoria === 'object' && categoria !== null ? categoria.id ?? categoria.category_id : categoria))
+    .filter((id: number) => Number.isInteger(id));
+}
+
 // Monta o corpo do PUT no mesmo formato do painel, a partir do produto lido agora, trocando só a
 // quantidade das variações vendidas ({ id da variação: unidades vendidas }). Nunca fica abaixo de zero.
 function corpoDoProdutoComBaixa(produto: any, vendidas: Record<string, number>) {
   return {
     sales_channels: produto.sales_channels,
     product_type: produto.product_type,
-    category_ids: produto.category_ids ?? (produto.categories ?? []).map((categoria: any) => categoria.id),
+    category_ids: idsDasCategorias(produto),
     name: produto.name,
     sku: produto.sku,
     variations: (produto.variations ?? []).map((variacao: any) => {
@@ -1165,7 +1174,8 @@ async function baixarProduto(produtoId: number, vendidas: Record<string, number>
   });
   const recusa = estadoDaRecusa(resposta);
   if (recusa) {
-    console.error('PUT produto', produtoId, resposta.status, (await resposta.text()).slice(0, 300));
+    console.error('PUT produto', produtoId, resposta.status, (await resposta.text()).slice(0, 300),
+      'categorias', JSON.stringify(estrutura({ category_ids: produto?.category_ids, categories: produto?.categories })));
     return recusa.estado;
   }
   // Gravou na InfinitePay: o espelho fica com o produto como acabou de ser gravado.
