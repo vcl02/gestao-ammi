@@ -1848,10 +1848,12 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 ### Cartão do balcão
 
 - Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
-- Na mesma rodada da leitura do extrato (~5 min), **só se houver** venda no
-  cartão Aguardando nas últimas 25 h, o app pede a lista de vendas aprovadas
-  da maquininha de ontem e hoje (ação `vendas_cartao`, `/v1/orders/reports/sales`,
-  até 100, uma chamada) e casa pela mesma regra do Pix: valor bruto igual, entre
+- Na mesma rodada da leitura do extrato (~5 min, só com o app aberto), o app
+  pede a lista de vendas aprovadas da maquininha de ontem e hoje (ação
+  `vendas_cartao`, `/v1/orders/reports/sales`, até 100, uma chamada), que a Edge
+  Function grava no **espelho `ip_vendas`** (migration 048; todas, dinheiro
+  incluído, com a venda inteira em `dados`). O app lê só a tabela e casa as
+  vendas no cartão Aguardando pela mesma regra do Pix: valor bruto igual, entre
   2 min antes e 60 min depois, uma venda da maquininha para cada venda do
   balcão (`infinitepay_venda_id` = `cartao:<id>`). Dinheiro do PDV fica de fora.
 - Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.

@@ -2502,7 +2502,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     if (pix?.estado === 'ok' && await pagarContasComExtrato(pix.saidas) > 0) carregarContasPagar();
     // E os Pix recebidos, que pagam as vendas Pix do balcão que estão aguardando.
     if (pix?.estado === 'ok' && await conferirVendasDoBalcao('pix', pix.pix_recebidos) > 0) carregarVendasBalcao();
-    // E as vendas no cartão do balcão que aguardam: só pergunta à maquininha se houver alguma.
+    // E o espelho das vendas da maquininha, que paga as vendas no cartão do balcão que aguardam.
     if (pix?.estado === 'ok' && await conferirCartaoDoBalcao() > 0) carregarVendasBalcao();
     // E dá baixa no estoque da InfinitePay das vendas do balcão já pagas.
     if (pix?.estado === 'ok') baixarEstoqueDoBalcao();
@@ -5587,14 +5587,20 @@ async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
   return pagas;
 }
 
-// Cartão: com venda no cartão aguardando, lê as vendas da maquininha de ontem e hoje (ação
-// 'vendas_cartao', uma chamada só) e casa pelo valor que foi digitado. Sem venda aguardando, não chama.
+// Cartão: a cada rodada atualiza o espelho ip_vendas (ação 'vendas_cartao', uma chamada só, vendas de
+// ontem e hoje) e casa as vendas no cartão aguardando com as da tabela pelo valor digitado.
 async function conferirCartaoDoBalcao() {
-  const aguardando = await vendasDoBalcaoAguardando('cartao');
-  if (!aguardando?.vendas.length) return 0;
+  // Atualiza o espelho ip_vendas a cada rodada (uma chamada) e casa lendo só da tabela.
   const resposta = await chamarInfinitepay({ acao: 'vendas_cartao' });
   if (resposta?.estado !== 'ok') return 0;
-  return conferirVendasDoBalcao('cartao', resposta.vendas, aguardando);
+  const aguardando = await vendasDoBalcaoAguardando('cartao');
+  if (!aguardando?.vendas.length) return 0;
+  const desde = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase.from('ip_vendas').select('id, valor, data_hora, tipo, status').gte('data_hora', desde);
+  if (error) return 0;
+  const doCartao = data.filter((venda) => venda.tipo !== 'money' && venda.status === 'approved' && Number(venda.valor) > 0)
+    .map((venda) => ({ id: venda.id, valor: Number(venda.valor), data_hora: venda.data_hora }));
+  return conferirVendasDoBalcao('cartao', doCartao, aguardando);
 }
 
 // Fecha a janela do QR e comemora: o Pix da venda aberta caiu.
