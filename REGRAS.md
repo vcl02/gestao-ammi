@@ -1727,8 +1727,8 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 ## Módulo: Estoque
 
 Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
-InfinitePay), e o carrinho da venda no balcão. Conferência do Pix, casamento
-com a maquininha e baixa de estoque ainda não existem.
+InfinitePay), o carrinho da venda no balcão e o Pix por QR. Casamento com a
+maquininha e baixa de estoque ainda não existem.
 
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
   card no Início.
@@ -1764,8 +1764,29 @@ com a maquininha e baixa de estoque ainda não existem.
   falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
   Salário ou nas Vendas (essas continuam vindo da maquininha).
 - Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
-  Venda Aguardando tem lixeira (sem pergunta, com Desfazer que recoloca venda e
-  itens); venda Paga não se apaga pelo app.
+  Venda Aguardando tem **Cancelar**: vira Cancelada (fica na lista apagada e com
+  o total riscado), sem pergunta, com Desfazer que volta a Aguardando. Venda Paga
+  não se cancela pelo app. Nenhuma venda é apagada pelo app.
+
+### Pix do balcão
+
+- Finalizar com Pix abre a janela do QR; tocar numa venda Pix Aguardando reabre.
+- O QR é o Pix Copia e Cola do padrão BR Code do Banco Central, montado no app:
+  chave CNPJ 47154673000160, nome AMMI STORE, cidade SAO PAULO, valor fixo da
+  venda, txid `***`. Sem a integração de link da InfinitePay. O desenho do QR
+  vem da biblioteca `qrcode-generator` pelo CDN (carregada só ao abrir; se
+  falhar, a janela avisa e o Copiar continua funcionando).
+- Conferência automática: a leitura do extrato de sempre (a cada ~5 min) traz
+  os Pix recebidos nas últimas 24 h (sem a gerente e a AMMI PLASTICOS). Cada
+  venda Pix Aguardando das últimas 25 h é paga pelo Pix de **mesmo valor** feito
+  entre 2 min antes e 60 min depois dela; a venda mais antiga escolhe primeiro e
+  cada Pix paga uma venda só (`infinitepay_venda_id` = `pix:<id do extrato>`).
+  Com a janela daquela venda aberta, ela fecha com "Pix Recebido" e confete.
+- Janela: Cancelar (desiste da venda), Conferir (aperta o Atualizar do topo, com
+  as mesmas regras de chamada à InfinitePay) e Recebi (marca paga na mão, sem
+  Pix ligado).
+- Um Pix de cliente do Fiado que casar com uma venda do balcão também aparece
+  no Fiado para conferir, como antes.
 
 - Falha na leitura sem produtos na tela mostra o motivo curto (Sessão
   InfinitePay Vencida, InfinitePay Pediu Uma Pausa, Resposta Nova Da

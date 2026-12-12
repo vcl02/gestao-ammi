@@ -4906,9 +4906,114 @@ textarea {
   font-weight: 700;
 }
 
-.estoque-venda-paga {
+.estoque-venda-paga .estoque-venda-situacao {
   background: var(--sucesso-fundo);
   color: var(--sucesso);
+}
+
+.estoque-venda-cancelada {
+  opacity: 0.55;
+}
+
+.estoque-venda-cancelada .estoque-venda-situacao {
+  background: var(--neutro-fundo);
+  color: var(--texto-suave);
+}
+
+.estoque-venda-cancelada .estoque-venda-total {
+  text-decoration: line-through;
+}
+
+.estoque-venda-abre-pix {
+  cursor: pointer;
+}
+
+.estoque-venda-cancelar {
+  padding: 4px 10px;
+  border: 1px solid var(--perigo-borda);
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--perigo);
+  font: inherit;
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Janela do QR do Pix */
+.estoque-pix-janela {
+  text-align: center;
+}
+
+.estoque-pix-valor {
+  display: block;
+  margin: 4px 0 var(--espaco-linha);
+  font-size: var(--fonte-saldo);
+  font-variant-numeric: tabular-nums;
+}
+
+.estoque-pix-qr {
+  width: min(260px, 70vw);
+  aspect-ratio: 1;
+  margin: 0 auto var(--espaco-linha);
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border-radius: var(--raio-grande);
+  background: #ffffff;
+  color: #000000;
+  font-size: var(--fonte-texto);
+}
+
+.estoque-pix-qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+.estoque-pix-janela button:not(.modal-aviso-fechar) {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fonte-texto);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.estoque-pix-janela button:not(.modal-aviso-fechar):active {
+  transform: scale(0.97);
+}
+
+#estoque-pix-recebi {
+  border-color: var(--sucesso);
+  background: var(--sucesso);
+  color: var(--texto-sobre-primaria);
+}
+
+#estoque-pix-cancelar {
+  border-color: var(--perigo-borda);
+  color: var(--perigo);
+}
+
+.estoque-pix-aguardando {
+  margin: var(--espaco-linha) 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-texto);
+  animation: estoque-pix-pulsar 1.6s ease-in-out infinite;
+}
+
+@keyframes estoque-pix-pulsar {
+  50% { opacity: 0.45; }
+}
+
+.estoque-pix-acoes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--espaco-item);
 }
 
 .estoque-venda-total {

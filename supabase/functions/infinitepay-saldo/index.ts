@@ -26,7 +26,7 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
@@ -650,6 +650,19 @@ function pixDoAluguel(itens: any[]) {
     }));
 }
 
+// Pix recebidos nas últimas 24 h, para o app casar com as vendas Pix do balcão: [{ id, valor, data_hora }].
+// Ficam de fora os pagadores de PIX_FORA_DAS_VENDAS (gerente, AMMI PLASTICOS), que nunca são venda.
+function pixRecebidosRecentes(itens: any[]) {
+  const titulosFora = PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome.replace(/\s+ltda$/i, '')}`));
+  const desde = Date.now() - 24 * 60 * 60 * 1000;
+  return itens
+    .filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
+      && Date.parse(item?.dateTime) >= desde
+      && !titulosFora.some((inicio) => normalizarNome(item?.title) === inicio || normalizarNome(item?.title).startsWith(`${inicio} `))
+      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
+    .map((item: any) => ({ id: String(item.id), valor: Math.round(Number(item.rawAmount)) / 100, data_hora: new Date(item.dateTime).toISOString() }));
+}
+
 // Saídas do extrato a partir de SAIDAS_CONTAS_DESDE, do mais antigo ao mais novo: [{ id, titulo, valor, data }].
 // Não filtra pelo tipo (o tipo do boleto no extrato não foi conferido); o app só usa as que trazem
 // no título o nome de uma conta. Pagamentos do Empréstimo ficam de fora (já abatem o Empréstimo).
@@ -729,7 +742,7 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosRecentes(corpo.data) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
