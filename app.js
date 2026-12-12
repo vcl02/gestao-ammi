@@ -839,6 +839,7 @@ const views = {
   salario: document.getElementById('view-salario'),
   'contas-pagar': document.getElementById('view-contas-pagar'),
   fiado: document.getElementById('view-fiado'),
+  estoque: document.getElementById('view-estoque'),
   testes: document.getElementById('view-testes'),
 };
 
@@ -955,12 +956,12 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 // Rotas: a tela atual fica no endereço (?tela=fiado; ?tela=gastos é o nome antigo do Salário), para o recarregar e o Voltar do navegador
 // manterem a tela. O GitHub Pages entrega sempre o mesmo index.html; o # fica para a extensão.
-const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario' };
+const TELAS_POR_ROTA = { fiado: 'fiado', 'caixa-casa': 'caixa-casa', contas: 'contas-pagar', salario: 'salario', gastos: 'salario', estoque: 'estoque' };
 let telaAtual = null;
 // Última tela e rolagem, salvas no aparelho para reabrir onde parou (ver telaAoAbrir).
 const ULTIMA_TELA_CHAVE = 'ultimaTela';
 const ULTIMA_ROLAGEM_CHAVE = 'ultimaRolagem';
-const TELAS_LEMBRADAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
+const TELAS_LEMBRADAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario', 'estoque'];
 
 // Tela pedida no endereço (o search, ex.: "?tela=contas"); sem rota conhecida, a Home.
 function telaDoEndereco(search) {
@@ -1005,9 +1006,9 @@ window.addEventListener('popstate', () => {
   if (!gradeDesktopElemento.hidden && tela !== telaAtual) trocarTelaComTransicao(tela, () => showView(tela));
 });
 
-// Atalhos de teclado (desktop): 1–4 abrem Fiado, Caixa Casa, Contas e Salário; 0 ou Esc voltam ao Início;
+// Atalhos de teclado (desktop): 1–5 abrem Fiado, Caixa Casa, Contas, Salário e Estoque; 0 ou Esc voltam ao Início;
 // N põe o cursor no Valor do formulário aberto. Não valem digitando num campo, com janela aberta ou deslogado.
-const TELAS_POR_ATALHO = { 1: 'fiado', 2: 'caixa-casa', 3: 'contas-pagar', 4: 'salario', 0: 'home' };
+const TELAS_POR_ATALHO = { 1: 'fiado', 2: 'caixa-casa', 3: 'contas-pagar', 4: 'salario', 5: 'estoque', 0: 'home' };
 
 function atalhoIgnorado(evento) {
   const alvo = evento.target;
@@ -1035,8 +1036,8 @@ document.addEventListener('keydown', (evento) => {
   }
 });
 
-// Busca rápida (Ctrl+K ou lupa): procura nas listas dos quatro módulos; escolher abre o módulo e pisca o item.
-const MODULOS_DA_BUSCA = [['fiado', 'Fiado'], ['caixa-casa', 'Caixa Casa'], ['contas-pagar', 'Contas'], ['salario', 'Salário']];
+// Busca rápida (Ctrl+K ou lupa): procura nas listas dos módulos; escolher abre o módulo e pisca o item.
+const MODULOS_DA_BUSCA = [['fiado', 'Fiado'], ['caixa-casa', 'Caixa Casa'], ['contas-pagar', 'Contas'], ['salario', 'Salário'], ['estoque', 'Estoque']];
 const buscaElemento = document.getElementById('busca');
 const buscaCampo = document.getElementById('busca-campo');
 const buscaResultados = document.getElementById('busca-resultados');
@@ -1290,9 +1291,9 @@ document.querySelectorAll('.exportar-mes').forEach((botao) => botao.addEventList
 }));
 
 // Deslizar entre telas (como app de cartas): no celular, arrastar o dedo para o lado; no computador, deslizar
-// dois dedos no touchpad (ou as setas ← →). Ordem: Início, Fiado, Caixa Casa, Contas, Salário.
+// dois dedos no touchpad (ou as setas ← →). Ordem: Início, Fiado, Caixa Casa, Contas, Salário, Estoque.
 // Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
-const ORDEM_TELAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
+const ORDEM_TELAS = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario', 'estoque'];
 let direcaoDoDeslize = null;
 
 function telaVizinha(atual, passo) {
@@ -1423,6 +1424,7 @@ const FRASES_VAZIAS = {
   contas: ['Nenhum Boleto, Que Sonho', 'Boletos Tirando Folga', 'Nada Para Pagar Por Aqui', 'Contas De Férias', 'Calendário Livre De Boletos'],
   semanas: ['Nenhuma Semana Fechada Ainda', 'O Passado Está Limpo', 'Histórico Em Branco'],
   salario: ['Tudo Calmo No Salário', 'Nada Lançado Ainda', 'Aguardando A Primeira Venda', 'Ninguém Mexeu Aqui Hoje'],
+  estoque: ['Prateleira Vazia', 'Nenhum Produto Por Aqui', 'Catálogo Em Branco'],
   pendencias: ['Nada Pendente, Vai Tomar Um Café', 'Zero Pendências, Pode Respirar', 'Sino Quietinho Hoje', 'Nenhum Pepino À Vista', 'Tudo Em Ordem Por Aqui'],
 };
 
@@ -1488,7 +1490,7 @@ LISTAS_COM_FILTRO.forEach((id) => {
 // Listas longas carregam aos poucos: mostram 30 itens e, quando o último aparece na tela
 // ao rolar, mostram mais 30. Os itens escondidos continuam na página (a busca os acha).
 const ITENS_POR_VEZ = 30;
-const LISTAS_AOS_POUCOS = ['caixa-casa-lista-lancamentos', 'salario-lista-lancamentos', 'contas-pagar-lista-semanas-fechadas'];
+const LISTAS_AOS_POUCOS = ['caixa-casa-lista-lancamentos', 'salario-lista-lancamentos', 'contas-pagar-lista-semanas-fechadas', 'estoque-lista-produtos'];
 const observadorFimDaLista = 'IntersectionObserver' in window
   ? new IntersectionObserver((entradas) => {
     entradas.forEach((entrada) => {
@@ -1762,6 +1764,7 @@ function showView(name) {
   if (name === 'salario') esconderItensQueNaoCabem('salario-dias');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
+  if (name === 'estoque') carregarEstoque();
   if (logado) consultarInfinitepaySePrecisar();
 }
 
@@ -4930,6 +4933,115 @@ bloquearDuranteSubmit(fiadoPagamentoFormularioElemento, async (e) => {
   await carregarFiado();
 });
 
+// ===================== ESTOQUE =====================
+// Catálogo de produtos da InfinitePay, só leitura. A Edge Function (ação 'produtos') lê tudo ao abrir a
+// tela, no máximo a cada 5 min e nunca durante a pausa por 429; o Atualizar com a tela aberta lê de novo.
+
+const estoqueListaProdutosElemento = document.getElementById('estoque-lista-produtos');
+const estoqueBuscaCampo = document.getElementById('estoque-busca-campo');
+const estoqueTotalProdutosElemento = document.getElementById('estoque-total-produtos');
+const estoqueSemEstoqueElemento = document.getElementById('estoque-sem-estoque');
+let estoqueLinhas = [];
+let estoqueUltimaLeituraMs = null;
+let estoqueCarregando = false;
+
+// Mensagem da lista quando a leitura falha e ainda não há produtos na tela.
+const ESTOQUE_MENSAGENS_ERRO = {
+  sem_sessao: 'Sessão InfinitePay Vencida',
+  sessao_expirada: 'Sessão InfinitePay Vencida',
+  limite: 'InfinitePay Pediu Uma Pausa',
+  formato_desconhecido: 'Resposta Nova Da InfinitePay',
+};
+
+// Escapa texto vindo de fora (nome de produto) antes de pôr no HTML.
+function escaparHtml(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, (letra) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[letra]);
+}
+
+// Uma linha por variação vendável, em ordem alfabética. O nome da variação só entra quando difere do
+// produto; o preço é o promocional quando ele existe e é menor que o cheio.
+function estoqueLinhasDosProdutos(produtos) {
+  return produtos.flatMap((produto) => {
+    const variacoes = produto.variacoes?.length ? produto.variacoes : [{}];
+    return variacoes.map((variacao) => {
+      const promocional = variacao.preco_promocional > 0 && (variacao.preco == null || variacao.preco_promocional < variacao.preco);
+      return {
+        nome: variacao.nome && variacao.nome !== produto.nome ? `${produto.nome} · ${variacao.nome}` : produto.nome,
+        sku: produto.sku || '',
+        codigoBarras: variacao.codigo_barras || '',
+        preco: promocional ? variacao.preco_promocional : variacao.preco ?? null,
+        precoCheio: promocional ? variacao.preco ?? null : null,
+        quantidade: variacao.quantidade ?? null,
+        controlaEstoque: variacao.controla_estoque === true,
+      };
+    });
+  }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+// Diz se a linha está sem estoque: só vale para quem controla estoque.
+function estoqueZerado(linha) {
+  return linha.controlaEstoque && !(linha.quantidade > 0);
+}
+
+// Filtra pela busca: cada palavra precisa aparecer no nome, no SKU ou no código de barras (sem acento).
+function estoqueFiltrar(linhas, busca) {
+  const termos = textoDeBusca(busca).split(' ').filter(Boolean);
+  if (!termos.length) return linhas;
+  return linhas.filter((linha) => {
+    const chave = textoDeBusca(`${linha.nome} ${linha.sku} ${linha.codigoBarras}`);
+    return termos.every((termo) => chave.includes(termo));
+  });
+}
+
+// Desenha o resumo e a lista (filtrada pela busca).
+function exibirEstoque() {
+  estoqueTotalProdutosElemento.textContent = String(estoqueLinhas.length);
+  estoqueSemEstoqueElemento.textContent = String(estoqueLinhas.filter(estoqueZerado).length);
+  if (!estoqueLinhas.length) {
+    estoqueListaProdutosElemento.innerHTML = estadoVazio('estoque');
+    return;
+  }
+  const linhas = estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value);
+  if (!linhas.length) {
+    estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Nada Encontrado</li>';
+    return;
+  }
+  estoqueListaProdutosElemento.innerHTML = linhas.map((linha) => {
+    const detalhe = [linha.sku, linha.codigoBarras].filter(Boolean).join(' · ');
+    const quantidade = linha.controlaEstoque ? `${linha.quantidade ?? 0} Un` : 'Sem Controle';
+    return `
+      <li class="lancamento-item estoque-item">
+        <div class="lancamento-info">
+          <span class="lancamento-desc">${escaparHtml(linha.nome)}</span>
+          ${detalhe ? `<span class="lancamento-data">${escaparHtml(detalhe)}</span>` : ''}
+        </div>
+        <span class="estoque-quantidade${estoqueZerado(linha) ? ' estoque-quantidade-zerada' : ''}">${quantidade}</span>
+        <span class="lancamento-valor estoque-preco">${linha.precoCheio ? `<s class="estoque-preco-cheio">${formatMoney(linha.precoCheio)}</s>` : ''}${linha.preco == null ? '—' : formatMoney(linha.preco)}</span>
+      </li>
+    `;
+  }).join('');
+}
+
+// Lê o catálogo pela Edge Function. Sem forcar, respeita o intervalo de 5 min e a pausa por 429.
+async function carregarEstoque(forcar = false) {
+  if (estoqueCarregando || modoTestes) return;
+  if (!forcar && (Date.now() < infinitepayPausaAteMs || !infinitepayPodeConsultar(estoqueUltimaLeituraMs, Date.now()))) return;
+  estoqueCarregando = true;
+  estoqueUltimaLeituraMs = Date.now();
+  if (!estoqueLinhas.length) estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Carregando…</li>';
+  const resposta = await chamarInfinitepay({ acao: 'produtos' }).finally(() => { estoqueCarregando = false; });
+  if (resposta?.estado !== 'ok') {
+    if (!estoqueLinhas.length) {
+      estoqueListaProdutosElemento.innerHTML = `<li class="estado-vazio">${ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Erro Ao Carregar Produtos'}</li>`;
+    }
+    return;
+  }
+  estoqueLinhas = estoqueLinhasDosProdutos(resposta.produtos ?? []);
+  exibirEstoque();
+}
+
+estoqueBuscaCampo.addEventListener('input', exibirEstoque);
+
 // ===================== INFINITEPAY =====================
 // Saldo da conta InfinitePay, buscado pela Edge Function infinitepay-saldo.
 // Os cURLs com o cookie de sessão só são enviados (nunca lidos): ficam no servidor.
@@ -5775,6 +5887,7 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
         }
       }
       await consultarInfinitepayComNovaTentativa();
+      if (telaAtual === 'estoque') await carregarEstoque(true);
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
     }
@@ -6590,9 +6703,10 @@ function executarTestes() {
     igual(ultimoDescontoManualSalario([]), null);
   });
 
-  teste('Navegação — deslizar segue a ordem Início, Fiado, Caixa Casa, Contas, Salário', () => {
+  teste('Navegação — deslizar segue a ordem Início, Fiado, Caixa Casa, Contas, Salário, Estoque', () => {
     igual(telaVizinha('home', 1), 'fiado');
-    igual(telaVizinha('salario', 1), null);
+    igual(telaVizinha('salario', 1), 'estoque');
+    igual(telaVizinha('estoque', 1), null);
     igual(telaVizinha('fiado', -1), 'home');
     igual(telaVizinha('contas-pagar', 1), 'salario');
   });
@@ -6611,12 +6725,27 @@ function executarTestes() {
     igual(telaDoEndereco('?tela=nada'), 'home');
     igual(rotaDaTela('caixa-casa'), 'caixa-casa');
     igual(rotaDaTela('home'), null);
+    igual(telaDoEndereco('?tela=estoque'), 'estoque');
   });
-  teste('Interface — desktop tem abas na ordem dos painéis e o Início com um card por módulo', () => {
-    const ordem = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario'];
+  teste('Interface — desktop tem abas na ordem dos painéis e o Início com um card por módulo (Estoque sem card)', () => {
+    const ordem = ['home', 'fiado', 'caixa-casa', 'contas-pagar', 'salario', 'estoque'];
     igualJson([...document.querySelectorAll('.desktop-abas .desktop-aba')].map((aba) => aba.dataset.nav), ordem);
-    igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1));
+    igualJson([...document.querySelectorAll('#desktop-inicio .inicio-card')].map((card) => card.dataset.nav), ordem.slice(1, -1));
     document.querySelectorAll('[data-espelho]').forEach((copia) => igual(document.getElementById(copia.dataset.espelho) !== null, true));
+  });
+  teste('Estoque — uma linha por variação, em ordem alfabética, com preço promocional quando menor', () => {
+    const linhas = estoqueLinhasDosProdutos([
+      { nome: 'Sabão', sku: 'S1', variacoes: [{ nome: 'Sabão', preco: 5, preco_promocional: null, quantidade: 0, controla_estoque: true }] },
+      { nome: 'Copo', sku: '', variacoes: [
+        { nome: 'Azul', preco: 11, preco_promocional: 10, quantidade: 3, controla_estoque: true, codigo_barras: '789' },
+        { nome: 'Rosa', preco: 11, preco_promocional: 12, quantidade: null, controla_estoque: false },
+      ] },
+    ]);
+    igualJson(linhas.map((linha) => [linha.nome, linha.preco, linha.precoCheio]), [['Copo · Azul', 10, 11], ['Copo · Rosa', 11, null], ['Sabão', 5, null]]);
+    igualJson(linhas.map(estoqueZerado), [false, false, true]);
+    igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
+    igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
+    igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
     igual(indicePrimeiraSemanaPendente([false, false, false]), 0);

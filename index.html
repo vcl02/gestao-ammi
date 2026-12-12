@@ -98,6 +98,10 @@
       <circle cx="11" cy="11" r="7"></circle>
       <path d="m20 20-3.5-3.5"></path>
     </symbol>
+    <symbol id="icone-estoque" viewBox="0 0 24 24">
+      <path d="M21 8 12 3 3 8v8l9 5 9-5z"></path>
+      <path d="m3 8 9 5 9-5M12 13v8"></path>
+    </symbol>
     <symbol id="icone-sino" viewBox="0 0 24 24">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
       <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -246,6 +250,7 @@
       <button type="button" class="aba-celular" data-nav="caixa-casa"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-caixa-casa"></use></svg><span>Caixa Casa</span></button>
       <button type="button" class="aba-celular" data-nav="contas-pagar"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-contas"></use></svg><span>Contas</span></button>
       <button type="button" class="aba-celular" data-nav="salario"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-gastos"></use></svg><span>Salário</span></button>
+      <button type="button" class="aba-celular" data-nav="estoque"><svg class="icone" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icone-estoque"></use></svg><span>Estoque</span></button>
     </nav>
     <!-- Cabeçalho do desktop, fixo no topo de todas as telas: resumos da InfinitePay à esquerda,
          abas no meio e Pendências, Atualizar e Sair à direita -->
@@ -278,6 +283,7 @@
         <button type="button" class="desktop-aba" data-nav="caixa-casa">Caixa Casa</button>
         <button type="button" class="desktop-aba" data-nav="contas-pagar">Contas</button>
         <button type="button" class="desktop-aba" data-nav="salario">Salário</button>
+        <button type="button" class="desktop-aba" data-nav="estoque">Estoque</button>
       </nav>
 
       <div class="desktop-acoes">
@@ -729,6 +735,40 @@
           <ul id="salario-lista-lancamentos" class="lancamentos"></ul>
         </details>
         <button type="button" class="exportar-mes" data-exportar="salario">Exportar Mês (CSV)</button>
+      </div>
+    </section>
+
+    <!-- ===================== ESTOQUE =====================
+         Catálogo de produtos da InfinitePay, só leitura (nada é gravado lá daqui). -->
+    <section id="view-estoque" class="pagina painel" aria-label="Estoque" hidden>
+
+      <!-- Cabeçalho: botão de voltar ao início (mobile) e título -->
+      <header class="barra-topo">
+        <button class="botao-icone botao-inicio" data-nav="home" aria-label="Início" title="Início">
+          <img src="pwa-icon-192.png" alt="" class="cabecalho-logo botao-inicio-logo">
+        </button>
+        <h1>Estoque</h1>
+      </header>
+      <h2 class="painel-titulo"><span class="painel-titulo-icone" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24" width="22" height="22"><use href="#icone-estoque"></use></svg></span>Estoque</h2>
+
+      <!-- Resumo: quantos produtos e quantos estão sem estoque -->
+      <section class="saldo-bloco">
+        <div class="saldo-semanas">
+          <span class="saldo-semana-item">
+            <span id="estoque-total-produtos" class="saldo-valor">…</span>
+            <span class="saldo-rotulo">Produtos</span>
+          </span>
+          <span class="saldo-semana-item">
+            <span id="estoque-sem-estoque" class="saldo-valor-secundario">…</span>
+            <span class="saldo-rotulo">Sem Estoque</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Lista: busca por nome, SKU ou código de barras e os produtos em ordem alfabética -->
+      <div class="lista-grupo estoque-lista-grupo">
+        <input type="search" id="estoque-busca-campo" class="estoque-busca-campo" placeholder="Buscar Produto, SKU Ou Código" autocomplete="off">
+        <ul id="estoque-lista-produtos" class="lancamentos"></ul>
       </div>
     </section>
   </div>

@@ -21,12 +21,14 @@
 // A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
+// A ação 'produtos' lê o catálogo de produtos da InfinitePay (só leitura) para a tela Estoque.
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
+//   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
 //
@@ -90,6 +92,12 @@ const TABELA_EMPRESTIMO = 'emprestimo_lancamentos';
 // conferida em 2026-11-29.
 const CLIENTES_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/customers';
 const TABELA_CLIENTES = 'fiado_clientes';
+// Catálogo de produtos (mesmo host e JWT dos clientes). Mesmos parâmetros do painel (cURL do Victor,
+// 12/12/2026), que pagina de 20 em 20 por offset. Preços em centavos; quantity da variação vem como texto.
+const PRODUTOS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/products';
+const PRODUTOS_POR_PAGINA = 20;
+// Trava contra laço infinito se a API ignorar o offset: 100 páginas = 2.000 produtos.
+const PRODUTOS_PAGINAS_MAXIMAS = 100;
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -887,6 +895,51 @@ async function sincronizarClientes() {
   return { estado: 'ok', sincronizados: linhas.length };
 }
 
+// Converte centavos (número ou texto) em reais; vazio ou inválido vira null.
+function reaisDeCentavos(valor: unknown): number | null {
+  const numero = typeof valor === 'string' ? Number(valor) : valor;
+  return typeof numero === 'number' && Number.isFinite(numero) ? numero / 100 : null;
+}
+
+// Lê o catálogo inteiro da InfinitePay, de 20 em 20, e devolve só o que a tela Estoque mostra.
+// Só leitura: nada é gravado no banco nem na InfinitePay.
+async function buscarProdutos() {
+  const produtos: Record<string, unknown>[] = [];
+  for (let pagina = 0; pagina < PRODUTOS_PAGINAS_MAXIMAS; pagina += 1) {
+    const url = `${PRODUTOS_URL}?${new URLSearchParams({
+      origin: 'social_commerce', includes: 'categories', sort_by: 'created_at', order_by: 'desc',
+      offset: String(pagina * PRODUTOS_POR_PAGINA), limit: String(PRODUTOS_POR_PAGINA),
+    })}`;
+    const { corpo, ...falha } = await buscarComSessao(url);
+    if (!corpo) return falha;
+    // SUPOSIÇÃO: a resposta é uma lista ou { data: [...] }; o formato real ainda não foi visto.
+    const itens = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo?.products) ? corpo.products : null;
+    if (!itens) {
+      const formato = estrutura(corpo);
+      console.log('products formato', JSON.stringify(formato));
+      return { estado: 'formato_desconhecido', formato };
+    }
+    itens.forEach((produto: any) => produtos.push({
+      id: produto?.id ?? null,
+      nome: String(produto?.name ?? '').trim(),
+      sku: produto?.sku || null,
+      categoria: produto?.categories?.[0]?.name ?? null,
+      variacoes: (Array.isArray(produto?.variations) ? produto.variations : []).map((variacao: any) => ({
+        id: variacao?.id ?? null,
+        nome: String(variacao?.variation ?? '').trim(),
+        preco: reaisDeCentavos(variacao?.price),
+        preco_promocional: reaisDeCentavos(variacao?.promotional_price),
+        quantidade: Number.isFinite(Number(variacao?.quantity)) ? Number(variacao.quantity) : null,
+        controla_estoque: variacao?.stock_control === true,
+        disponivel: variacao?.available !== false,
+        codigo_barras: variacao?.barcode || null,
+      })),
+    }));
+    if (itens.length < PRODUTOS_POR_PAGINA) break;
+  }
+  return { estado: 'ok', produtos };
+}
+
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
 async function renovarJwt(readToken: Requisicao) {
   // Reproduz o cURL colado exatamente (cookie, user-agent e demais cabeçalhos). Nunca é repetido.
@@ -1016,6 +1069,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
     if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
+    if (corpo.acao === 'produtos') return responder(await buscarProdutos());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
       : await buscarSaldo();
