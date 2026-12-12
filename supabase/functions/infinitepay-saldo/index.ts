@@ -21,7 +21,8 @@
 // A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
-// A ação 'produtos' lê o catálogo de produtos da InfinitePay (só leitura) para a tela Estoque.
+// A ação 'produtos' mantém o espelho ip_produtos do catálogo da InfinitePay (relê no máximo a cada 2 h
+// ou com forcar), que a tela Vendas lê.
 // A ação 'baixar_estoque' é a única que grava na InfinitePay: regrava os produtos das vendas pagas
 // do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas) e devolve a quantidade das
 // vendas canceladas depois de baixadas (ver devolverEstoqueDasVendas).
@@ -942,14 +943,89 @@ async function buscarVendasCartao() {
   return { estado: 'ok', vendas };
 }
 
+// Produto da InfinitePay no formato que a tela Vendas usa.
+function produtoResumido(produto: any) {
+  return {
+    id: produto?.id ?? null,
+    nome: String(produto?.name ?? '').trim(),
+    sku: produto?.sku || null,
+    categoria: produto?.categories?.[0]?.name ?? null,
+    variacoes: (Array.isArray(produto?.variations) ? produto.variations : []).map((variacao: any) => ({
+      id: variacao?.id ?? null,
+      nome: String(variacao?.variation ?? '').trim(),
+      preco: reaisDeCentavos(variacao?.price),
+      preco_promocional: reaisDeCentavos(variacao?.promotional_price),
+      quantidade: Number.isFinite(Number(variacao?.quantity)) ? Number(variacao.quantity) : null,
+      controla_estoque: variacao?.stock_control === true,
+      disponivel: variacao?.available !== false,
+      codigo_barras: variacao?.barcode || null,
+    })),
+  };
+}
+
+// Linhas do espelho ip_produtos (uma por variação) de um produto resumido.
+function linhasDoEspelho(produto: ReturnType<typeof produtoResumido>) {
+  const agora = new Date().toISOString();
+  const variacoes = produto.variacoes.length ? produto.variacoes : [null];
+  return variacoes.map((variacao: any) => ({
+    chave: `${produto.id}:${variacao?.id ?? ''}`,
+    produto_id: produto.id,
+    variacao_id: variacao?.id ?? null,
+    produto_nome: produto.nome || 'Sem Nome',
+    variacao_nome: variacao?.nome || null,
+    sku: produto.sku,
+    categoria: produto.categoria,
+    preco: variacao?.preco ?? null,
+    preco_promocional: variacao?.preco_promocional ?? null,
+    quantidade: variacao?.quantidade ?? null,
+    controla_estoque: variacao?.controla_estoque ?? false,
+    disponivel: variacao?.disponivel ?? true,
+    codigo_barras: variacao?.codigo_barras ?? null,
+    atualizado_em: agora,
+  }));
+}
+
+// Regrava no espelho as linhas de um produto (depois de uma baixa ou devolução, ou de um GET).
+async function espelharProduto(produto: any) {
+  const resumido = produtoResumido(produto);
+  if (resumido.id == null) return;
+  const linhas = linhasDoEspelho(resumido);
+  await admin.from(TABELA_PRODUTOS).upsert(linhas);
+  await admin.from(TABELA_PRODUTOS).delete().eq('produto_id', resumido.id).not('chave', 'in', `(${linhas.map((linha) => `"${linha.chave}"`).join(',')})`);
+}
+
+// Espelho do catálogo: relê tudo da InfinitePay se a última releitura boa tiver mais de
+// PRODUTOS_ESPELHO_MS (ou se forcar), grava em ip_produtos e apaga o que sumiu de lá. Só apaga com a
+// leitura completa; qualquer recusa deixa o espelho como estava. O app lê sempre da tabela.
+const TABELA_PRODUTOS = 'ip_produtos';
+const PRODUTOS_ESPELHO_MS = 2 * 60 * 60 * 1000;
+async function sincronizarProdutos(forcar: boolean) {
+  const { data: sessao } = await admin.from(TABELA).select('produtos_sincronizados_em').eq('id', 1).maybeSingle();
+  const ultima = sessao?.produtos_sincronizados_em ? Date.parse(sessao.produtos_sincronizados_em) : 0;
+  if (!forcar && Date.now() - ultima < PRODUTOS_ESPELHO_MS) return { estado: 'ok', sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
+  const leitura: any = await buscarProdutos();
+  if (leitura.estado !== 'ok') return { ...leitura, sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
+  const linhas = leitura.produtos.filter((produto: any) => produto.id != null).flatMap(linhasDoEspelho);
+  for (let inicio = 0; inicio < linhas.length; inicio += 500) {
+    const { error } = await admin.from(TABELA_PRODUTOS).upsert(linhas.slice(inicio, inicio + 500));
+    if (error) return { estado: 'erro', sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
+  }
+  const inicioDaLeitura = linhas[0]?.atualizado_em;
+  if (inicioDaLeitura) await admin.from(TABELA_PRODUTOS).delete().lt('atualizado_em', inicioDaLeitura);
+  const agora = new Date().toISOString();
+  await admin.from(TABELA).update({ produtos_sincronizados_em: agora }).eq('id', 1);
+  console.log('produtos espelhados', linhas.length);
+  return { estado: 'ok', sincronizado_em: agora, releu: true };
+}
+
 // Converte centavos (número ou texto) em reais; vazio ou inválido vira null.
 function reaisDeCentavos(valor: unknown): number | null {
   const numero = typeof valor === 'string' ? Number(valor) : valor;
   return typeof numero === 'number' && Number.isFinite(numero) ? numero / 100 : null;
 }
 
-// Lê o catálogo inteiro da InfinitePay, de 20 em 20, e devolve só o que a tela Estoque mostra.
-// Só leitura: nada é gravado no banco nem na InfinitePay.
+// Lê o catálogo inteiro da InfinitePay, de 20 em 20, e devolve só o que a tela Vendas mostra.
+// Só leitura na InfinitePay (quem grava o espelho é sincronizarProdutos).
 async function buscarProdutos() {
   const produtos: Record<string, unknown>[] = [];
   for (let pagina = 0; pagina < PRODUTOS_PAGINAS_MAXIMAS; pagina += 1) {
@@ -966,22 +1042,7 @@ async function buscarProdutos() {
       console.log('products formato', JSON.stringify(formato));
       return { estado: 'formato_desconhecido', formato };
     }
-    itens.forEach((produto: any) => produtos.push({
-      id: produto?.id ?? null,
-      nome: String(produto?.name ?? '').trim(),
-      sku: produto?.sku || null,
-      categoria: produto?.categories?.[0]?.name ?? null,
-      variacoes: (Array.isArray(produto?.variations) ? produto.variations : []).map((variacao: any) => ({
-        id: variacao?.id ?? null,
-        nome: String(variacao?.variation ?? '').trim(),
-        preco: reaisDeCentavos(variacao?.price),
-        preco_promocional: reaisDeCentavos(variacao?.promotional_price),
-        quantidade: Number.isFinite(Number(variacao?.quantity)) ? Number(variacao.quantity) : null,
-        controla_estoque: variacao?.stock_control === true,
-        disponivel: variacao?.available !== false,
-        codigo_barras: variacao?.barcode || null,
-      })),
-    }));
+    itens.forEach((produto: any) => produtos.push(produtoResumido(produto)));
     if (itens.length < PRODUTOS_POR_PAGINA) break;
   }
   return { estado: 'ok', produtos };
@@ -1097,6 +1158,11 @@ async function baixarProduto(produtoId: number, vendidas: Record<string, number>
     console.error('PUT produto', produtoId, resposta.status, (await resposta.text()).slice(0, 300));
     return recusa.estado;
   }
+  // Gravou na InfinitePay: o espelho fica com o produto como acabou de ser gravado.
+  const corpoGravado = corpoDoProdutoComBaixa(produto, vendidas);
+  await espelharProduto({ ...produto, variations: (produto.variations ?? []).map((variacao: any) => ({
+    ...variacao, quantity: corpoGravado.variations.find((gravada: any) => gravada.id === variacao.id)?.quantity ?? variacao.quantity,
+  })) });
   return null;
 }
 
@@ -1325,7 +1391,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
     if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
-    if (corpo.acao === 'produtos') return responder(await buscarProdutos());
+    if (corpo.acao === 'produtos') return responder(await sincronizarProdutos(corpo.forcar === true));
     if (corpo.acao === 'vendas_cartao') return responder(await buscarVendasCartao());
     if (corpo.acao === 'baixar_estoque') return responder(await baixarEstoqueDasVendas());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
