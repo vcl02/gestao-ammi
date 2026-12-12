@@ -1734,8 +1734,9 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
   card no Início.
 - A Edge Function (ação `produtos`) lê `/v1/products` com os mesmos parâmetros
-  do painel da InfinitePay, de 20 em 20 por `offset`, até vir uma página com
-  menos de 20 (trava em 100 páginas). Chamadas uma por vez, como as demais.
+  do painel da InfinitePay, tentando 100 por página (volta para 20, como o
+  painel, se a InfinitePay recusar ou devolver só 20), por `offset`, até vir uma
+  página incompleta (trava em 100 páginas). Chamadas uma por vez, como as demais.
 - **Espelho `ip_produtos`** (migration 047, uma linha por variação): a tela
   Vendas lê **só dessa tabela**. A Edge Function grava nela: releitura completa
   do catálogo no máximo a cada **2 h** (o app pede ao abrir a tela, no máximo a

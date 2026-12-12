@@ -102,6 +102,7 @@ const TABELA_CLIENTES = 'fiado_clientes';
 // 12/12/2026), que pagina de 20 em 20 por offset. Preços em centavos; quantity da variação vem como texto.
 const PRODUTOS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/products';
 const PRODUTOS_POR_PAGINA = 20;
+const PRODUTOS_POR_PAGINA_TENTATIVA = 100;
 // Lista de vendas aprovadas (cURL do Victor, 12/12/2026): [{ id, order_id, datetime (UTC), type, amount
 // e net_amount em centavos, method, origin ... }]. Dinheiro lançado no PDV vem com type 'money'.
 const VENDAS_LISTA_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders/reports/sales';
@@ -1100,13 +1101,27 @@ function reaisDeCentavos(valor: unknown): number | null {
 // Só leitura na InfinitePay (quem grava o espelho é sincronizarProdutos).
 async function buscarProdutos() {
   const produtos: Record<string, unknown>[] = [];
+  // Tenta 100 por página (o painel usa 20). Se a InfinitePay recusar (erro comum, não 401/403/429) ou
+  // devolver só 20 na primeira página, volta para 20, que é o que o painel usa.
+  let tamanho = PRODUTOS_POR_PAGINA_TENTATIVA;
+  let offset = 0;
+  let chamadas = 0;
   for (let pagina = 0; pagina < PRODUTOS_PAGINAS_MAXIMAS; pagina += 1) {
     const url = `${PRODUTOS_URL}?${new URLSearchParams({
       origin: 'social_commerce', includes: 'categories', sort_by: 'created_at', order_by: 'desc',
-      offset: String(pagina * PRODUTOS_POR_PAGINA), limit: String(PRODUTOS_POR_PAGINA),
+      offset: String(offset), limit: String(tamanho),
     })}`;
     const { corpo, ...falha } = await buscarComSessao(url);
-    if (!corpo) return falha;
+    chamadas += 1;
+    if (!corpo) {
+      if (pagina === 0 && tamanho !== PRODUTOS_POR_PAGINA && falha.estado === 'erro') {
+        console.log('produtos limit', tamanho, 'recusado', falha.status);
+        tamanho = PRODUTOS_POR_PAGINA;
+        pagina = -1;
+        continue;
+      }
+      return falha;
+    }
     // SUPOSIÇÃO: a resposta é uma lista ou { data: [...] }; o formato real ainda não foi visto.
     const itens = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo?.products) ? corpo.products : null;
     if (!itens) {
@@ -1114,9 +1129,12 @@ async function buscarProdutos() {
       console.log('products formato', JSON.stringify(formato));
       return { estado: 'formato_desconhecido', formato };
     }
+    if (offset === 0 && tamanho !== PRODUTOS_POR_PAGINA && itens.length === PRODUTOS_POR_PAGINA) tamanho = PRODUTOS_POR_PAGINA;
     itens.forEach((produto: any) => produtos.push(produtoResumido(produto)));
-    if (itens.length < PRODUTOS_POR_PAGINA) break;
+    offset += itens.length;
+    if (itens.length < tamanho) break;
   }
+  console.log('produtos lidos', produtos.length, 'por pagina', tamanho, 'chamadas', chamadas);
   return { estado: 'ok', produtos };
 }
 
