@@ -2501,7 +2501,9 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // E as outras saídas (boletos pagos), que pagam as Contas a Pagar com o mesmo nome.
     if (pix?.estado === 'ok' && await pagarContasComExtrato(pix.saidas) > 0) carregarContasPagar();
     // E os Pix recebidos, que pagam as vendas Pix do balcão que estão aguardando.
-    if (pix?.estado === 'ok' && await conferirPixDoBalcao(pix.pix_recebidos) > 0) carregarVendasBalcao();
+    if (pix?.estado === 'ok' && await conferirVendasDoBalcao('pix', pix.pix_recebidos) > 0) carregarVendasBalcao();
+    // E as vendas no cartão do balcão que aguardam: só pergunta à maquininha se houver alguma.
+    if (pix?.estado === 'ok' && await conferirCartaoDoBalcao() > 0) carregarVendasBalcao();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -5213,6 +5215,7 @@ async function carregarVendasBalcao() {
         </span>
         <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
         <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
+        ${aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : ''}
         ${aguardando ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : ''}
       </li>`;
   }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
@@ -5240,11 +5243,26 @@ async function cancelarVendaBalcao(id) {
   });
 }
 
-estoqueListaVendasElemento.addEventListener('click', (evento) => {
-  const botao = evento.target.closest('.estoque-venda-cancelar');
+// Marca na mão como paga uma venda que aguarda (sem pagamento da InfinitePay ligado a ela).
+async function marcarVendaBalcaoPaga(id) {
+  const { error } = await supabase.from(VENDAS_BALCAO_TABELA)
+    .update({ situacao: 'paga', paga_em: new Date().toISOString() })
+    .eq('id', id).eq('situacao', 'aguardando');
+  if (error) {
+    mostrarAvisoErro('Não Foi Possível Salvar');
+    return false;
+  }
+  carregarVendasBalcao();
+  return true;
+}
+
+estoqueListaVendasElemento.addEventListener('click', async (evento) => {
+  const botao = evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi');
   if (!botao) return;
   botao.disabled = true;
-  cancelarVendaBalcao(botao.closest('[data-id]').dataset.id);
+  const id = botao.closest('[data-id]').dataset.id;
+  if (botao.classList.contains('estoque-venda-cancelar')) cancelarVendaBalcao(id);
+  else if (await marcarVendaBalcaoPaga(id)) mostrarAviso('Salvo');
 });
 
 exibirCarrinho();
@@ -5296,43 +5314,62 @@ function pixCopiaECola({ chave, nome, cidade, valor }) {
   return corpo + pixCrc16(corpo);
 }
 
-// Casa vendas Pix aguardando com Pix recebidos: mesmo valor em centavos, dentro da janela da venda,
-// cada Pix uma vez só (os de `usados`, 'pix:<id>', já pagaram outra venda). Devolve [{ vendaId, pixId, pagaEm }].
-function casarPixDoBalcao(vendas, recebidos, usados) {
+// Casa vendas do balcão aguardando com pagamentos recebidos (Pix do extrato ou vendas da maquininha):
+// mesmo valor em centavos, feito entre 2 min antes e 60 min depois da venda, cada pagamento uma vez só
+// (os de `usados`, '<prefixo>:<id>', já pagaram outra venda). Devolve [{ vendaId, origem, pagaEm }].
+function casarVendasDoBalcao(vendas, recebidos, usados, prefixo) {
   const tomados = new Set(usados);
   const porData = (campo) => (a, b) => Date.parse(a[campo]) - Date.parse(b[campo]);
   const livres = [...recebidos].sort(porData('data_hora'));
   return [...vendas].sort(porData('criada_em')).flatMap((venda) => {
     const criada = Date.parse(venda.criada_em);
-    const pix = livres.find((cada) => !tomados.has(`pix:${cada.id}`)
+    const pagamento = livres.find((cada) => !tomados.has(`${prefixo}:${cada.id}`)
       && Math.round(cada.valor * 100) === Math.round(Number(venda.total) * 100)
       && Date.parse(cada.data_hora) >= criada - PIX_BALCAO_ANTES_MS
       && Date.parse(cada.data_hora) <= criada + PIX_BALCAO_DEPOIS_MS);
-    if (!pix) return [];
-    tomados.add(`pix:${pix.id}`);
-    return [{ vendaId: venda.id, pixId: pix.id, pagaEm: pix.data_hora }];
+    if (!pagamento) return [];
+    tomados.add(`${prefixo}:${pagamento.id}`);
+    return [{ vendaId: venda.id, origem: `${prefixo}:${pagamento.id}`, pagaEm: pagamento.data_hora }];
   });
 }
 
-// Marca como pagas as vendas Pix do balcão que casaram com o extrato. Devolve quantas mudaram.
-async function conferirPixDoBalcao(recebidos) {
-  if (!recebidos?.length) return 0;
+// Vendas do balcão de uma forma ('pix' ou 'cartao') aguardando nas últimas 25 h, e os pagamentos dessa
+// forma já usados no mesmo período.
+async function vendasDoBalcaoAguardando(forma) {
   const desde = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
   const [{ data: vendas, error }, { data: usados, error: erroUsados }] = await Promise.all([
-    supabase.from(VENDAS_BALCAO_TABELA).select('id, criada_em, total').eq('forma', 'pix').eq('situacao', 'aguardando').gte('criada_em', desde),
-    supabase.from(VENDAS_BALCAO_TABELA).select('infinitepay_venda_id').like('infinitepay_venda_id', 'pix:%').gte('criada_em', desde),
+    supabase.from(VENDAS_BALCAO_TABELA).select('id, criada_em, total').eq('forma', forma).eq('situacao', 'aguardando').gte('criada_em', desde),
+    supabase.from(VENDAS_BALCAO_TABELA).select('infinitepay_venda_id').like('infinitepay_venda_id', `${forma}:%`).gte('criada_em', desde),
   ]);
-  if (error || erroUsados || !vendas.length) return 0;
+  if (error || erroUsados) return null;
+  return { vendas, usados: usados.map((linha) => linha.infinitepay_venda_id) };
+}
+
+// Marca como pagas as vendas do balcão da forma que casaram com os pagamentos recebidos. Devolve quantas mudaram.
+async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
+  if (!recebidos?.length) return 0;
+  const lidas = aguardando ?? await vendasDoBalcaoAguardando(forma);
+  if (!lidas?.vendas.length) return 0;
   let pagas = 0;
-  for (const par of casarPixDoBalcao(vendas, recebidos, usados.map((linha) => linha.infinitepay_venda_id))) {
+  for (const par of casarVendasDoBalcao(lidas.vendas, recebidos, lidas.usados, forma)) {
     const { error: erroPagar } = await supabase.from(VENDAS_BALCAO_TABELA)
-      .update({ situacao: 'paga', paga_em: par.pagaEm, infinitepay_venda_id: `pix:${par.pixId}` })
+      .update({ situacao: 'paga', paga_em: par.pagaEm, infinitepay_venda_id: par.origem })
       .eq('id', par.vendaId).eq('situacao', 'aguardando');
     if (erroPagar) continue;
     pagas += 1;
     if (estoquePixVendaAberta === par.vendaId) avisarPixRecebido();
   }
   return pagas;
+}
+
+// Cartão: com venda no cartão aguardando, lê as vendas da maquininha de ontem e hoje (ação
+// 'vendas_cartao', uma chamada só) e casa pelo valor que foi digitado. Sem venda aguardando, não chama.
+async function conferirCartaoDoBalcao() {
+  const aguardando = await vendasDoBalcaoAguardando('cartao');
+  if (!aguardando?.vendas.length) return 0;
+  const resposta = await chamarInfinitepay({ acao: 'vendas_cartao' });
+  if (resposta?.estado !== 'ok') return 0;
+  return conferirVendasDoBalcao('cartao', resposta.vendas, aguardando);
 }
 
 // Fecha a janela do QR e comemora: o Pix da venda aberta caiu.
@@ -5389,22 +5426,12 @@ document.getElementById('estoque-pix-conferir').addEventListener('click', () => 
 
 // Recebi: marca a venda aberta como paga na mão (sem Pix do extrato ligado a ela).
 document.getElementById('estoque-pix-recebi').addEventListener('click', async () => {
-  const id = estoquePixVendaAberta;
-  if (!id) return;
-  const { error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .update({ situacao: 'paga', paga_em: new Date().toISOString() })
-    .eq('id', id).eq('situacao', 'aguardando');
-  if (error) {
-    mostrarAvisoErro('Não Foi Possível Salvar');
-    return;
-  }
-  avisarPixRecebido();
-  carregarVendasBalcao();
+  if (estoquePixVendaAberta && await marcarVendaBalcaoPaga(estoquePixVendaAberta)) avisarPixRecebido();
 });
 
 // Tocar numa venda Pix que aguarda reabre o QR dela.
 estoqueListaVendasElemento.addEventListener('click', (evento) => {
-  if (evento.target.closest('.estoque-venda-cancelar')) return;
+  if (evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi')) return;
   const item = evento.target.closest('.estoque-venda-abre-pix');
   const venda = item && estoqueVendasDoDia.find((cada) => cada.id === item.dataset.id);
   if (venda) abrirPixDaVenda(venda);
@@ -7124,7 +7151,7 @@ function executarTestes() {
     igual(texto.includes('5910AMMI STORE6009SAO PAULO'), true);
     igual(pixCrc16(texto.slice(0, -4)), texto.slice(-4));
   });
-  teste('Estoque — Pix do extrato paga a venda de mesmo valor na janela, um Pix por venda, a mais antiga primeiro', () => {
+  teste('Estoque — Pix ou cartão paga a venda de mesmo valor na janela, um por venda, a mais antiga primeiro', () => {
     const vendas = [
       { id: 'b', criada_em: '2026-12-12T17:10:00-03:00', total: '10.00' },
       { id: 'a', criada_em: '2026-12-12T17:00:00-03:00', total: 10 },
@@ -7135,8 +7162,10 @@ function executarTestes() {
       { id: 1, valor: 10, data_hora: '2026-12-12T20:01:00Z' },
       { id: 3, valor: 5, data_hora: '2026-12-12T20:00:00Z' },
     ];
-    igualJson(casarPixDoBalcao(vendas, recebidos, []).map((par) => [par.vendaId, par.pixId]), [['a', 1], ['b', 2]]);
-    igualJson(casarPixDoBalcao(vendas, recebidos, ['pix:1']).map((par) => [par.vendaId, par.pixId]), [['a', 2]]);
+    igualJson(casarVendasDoBalcao(vendas, recebidos, [], 'pix').map((par) => [par.vendaId, par.origem]), [['a', 'pix:1'], ['b', 'pix:2']]);
+    igualJson(casarVendasDoBalcao(vendas, recebidos, ['pix:1'], 'pix').map((par) => [par.vendaId, par.origem]), [['a', 'pix:2']]);
+    // Cartão: o mesmo id já usado como Pix não conta, porque o prefixo é outro.
+    igualJson(casarVendasDoBalcao(vendas, recebidos, ['pix:1'], 'cartao').map((par) => par.origem), ['cartao:1', 'cartao:2']);
   });
   teste('Estoque — carrinho soma o mesmo produto, − até zero tira o item e o total fecha em centavos', () => {
     const copo = { chave: '1:10', produtoId: 1, variacaoId: 10, nome: 'Copo', preco: 10.1 };
