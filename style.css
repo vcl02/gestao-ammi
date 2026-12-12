@@ -3637,13 +3637,10 @@ input[readonly] {
   #view-salario { --cor-modulo: var(--primaria-clara); }
   #view-estoque { --cor-modulo: var(--sucesso); }
 
-  /* Estoque não tem formulário: a lista ocupa a largura toda */
-  .grade-desktop #view-estoque:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "titulo"
-      "resumo"
-      "lista";
+  /* Estoque: o carrinho à direita rola sozinho se crescer (muitos itens ou vendas no dia) */
+  .grade-desktop #view-estoque > form.estoque-carrinho {
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
   }
 
   .grade-desktop .painel > * {
@@ -4731,4 +4728,220 @@ textarea {
 
 .valores-ocultos #view-estoque :is(.saldo-valor, .saldo-valor-secundario, .lancamento-valor)::after {
   content: none;
+}
+
+/* Produto da lista: tocar põe no carrinho */
+.estoque-item {
+  cursor: pointer;
+  transition: background var(--duracao-rapida) ease, transform 0.1s ease;
+}
+
+.estoque-item:hover {
+  background: color-mix(in srgb, var(--sucesso) 6%, transparent);
+}
+
+.estoque-item:active {
+  transform: scale(0.98);
+}
+
+.estoque-item-no-carrinho {
+  box-shadow: inset 3px 0 0 var(--sucesso);
+}
+
+.estoque-no-carrinho {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: var(--raio-pilula);
+  background: var(--sucesso-fundo);
+  color: var(--sucesso);
+  font-size: var(--fonte-pequena);
+  font-weight: 700;
+}
+
+/* Carrinho */
+.estoque-carrinho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-linha);
+}
+
+.estoque-carrinho-titulo {
+  margin: 0;
+  font-size: var(--fonte-subtitulo);
+}
+
+.estoque-vendas-titulo {
+  margin-top: var(--espaco-bloco);
+}
+
+.estoque-carrinho-itens,
+.estoque-vendas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-item);
+}
+
+.estoque-carrinho-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px var(--espaco-linha);
+  padding-bottom: var(--espaco-item);
+  border-bottom: 1px solid var(--borda);
+}
+
+.estoque-carrinho-item-nome {
+  grid-column: 1 / -1;
+  font-size: var(--fonte-texto);
+}
+
+.estoque-carrinho-passos {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-item);
+}
+
+.estoque-carrinho-passos button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--borda);
+  border-radius: 50%;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fonte-base);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.estoque-carrinho-passos button:active {
+  transform: scale(0.9);
+}
+
+.estoque-carrinho-quantidade {
+  min-width: 20px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.estoque-carrinho-subtotal {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.estoque-carrinho-vazio {
+  padding: var(--espaco-item) 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-texto);
+  text-align: center;
+}
+
+.estoque-carrinho-total-linha {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--fonte-base);
+}
+
+.estoque-carrinho-total-linha strong {
+  font-size: var(--fonte-destaque);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Forma de pagamento: três pílulas, a escolhida cheia */
+.estoque-formas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--raio-pilula);
+  background: var(--neutro-fundo);
+}
+
+.estoque-formas button {
+  padding: 8px 0;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--fonte-texto);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--duracao-padrao) ease, color var(--duracao-padrao) ease;
+}
+
+.estoque-formas button[aria-pressed="true"] {
+  background: var(--fundo-bloco);
+  color: var(--texto);
+  box-shadow: var(--sombra-pequena);
+}
+
+/* Vendas de hoje */
+.estoque-venda {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-item);
+}
+
+.estoque-venda-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  font-size: var(--fonte-texto);
+}
+
+.estoque-venda-situacao {
+  padding: 2px 8px;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--alerta) 16%, transparent);
+  color: var(--alerta);
+  font-size: var(--fonte-minuscula);
+  font-weight: 700;
+}
+
+.estoque-venda-paga {
+  background: var(--sucesso-fundo);
+  color: var(--sucesso);
+}
+
+.estoque-venda-total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Botão do carrinho no celular: contador no canto */
+.estoque-carrinho-botao .icone {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.estoque-carrinho-contador {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--raio-pilula);
+  background: var(--perigo);
+  color: #ffffff;
+  font-size: var(--fonte-pequena);
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.estoque-carrinho-contador[hidden] {
+  display: none;
 }
