@@ -5220,6 +5220,7 @@ estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('cli
   if (!botao) return;
   estoqueFormaEscolhida = botao.dataset.forma;
   botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
+  document.getElementById('estoque-pix-obs').hidden = estoqueFormaEscolhida !== 'pix';
 });
 
 // Grava a venda e os itens. Se os itens falharem, apaga a venda para não ficar venda sem item.
@@ -5522,13 +5523,16 @@ async function abrirPixDaVenda(venda) {
 
 estoquePixJanela.addEventListener('close', () => {
   estoquePixVendaAberta = null;
-  clearInterval(estoquePixVigia);
+  clearTimeout(estoquePixVigia);
 });
 
-// Com o QR aberto, lê o extrato a cada 30 s (até 10 vezes, ~5 min), uma chamada por vez e nunca na
-// pausa por 429. Antes só a rodada de ~5 min conferia, e o cliente pagava e ia embora sem ver Paga.
-const PIX_VIGIA_INTERVALO_MS = 30 * 1000;
-const PIX_VIGIA_MAXIMO = 10;
+// Com o QR aberto, lê o extrato 5 s depois de abrir e depois a cada 7 s (até 20 vezes, ~2,5 min),
+// uma chamada por vez e nunca na pausa por 429. Por isso o Pix só deve ser finalizado com o cliente
+// já com a câmera aberta. "Já Pagou" recomeça a contagem na hora (para o dia em que a vigia não
+// começar sozinha).
+const PIX_VIGIA_INICIO_MS = 5 * 1000;
+const PIX_VIGIA_INTERVALO_MS = 7 * 1000;
+const PIX_VIGIA_MAXIMO = 20;
 let estoquePixVigia = null;
 let estoquePixConferindo = false;
 
@@ -5544,18 +5548,17 @@ async function conferirPixAgora() {
   }
 }
 
-// Liga a vigia do Pix enquanto a janela do QR está aberta.
-function vigiarPixDaVenda() {
-  clearInterval(estoquePixVigia);
+// Liga a vigia do Pix enquanto a janela do QR está aberta: 1ª leitura após `inicioMs`, depois a cada 7 s.
+function vigiarPixDaVenda(inicioMs = PIX_VIGIA_INICIO_MS) {
+  clearTimeout(estoquePixVigia);
   let vezes = 0;
-  estoquePixVigia = setInterval(() => {
+  const rodada = () => {
     vezes += 1;
-    if (!estoquePixJanela.open || vezes > PIX_VIGIA_MAXIMO) {
-      clearInterval(estoquePixVigia);
-      return;
-    }
+    if (!estoquePixJanela.open || vezes > PIX_VIGIA_MAXIMO) return;
     conferirPixAgora();
-  }, PIX_VIGIA_INTERVALO_MS);
+    estoquePixVigia = setTimeout(rodada, PIX_VIGIA_INTERVALO_MS);
+  };
+  estoquePixVigia = setTimeout(rodada, inicioMs);
 }
 
 // Cancelar na janela do QR: o cliente desistiu da venda aberta.
@@ -5563,8 +5566,8 @@ document.getElementById('estoque-pix-cancelar').addEventListener('click', () => 
   if (estoquePixVendaAberta) cancelarVendaBalcao(estoquePixVendaAberta);
 });
 
-// Conferir: aperta o mesmo Atualizar do topo (lê o extrato respeitando as regras da InfinitePay).
-document.getElementById('estoque-pix-conferir').addEventListener('click', () => conferirPixAgora());
+// Já Pagou: recomeça a vigia com a 1ª leitura na hora.
+document.getElementById('estoque-pix-conferir').addEventListener('click', () => vigiarPixDaVenda(0));
 
 // Recebi: marca a venda aberta como paga na mão (sem Pix do extrato ligado a ela).
 document.getElementById('estoque-pix-recebi').addEventListener('click', async () => {

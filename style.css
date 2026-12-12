@@ -5069,6 +5069,17 @@ textarea {
   color: var(--perigo);
 }
 
+.estoque-pix-obs {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  text-align: center;
+}
+
+.estoque-pix-obs[hidden] {
+  display: none;
+}
+
 .estoque-pix-aguardando {
   margin: var(--espaco-linha) 0;
   color: var(--texto-suave);

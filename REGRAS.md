@@ -1791,11 +1791,13 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   entre 2 min antes e 60 min depois dela; a venda mais antiga escolhe primeiro e
   cada Pix paga uma venda só (`infinitepay_venda_id` = `pix:<id do extrato>`).
   Com a janela daquela venda aberta, ela fecha com "Pix Recebido" e confete.
-- Com a janela do QR aberta, o app lê o extrato a cada 30 s (até 10 vezes,
-  ~5 min; uma chamada por vez, nunca na pausa por 429) para a venda virar Paga
-  sozinha logo que o Pix cai.
-- Janela: Cancelar (desiste da venda), Conferir (lê o extrato na hora, só essa
-  chamada) e Recebi (marca paga na mão, sem Pix ligado).
+- Com a janela do QR aberta, o app lê o extrato 5 s depois de abrir e depois a
+  cada 7 s (até 20 vezes, ~2,5 min; uma chamada por vez, nunca na pausa por 429)
+  para a venda virar Paga sozinha logo que o Pix cai. Por isso, com Pix
+  escolhido, o carrinho avisa "Finalize O Pix Com O Cliente Já Com A Câmera
+  Aberta".
+- Janela: Cancelar (desiste da venda), Já Pagou (recomeça a vigia com a 1ª
+  leitura na hora) e Recebi (marca paga na mão, sem Pix ligado).
 ### Baixa de estoque na InfinitePay
 
 - É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`).
