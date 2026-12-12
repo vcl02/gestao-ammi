@@ -1727,8 +1727,8 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 ## Módulo: Estoque
 
 Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
-InfinitePay), o carrinho da venda no balcão e o Pix por QR. Casamento com a
-maquininha e baixa de estoque ainda não existem.
+InfinitePay), o carrinho da venda no balcão, o Pix por QR e o cartão casado
+com a maquininha. A baixa de estoque ainda não existe.
 
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
   card no Início.
@@ -1785,6 +1785,17 @@ maquininha e baixa de estoque ainda não existem.
 - Janela: Cancelar (desiste da venda), Conferir (aperta o Atualizar do topo, com
   as mesmas regras de chamada à InfinitePay) e Recebi (marca paga na mão, sem
   Pix ligado).
+### Cartão do balcão
+
+- Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
+- Na mesma rodada da leitura do extrato (~5 min), **só se houver** venda no
+  cartão Aguardando nas últimas 25 h, o app pede a lista de vendas aprovadas
+  da maquininha de ontem e hoje (ação `vendas_cartao`, `/v1/orders/reports/sales`,
+  até 100, uma chamada) e casa pela mesma regra do Pix: valor bruto igual, entre
+  2 min antes e 60 min depois, uma venda da maquininha para cada venda do
+  balcão (`infinitepay_venda_id` = `cartao:<id>`). Dinheiro do PDV fica de fora.
+- Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.
+
 - Um Pix de cliente do Fiado que casar com uma venda do balcão também aparece
   no Fiado para conferir, como antes.
 

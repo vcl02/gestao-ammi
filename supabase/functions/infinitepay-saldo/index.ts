@@ -28,6 +28,7 @@
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
+//   { acao: 'vendas_cartao' }  resposta: { estado, vendas?: [{ id, valor, data_hora }] }  (maquininha, ontem e hoje)
 //   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
@@ -96,6 +97,9 @@ const TABELA_CLIENTES = 'fiado_clientes';
 // 12/12/2026), que pagina de 20 em 20 por offset. Preços em centavos; quantity da variação vem como texto.
 const PRODUTOS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/products';
 const PRODUTOS_POR_PAGINA = 20;
+// Lista de vendas aprovadas (cURL do Victor, 12/12/2026): [{ id, order_id, datetime (UTC), type, amount
+// e net_amount em centavos, method, origin ... }]. Dinheiro lançado no PDV vem com type 'money'.
+const VENDAS_LISTA_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders/reports/sales';
 // Trava contra laço infinito se a API ignorar o offset: 100 páginas = 2.000 produtos.
 const PRODUTOS_PAGINAS_MAXIMAS = 100;
 const FUSO = 'America/Sao_Paulo';
@@ -908,6 +912,25 @@ async function sincronizarClientes() {
   return { estado: 'ok', sincronizados: linhas.length };
 }
 
+// Vendas no cartão aprovadas ontem e hoje (fuso de SP), para o app casar com as vendas do balcão pelo
+// valor bruto digitado na maquininha: [{ id, valor, data_hora }]. Dinheiro (type 'money') fica de fora.
+async function buscarVendasCartao() {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
+  const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+  const url = `${VENDAS_LISTA_URL}?${new URLSearchParams({ from_date: ontem, to_date: hoje, status: 'approved', limit: '100', pg: 'false' })}`;
+  const { corpo, ...falha } = await buscarComSessao(url);
+  if (!corpo) return falha;
+  if (!Array.isArray(corpo)) {
+    const formato = estrutura(corpo);
+    console.log('sales lista formato', JSON.stringify(formato));
+    return { estado: 'formato_desconhecido', formato };
+  }
+  const vendas = corpo
+    .filter((venda: any) => venda?.type !== 'money' && venda?.status === 'approved' && Number(venda?.amount) > 0 && venda?.datetime)
+    .map((venda: any) => ({ id: String(venda.id), valor: Math.round(Number(venda.amount)) / 100, data_hora: new Date(venda.datetime).toISOString() }));
+  return { estado: 'ok', vendas };
+}
+
 // Converte centavos (número ou texto) em reais; vazio ou inválido vira null.
 function reaisDeCentavos(valor: unknown): number | null {
   const numero = typeof valor === 'string' ? Number(valor) : valor;
@@ -1083,6 +1106,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
     if (corpo.acao === 'produtos') return responder(await buscarProdutos());
+    if (corpo.acao === 'vendas_cartao') return responder(await buscarVendasCartao());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
       : await buscarSaldo();
