@@ -1855,6 +1855,10 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   em `vendas_balcao.infinitepay_venda_id` (migration 050), também com dois
   aparelhos casando ao mesmo tempo.
 
+- Cada leitura boa do saldo (com a receber e fatura do cartão) vira uma linha
+  em `ip_leituras` (migration 051). Os blocos do topo seguem mostrando a leitura
+  da hora e o erro quando a sessão cai (é o aviso para renovar).
+
 ### Cartão do balcão
 
 - Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
