@@ -1360,6 +1360,9 @@ async function buscarSaldo() {
     // Uma de cada vez; com 429 no A receber, o cartão não é pedido (fica o cache).
     const aReceber = await buscarAReceber(jwt, navegador);
     const cartao = aReceber.estado === 'limite' ? { estado: 'limite' } : await buscarCartao(jwt, balance.headers, sessao.cartao_cache);
+    // Espelho ip_leituras: guarda cada leitura boa (falha só vai para o log).
+    const { error: erroLeitura } = await admin.from('ip_leituras').insert({ saldo, a_receber: aReceber, cartao });
+    if (erroLeitura) console.error('ip_leituras', erroLeitura.message);
     return { estado: 'ok', saldo, a_receber: aReceber, cartao, validades: validades() };
   }
   return { estado: 'sessao_expirada', validades: validades() };
