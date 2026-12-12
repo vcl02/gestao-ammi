@@ -1789,6 +1789,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
   Salário ou nas Vendas (essas continuam vindo da maquininha).
 - Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
+  Também entram as vendas de hoje feitas **fora do app** (maquininha, PDV ou Pix
+  direto), lidas do espelho `ip_vendas`, como "Maquininha · Aproximação", "PDV ·
+  Dinheiro" ou "Pix", com "Fora Do App" e sem botões. Ficam de fora as do cartão
+  já casadas com uma venda do app e, no Pix, uma de mesmo valor até 3 min da
+  hora em que a venda Pix do app ficou paga.
   Venda Aguardando ou Paga tem **Cancelar**: vira Cancelada (fica na lista
   apagada e com o total riscado), sem pergunta, com Desfazer que volta à
   situação de antes. Venda Paga já baixada devolve as unidades ao estoque (ver
