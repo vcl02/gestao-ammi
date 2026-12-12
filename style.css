@@ -4952,8 +4952,12 @@ textarea {
   cursor: pointer;
 }
 
-/* Janela do QR do Pix */
+/* Janela do QR do Pix: grande, para o cliente ler da tela. O QR ocupa a largura da janela, mas
+   nunca passa da altura que sobra da tela tirando título, valor e botões (~330px). */
 .estoque-pix-janela {
+  width: min(92vw, 760px);
+  max-width: none;
+  max-height: 96dvh;
   text-align: center;
 }
 
@@ -4965,7 +4969,8 @@ textarea {
 }
 
 .estoque-pix-qr {
-  width: min(260px, 70vw);
+  width: min(100%, calc(96dvh - 330px));
+  min-width: min(100%, 240px);
   aspect-ratio: 1;
   margin: 0 auto var(--espaco-linha);
   display: grid;
