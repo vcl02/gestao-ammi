@@ -730,6 +730,20 @@ async function linhasDeDescontos(itens: any[]) {
 
 // Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
 // O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
+// Espelho ip_extrato: grava pelo id todos os movimentos lidos (valor em reais, sinal pela direção
+// fica em `direcao`). Uma falha aqui só vai para o log e não derruba o resto da leitura.
+async function espelharExtrato(itens: any[]) {
+  const agora = new Date().toISOString();
+  const linhas = itens.filter((item: any) => item?.id != null && item?.dateTime).map((item: any) => ({
+    id: String(item.id), data_hora: new Date(item.dateTime).toISOString(), direcao: item.direction ?? null, tipo: item.type ?? null,
+    titulo: item.title ?? null, valor: Number.isFinite(Number(item.rawAmount)) ? Math.round(Number(item.rawAmount)) / 100 : null,
+    riscado: Boolean(item.striked), dados: item, atualizado_em: agora,
+  }));
+  if (!linhas.length) return;
+  const { error } = await admin.from('ip_extrato').upsert(linhas);
+  if (error) console.error('ip_extrato', error.message);
+}
+
 async function sincronizarPixDaGerente() {
   const { corpo, ...falha } = await buscarComSessao(EXTRATO_URL);
   if (!corpo) return falha;
@@ -739,6 +753,7 @@ async function sincronizarPixDaGerente() {
     console.log('statements formato', JSON.stringify(formato));
     return { estado: 'formato_desconhecido', formato };
   }
+  await espelharExtrato(corpo.data);
   const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
   const fiado = await lancarPixDoFiado(corpo.data);
   const linhas = [
