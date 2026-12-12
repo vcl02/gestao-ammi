@@ -657,6 +657,13 @@ function pixDoAluguel(itens: any[]) {
     }));
 }
 
+// Pix recebidos recentes, com uma linha no log (só a quantidade) para conferir o casamento do balcão.
+function pixRecebidosDoExtrato(itens: any[]) {
+  const recebidos = pixRecebidosRecentes(itens);
+  console.log('pix recebidos 24h', recebidos.length);
+  return recebidos;
+}
+
 // Pix recebidos nas últimas 24 h, para o app casar com as vendas Pix do balcão: [{ id, valor, data_hora }].
 // Ficam de fora os pagadores de PIX_FORA_DAS_VENDAS (gerente, AMMI PLASTICOS), que nunca são venda.
 function pixRecebidosRecentes(itens: any[]) {
@@ -749,7 +756,7 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosRecentes(corpo.data) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
@@ -988,8 +995,9 @@ async function buscarProdutos() {
 // produtos.
 const CAMINHO_WRITE_TOKEN = '/api/session/write-token';
 const ESCOPOS_PRODUTOS = ['dashboard/social_commerce/read/write', 'dashboard/social_commerce/write'];
-// Só vendas criadas a partir daqui baixam estoque (as do teste do Pix de antes já estão fora).
-const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:40:00-03:00';
+// Só vendas criadas a partir daqui baixam estoque (a do teste do Pix das 17:27 fica fora). Era 17:40
+// e deixou de fora a primeira venda de teste da baixa (Moranguete, 17:38).
+const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:30:00-03:00';
 const TABELA_VENDAS_BALCAO = 'vendas_balcao';
 const TABELA_VENDAS_BALCAO_ITENS = 'vendas_balcao_itens';
 
