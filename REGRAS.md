@@ -1726,12 +1726,12 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 
 ## Módulo: Estoque
 
-Catálogo de produtos da InfinitePay, **só leitura**: nada é gravado no banco
-nem na InfinitePay. É o primeiro passo da venda no balcão (carrinho, Pix,
-cartão e baixa de estoque vêm depois).
+Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
+InfinitePay), e o carrinho da venda no balcão. Conferência do Pix, casamento
+com a maquininha e baixa de estoque ainda não existem.
 
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
-  card no Início e sem formulário.
+  card no Início.
 - A Edge Function (ação `produtos`) lê `/v1/products` com os mesmos parâmetros
   do painel da InfinitePay, de 20 em 20 por `offset`, até vir uma página com
   menos de 20 (trava em 100 páginas). Chamadas uma por vez, como as demais.
@@ -1749,6 +1749,24 @@ cartão e baixa de estoque vêm depois).
   aparecer. A lista mostra 30 por vez e carrega mais ao rolar.
 - O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
   loja).
+### Carrinho e vendas do balcão
+
+- Tocar (ou Enter) num produto põe 1 no carrinho; de novo, soma. A linha ganha
+  a pílula verde "N×" com o que já está no carrinho. Produto sem preço não entra.
+- Carrinho: − e + em cada item (zero tira), total, forma de pagamento (Pix,
+  Cartão, Dinheiro; começa em Pix) e Finalizar Venda. No desktop fica à direita;
+  no celular é a folha que sobe pelo botão do carrinho (com contador de unidades).
+- O carrinho fica salvo no aparelho (`localStorage`, chave `carrinhoBalcao`) até
+  finalizar, para não sumir ao recarregar.
+- Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
+  (produto, variação, nome e preço do catálogo naquele momento, quantidade).
+  Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**. Se os itens
+  falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
+  Salário ou nas Vendas (essas continuam vindo da maquininha).
+- Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
+  Venda Aguardando tem lixeira (sem pergunta, com Desfazer que recoloca venda e
+  itens); venda Paga não se apaga pelo app.
+
 - Falha na leitura sem produtos na tela mostra o motivo curto (Sessão
   InfinitePay Vencida, InfinitePay Pediu Uma Pausa, Resposta Nova Da
   InfinitePay ou Erro Ao Carregar Produtos); com produtos já na tela, eles ficam.

@@ -20,6 +20,8 @@ const CONTAS_PAGAR_AJUSTES_TABELA = 'contas_pagar_ajustes';
 const CONTAS_PAGAR_REMARCACOES_TABELA = 'contas_pagar_remarcacoes';
 const CONTAS_PAGAR_PIX_ALUGUEL_TABELA = 'contas_pagar_pix_aluguel';
 const CONTAS_PAGAR_EXTRATO_TABELA = 'contas_pagar_extrato';
+const VENDAS_BALCAO_TABELA = 'vendas_balcao';
+const VENDAS_BALCAO_ITENS_TABELA = 'vendas_balcao_itens';
 const EMPRESTIMO_TABLE = 'emprestimo_lancamentos';
 // Marca a linha do Cartão (vem da InfinitePay, não de uma tabela do app).
 const CARTAO_INFINITEPAY = 'cartao-infinitepay';
@@ -1764,7 +1766,10 @@ function showView(name) {
   if (name === 'salario') esconderItensQueNaoCabem('salario-dias');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
   if (name === 'fiado' || name === 'home') carregarFiado();
-  if (name === 'estoque') carregarEstoque();
+  if (name === 'estoque') {
+    carregarEstoque();
+    carregarVendasBalcao();
+  }
   if (logado) consultarInfinitepaySePrecisar();
 }
 
@@ -4966,6 +4971,9 @@ function estoqueLinhasDosProdutos(produtos) {
     return variacoes.map((variacao) => {
       const promocional = variacao.preco_promocional > 0 && (variacao.preco == null || variacao.preco_promocional < variacao.preco);
       return {
+        chave: `${produto.id}:${variacao.id ?? ''}`,
+        produtoId: produto.id,
+        variacaoId: variacao.id ?? null,
         nome: variacao.nome && variacao.nome !== produto.nome ? `${produto.nome} · ${variacao.nome}` : produto.nome,
         sku: produto.sku || '',
         codigoBarras: variacao.codigo_barras || '',
@@ -5009,12 +5017,14 @@ function exibirEstoque() {
   estoqueListaProdutosElemento.innerHTML = linhas.map((linha) => {
     const detalhe = [linha.sku, linha.codigoBarras].filter(Boolean).join(' · ');
     const quantidade = linha.controlaEstoque ? `${linha.quantidade ?? 0} Un` : 'Sem Controle';
+    const noCarrinho = estoqueCarrinho.find((item) => item.chave === linha.chave)?.quantidade ?? 0;
     return `
-      <li class="lancamento-item estoque-item">
+      <li class="lancamento-item estoque-item${noCarrinho ? ' estoque-item-no-carrinho' : ''}" data-chave="${escaparHtml(linha.chave)}" role="button" tabindex="0" title="Pôr No Carrinho">
         <div class="lancamento-info">
           <span class="lancamento-desc">${escaparHtml(linha.nome)}</span>
           ${detalhe ? `<span class="lancamento-data">${escaparHtml(detalhe)}</span>` : ''}
         </div>
+        ${noCarrinho ? `<span class="estoque-no-carrinho">${noCarrinho}×</span>` : ''}
         <span class="estoque-quantidade${estoqueZerado(linha) ? ' estoque-quantidade-zerada' : ''}">${quantidade}</span>
         <span class="lancamento-valor estoque-preco">${linha.precoCheio ? `<s class="estoque-preco-cheio">${formatMoney(linha.precoCheio)}</s>` : ''}${linha.preco == null ? '—' : formatMoney(linha.preco)}</span>
       </li>
@@ -5041,6 +5051,198 @@ async function carregarEstoque(forcar = false) {
 }
 
 estoqueBuscaCampo.addEventListener('input', exibirEstoque);
+
+// ----- Carrinho da venda no balcão -----
+// Tocar num produto põe 1 no carrinho; − e + mudam a quantidade (zero tira). O carrinho fica salvo
+// no aparelho (localStorage) para não sumir ao recarregar. Finalizar grava em vendas_balcao: Pix e
+// cartão ficam Aguardando (a conferência pelo extrato e pela maquininha vem depois); dinheiro já é Paga.
+// Nada é gravado na InfinitePay.
+const ESTOQUE_CARRINHO_CHAVE = 'carrinhoBalcao';
+const ESTOQUE_FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
+const estoqueCarrinhoFormulario = document.getElementById('estoque-carrinho-formulario');
+const estoqueCarrinhoItensElemento = document.getElementById('estoque-carrinho-itens');
+const estoqueCarrinhoTotalElemento = document.getElementById('estoque-carrinho-total');
+const estoqueCarrinhoContadorElemento = document.getElementById('estoque-carrinho-contador');
+const estoqueCarrinhoFinalizarBotao = document.getElementById('estoque-carrinho-finalizar');
+const estoqueCarrinhoErroElemento = document.getElementById('estoque-carrinho-erro');
+const estoqueListaVendasElemento = document.getElementById('estoque-lista-vendas');
+let estoqueCarrinho = lerCarrinhoSalvo();
+let estoqueFormaEscolhida = 'pix';
+
+// Carrinho salvo no aparelho; vazio se não houver ou estiver estragado.
+function lerCarrinhoSalvo() {
+  if (modoTestes) return [];
+  try {
+    const salvo = JSON.parse(localStorage.getItem(ESTOQUE_CARRINHO_CHAVE) || '[]');
+    return Array.isArray(salvo) ? salvo : [];
+  } catch {
+    return [];
+  }
+}
+
+// Põe 1 unidade da linha do Estoque no carrinho (soma se já estiver lá). Devolve um carrinho novo.
+function estoqueCarrinhoAdicionar(carrinho, linha) {
+  if (carrinho.some((item) => item.chave === linha.chave)) return estoqueCarrinhoMudar(carrinho, linha.chave, 1);
+  return [...carrinho, { chave: linha.chave, produtoId: linha.produtoId, variacaoId: linha.variacaoId, nome: linha.nome, preco: linha.preco, quantidade: 1 }];
+}
+
+// Soma `passo` à quantidade do item; chegando a zero, o item sai. Devolve um carrinho novo.
+function estoqueCarrinhoMudar(carrinho, chave, passo) {
+  return carrinho
+    .map((item) => (item.chave === chave ? { ...item, quantidade: item.quantidade + passo } : item))
+    .filter((item) => item.quantidade > 0);
+}
+
+// Total do carrinho em reais, arredondado em centavos.
+function estoqueCarrinhoTotal(carrinho) {
+  return round2(carrinho.reduce((soma, item) => soma + item.preco * item.quantidade, 0));
+}
+
+// Troca o carrinho, salva no aparelho e redesenha carrinho e lista.
+function estoqueTrocarCarrinho(carrinho) {
+  estoqueCarrinho = carrinho;
+  if (!modoTestes) localStorage.setItem(ESTOQUE_CARRINHO_CHAVE, JSON.stringify(carrinho));
+  exibirCarrinho();
+  if (estoqueLinhas.length) exibirEstoque();
+}
+
+// Desenha os itens do carrinho, o total, o contador do botão do celular e liga/desliga o Finalizar.
+function exibirCarrinho() {
+  const unidades = estoqueCarrinho.reduce((soma, item) => soma + item.quantidade, 0);
+  estoqueCarrinhoContadorElemento.hidden = !unidades;
+  estoqueCarrinhoContadorElemento.textContent = String(unidades);
+  estoqueCarrinhoTotalElemento.textContent = formatMoney(estoqueCarrinhoTotal(estoqueCarrinho));
+  estoqueCarrinhoFinalizarBotao.disabled = !estoqueCarrinho.length;
+  estoqueCarrinhoItensElemento.innerHTML = estoqueCarrinho.length
+    ? estoqueCarrinho.map((item) => `
+      <li class="estoque-carrinho-item" data-chave="${escaparHtml(item.chave)}">
+        <span class="estoque-carrinho-item-nome">${escaparHtml(item.nome)}</span>
+        <span class="estoque-carrinho-passos">
+          <button type="button" data-passo="-1" aria-label="Menos Um">−</button>
+          <span class="estoque-carrinho-quantidade">${item.quantidade}</span>
+          <button type="button" data-passo="1" aria-label="Mais Um">+</button>
+        </span>
+        <span class="estoque-carrinho-subtotal">${formatMoney(item.preco * item.quantidade)}</span>
+      </li>`).join('')
+    : '<li class="estoque-carrinho-vazio">Toque Num Produto</li>';
+}
+
+// Toque (ou Enter) num produto da lista: põe no carrinho.
+function estoqueTocarProduto(evento) {
+  const item = evento.target.closest('.estoque-item[data-chave]');
+  if (!item || (evento.type === 'keydown' && evento.key !== 'Enter')) return;
+  const linha = estoqueLinhas.find((cada) => cada.chave === item.dataset.chave);
+  if (!linha) return;
+  if (linha.preco == null) {
+    mostrarAvisoErro('Produto Sem Preço');
+    return;
+  }
+  estoqueTrocarCarrinho(estoqueCarrinhoAdicionar(estoqueCarrinho, linha));
+}
+estoqueListaProdutosElemento.addEventListener('click', estoqueTocarProduto);
+estoqueListaProdutosElemento.addEventListener('keydown', estoqueTocarProduto);
+
+estoqueCarrinhoItensElemento.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-passo]');
+  if (!botao) return;
+  estoqueTrocarCarrinho(estoqueCarrinhoMudar(estoqueCarrinho, botao.closest('[data-chave]').dataset.chave, Number(botao.dataset.passo)));
+});
+
+estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-forma]');
+  if (!botao) return;
+  estoqueFormaEscolhida = botao.dataset.forma;
+  botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
+});
+
+// Grava a venda e os itens. Se os itens falharem, apaga a venda para não ficar venda sem item.
+estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  if (!estoqueCarrinho.length) return;
+  estoqueCarrinhoErroElemento.hidden = true;
+  estoqueCarrinhoFinalizarBotao.disabled = true;
+  const paga = estoqueFormaEscolhida === 'dinheiro';
+  const { data: venda, error } = await supabase.from(VENDAS_BALCAO_TABELA).insert({
+    forma: estoqueFormaEscolhida,
+    total: estoqueCarrinhoTotal(estoqueCarrinho),
+    situacao: paga ? 'paga' : 'aguardando',
+    paga_em: paga ? new Date().toISOString() : null,
+  }).select('id').single();
+  const { error: erroItens } = error ? { error } : await supabase.from(VENDAS_BALCAO_ITENS_TABELA).insert(
+    estoqueCarrinho.map((item) => ({
+      venda_id: venda.id, produto_id: item.produtoId, variacao_id: item.variacaoId, nome: item.nome, preco: item.preco, quantidade: item.quantidade,
+    })),
+  );
+  if (erroItens) {
+    if (venda) await supabase.from(VENDAS_BALCAO_TABELA).delete().eq('id', venda.id);
+    estoqueCarrinhoErroElemento.textContent = 'Não Foi Possível Salvar A Venda';
+    estoqueCarrinhoErroElemento.hidden = false;
+    estoqueCarrinhoFinalizarBotao.disabled = false;
+    return;
+  }
+  estoqueTrocarCarrinho([]);
+  mostrarAviso('Salvo');
+  carregarVendasBalcao();
+});
+
+// Lista as vendas do balcão de hoje (fuso de SP, sem horário de verão desde 2019), a mais recente em cima.
+async function carregarVendasBalcao() {
+  if (modoTestes) return;
+  const { data, error } = await supabase.from(VENDAS_BALCAO_TABELA)
+    .select('id, criada_em, forma, total, situacao, paga_em, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .gte('criada_em', `${hojeISO()}T00:00:00-03:00`)
+    .order('criada_em', { ascending: false });
+  if (error) {
+    estoqueListaVendasElemento.innerHTML = '<li class="estado-vazio">Erro Ao Carregar Vendas</li>';
+    return;
+  }
+  estoqueListaVendasElemento.innerHTML = data.length ? data.map((venda) => {
+    const hora = new Date(venda.criada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+    const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
+    const paga = venda.situacao === 'paga';
+    return `
+      <li class="estoque-venda" data-id="${venda.id}">
+        <span class="estoque-venda-info">
+          <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
+          <span class="lancamento-data">${hora}</span>
+        </span>
+        <span class="estoque-venda-situacao${paga ? ' estoque-venda-paga' : ''}">${paga ? 'Paga' : 'Aguardando'}</span>
+        <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
+        ${paga ? '' : `<button type="button" class="botao-icone estoque-venda-excluir" aria-label="Apagar Venda" title="Apagar Venda">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>`}
+      </li>`;
+  }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
+  estoqueVendasDoDia = data;
+}
+let estoqueVendasDoDia = [];
+
+// Apagar venda que ainda aguarda pagamento (desistência): sem pergunta, com Desfazer que recoloca venda e itens.
+estoqueListaVendasElemento.addEventListener('click', async (evento) => {
+  const botao = evento.target.closest('.estoque-venda-excluir');
+  if (!botao) return;
+  const venda = estoqueVendasDoDia.find((cada) => cada.id === botao.closest('[data-id]').dataset.id);
+  if (!venda) return;
+  botao.disabled = true;
+  const { error } = await supabase.from(VENDAS_BALCAO_TABELA).delete().eq('id', venda.id);
+  if (error) {
+    botao.disabled = false;
+    mostrarAvisoErro('Não Foi Possível Apagar');
+    return;
+  }
+  carregarVendasBalcao();
+  mostrarAviso('Venda Apagada', {
+    desfazer: async () => {
+      const { vendas_balcao_itens: itens, ...linha } = venda;
+      const { error: erroVenda } = await supabase.from(VENDAS_BALCAO_TABELA).insert(linha);
+      const { error: erroItens } = erroVenda ? { error: erroVenda } : await supabase.from(VENDAS_BALCAO_ITENS_TABELA).insert(itens.map((item) => ({ ...item, venda_id: venda.id })));
+      if (erroItens) mostrarAvisoErro('Não Foi Possível Desfazer');
+      carregarVendasBalcao();
+    },
+  });
+});
+
+exibirCarrinho();
 
 // ===================== INFINITEPAY =====================
 // Saldo da conta InfinitePay, buscado pela Edge Function infinitepay-saldo.
@@ -6746,6 +6948,16 @@ function executarTestes() {
     igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
     igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
+  });
+  teste('Estoque — carrinho soma o mesmo produto, − até zero tira o item e o total fecha em centavos', () => {
+    const copo = { chave: '1:10', produtoId: 1, variacaoId: 10, nome: 'Copo', preco: 10.1 };
+    const sabao = { chave: '2:', produtoId: 2, variacaoId: null, nome: 'Sabão', preco: 0.2 };
+    let carrinho = estoqueCarrinhoAdicionar(estoqueCarrinhoAdicionar(estoqueCarrinhoAdicionar([], copo), sabao), copo);
+    igualJson(carrinho.map((item) => [item.chave, item.quantidade]), [['1:10', 2], ['2:', 1]]);
+    igual(estoqueCarrinhoTotal(carrinho), 20.4);
+    carrinho = estoqueCarrinhoMudar(carrinho, '2:', -1);
+    igualJson(carrinho.map((item) => item.chave), ['1:10']);
+    igual(estoqueCarrinhoTotal([]), 0);
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
     igual(indicePrimeiraSemanaPendente([false, false, false]), 0);
