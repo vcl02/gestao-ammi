@@ -845,17 +845,15 @@
   </dialog>
 
   <!-- Estoque: QR do Pix da venda do balcão (chave CNPJ, valor fixo). Confere sozinho pelo extrato;
-       Recebi marca como paga na mão; Cancelar desiste da venda. Fecha no X, tocando fora ou no Esc. -->
+       Recebi marca como paga na mão; Cancelar desiste da venda. Sem X: fecha tocando fora ou no Esc. -->
   <dialog id="estoque-pix-janela" class="modal-aviso estoque-pix-janela" aria-labelledby="estoque-pix-titulo">
-    <button type="button" id="estoque-pix-fechar" class="botao-icone modal-aviso-fechar" aria-label="Fechar">×</button>
     <h2 id="estoque-pix-titulo">Pix</h2>
     <strong id="estoque-pix-valor" class="estoque-pix-valor"></strong>
     <div id="estoque-pix-qr" class="estoque-pix-qr" aria-label="QR Code Do Pix"></div>
-    <button type="button" id="estoque-pix-copiar" class="estoque-pix-copiar">Copiar Pix Copia E Cola</button>
     <p class="estoque-pix-aguardando">Aguardando Pagamento…</p>
     <div class="estoque-pix-acoes">
       <button type="button" id="estoque-pix-cancelar" class="estoque-pix-cancelar">Cancelar</button>
-      <button type="button" id="estoque-pix-conferir" class="estoque-pix-conferir">Conferir</button>
+      <button type="button" id="estoque-pix-conferir" class="estoque-pix-conferir" autofocus>Conferir</button>
       <button type="button" id="estoque-pix-recebi">Recebi</button>
     </div>
   </dialog>

@@ -5383,7 +5383,6 @@ function avisarPixRecebido() {
 async function abrirPixDaVenda(venda) {
   estoquePixVendaAberta = venda.id;
   const texto = pixCopiaECola({ chave: PIX_BALCAO_CHAVE, nome: PIX_BALCAO_NOME, cidade: PIX_BALCAO_CIDADE, valor: venda.total });
-  estoquePixJanela.dataset.copiaECola = texto;
   document.getElementById('estoque-pix-valor').textContent = formatMoney(venda.total);
   const qrElemento = document.getElementById('estoque-pix-qr');
   qrElemento.textContent = 'Gerando QR…';
@@ -5396,23 +5395,11 @@ async function abrirPixDaVenda(venda) {
     qrElemento.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   } catch (erro) {
     console.warn('QR do Pix:', erro);
-    qrElemento.textContent = 'QR Indisponível, Use O Copia E Cola';
+    qrElemento.textContent = 'QR Indisponível, Use Recebi Se Pagarem';
   }
 }
 
 estoquePixJanela.addEventListener('close', () => { estoquePixVendaAberta = null; });
-document.getElementById('estoque-pix-fechar').addEventListener('click', () => estoquePixJanela.close());
-
-document.getElementById('estoque-pix-copiar').addEventListener('click', async (evento) => {
-  const botao = evento.currentTarget;
-  try {
-    await navigator.clipboard.writeText(estoquePixJanela.dataset.copiaECola || '');
-    botao.textContent = 'Copiado';
-    setTimeout(() => { botao.textContent = 'Copiar Pix Copia E Cola'; }, 2000);
-  } catch {
-    mostrarAvisoErro('Não Foi Possível Copiar');
-  }
-});
 
 // Cancelar na janela do QR: o cliente desistiu da venda aberta.
 document.getElementById('estoque-pix-cancelar').addEventListener('click', () => {
