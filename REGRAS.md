@@ -1798,9 +1798,9 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Venda **do PDV deles** (com pedido): a Edge Function lê o detalhe da venda uma
   vez (até 3 por rodada, só das últimas 24 h; `ip_vendas.pedido_itens`,
   migration 052), mostra os itens na lista e relê esses produtos para o
-  espelho do estoque (o PDV já baixou lá). Suposição: o detalhe vem de
-  `/v1/orders/banking/<id>` ou `/v1/orders/<order_id>` (rotas do painel; a
-  resposta de uma venda do PDV ainda não foi vista).
+  espelho do estoque (o PDV já baixou lá). O detalhe vem de
+  `GET /v1/orders/<order_id>` (`items` com descrição, quantidade, preço,
+  produto e variação; conferido no HAR de 12/12).
   Venda Aguardando ou Paga tem **Cancelar**: vira Cancelada (fica na lista
   apagada e com o total riscado), sem pergunta, com Desfazer que volta à
   situação de antes. Venda Paga já baixada devolve as unidades ao estoque (ver
