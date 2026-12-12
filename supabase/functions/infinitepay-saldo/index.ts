@@ -961,11 +961,58 @@ async function buscarVendasCartao() {
   if (linhas.length) {
     const { error } = await admin.from('ip_vendas').upsert(linhas);
     if (error) console.error('ip_vendas', error.message);
+    else await lerItensDosPedidos();
   }
   const vendas = linhas
     .filter((venda) => !venda.dados?.order_id && venda.tipo !== 'money' && venda.status === 'approved' && venda.valor > 0)
     .map((venda) => ({ id: venda.id, valor: venda.valor, data_hora: venda.data_hora }));
   return { estado: 'ok', vendas, espelhadas: linhas.length };
+}
+
+// Itens das vendas do PDV da InfinitePay (com order_id): lê o detalhe de até PEDIDOS_POR_RODADA vendas
+// novas das últimas 24 h, uma única vez cada, e atualiza o espelho ip_produtos dos produtos vendidos
+// (o PDV já baixou o estoque lá). O painel mostra os itens a partir de `pdv_order.items` do detalhe da
+// venda (código do painel, HAR de 12/12); cada item tem description, quantity, sold_price (centavos),
+// product { id } e variation { id }. SUPOSIÇÃO: o detalhe de venda do PDV vem de
+// /v1/orders/banking/<id da venda> (visto só numa venda Pix, com pdv_order null) ou de
+// /v1/orders/<order_id> (rota que existe no código do painel); a resposta real ainda não foi vista.
+const PEDIDOS_POR_RODADA = 3;
+const VENDAS_DETALHE_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders';
+async function lerItensDosPedidos() {
+  const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: pendentes, error } = await admin.from('ip_vendas').select('id, dados')
+    .is('pedido_lido_em', null).not('dados->>order_id', 'is', null).gte('data_hora', desde).order('data_hora').limit(PEDIDOS_POR_RODADA);
+  if (error || !pendentes?.length) return;
+  for (const venda of pendentes) {
+    let corpo: any = null;
+    for (const url of [`${VENDAS_DETALHE_URL}/banking/${venda.id}`, `${VENDAS_DETALHE_URL}/${venda.dados.order_id}`]) {
+      const leitura = await buscarComSessao(url);
+      if (leitura.corpo) {
+        corpo = leitura.corpo;
+        break;
+      }
+      // Sessão, limite ou bloqueio: para tudo e tenta na próxima rodada.
+      if (['sessao_expirada', 'sem_sessao', 'limite', 'bloqueado_cloudflare'].includes(leitura.estado ?? '')) return;
+    }
+    const pedido = corpo?.pdv_order ?? corpo;
+    const brutos = Array.isArray(pedido?.items) ? pedido.items : Array.isArray(pedido?.order_items) ? pedido.order_items : null;
+    if (!brutos) console.log('pedido formato', JSON.stringify(estrutura(corpo)));
+    const itens = (brutos ?? []).map((item: any) => ({
+      produto_id: Number(item?.product?.id ?? item?.product_id) || null,
+      variacao_id: Number(item?.variation?.id ?? item?.variation_id) || null,
+      nome: String(item?.description ?? item?.product?.name ?? item?.name ?? '').trim() || null,
+      quantidade: Number(item?.quantity) || 1,
+      preco: reaisDeCentavos(item?.sold_price),
+    }));
+    await admin.from('ip_vendas').update({ pedido_itens: brutos ? itens : null, pedido_lido_em: new Date().toISOString() }).eq('id', venda.id);
+    // O PDV já baixou o estoque na InfinitePay: relê esses produtos para o espelho ficar igual.
+    for (const produtoId of new Set(itens.map((item: any) => item.produto_id).filter(Boolean))) {
+      const leitura = await buscarComSessao(`${PRODUTOS_URL}/${produtoId}`);
+      const produto = Array.isArray(leitura.corpo?.variations) ? leitura.corpo : leitura.corpo?.data;
+      if (produto?.variations) await espelharProduto(produto);
+      else if (['sessao_expirada', 'sem_sessao', 'limite', 'bloqueado_cloudflare'].includes(leitura.estado ?? '')) return;
+    }
+  }
 }
 
 // Produto da InfinitePay no formato que a tela Vendas usa.
@@ -1142,7 +1189,8 @@ function corpoDoProdutoComBaixa(produto: any, vendidas: Record<string, number>) 
       const vendida = variacao.stock_control === false ? 0 : vendidas[String(variacao.id)] ?? unica;
       const atual = Number(variacao.quantity);
       return {
-        quantity: String(vendida ? Math.max((Number.isFinite(atual) ? atual : 0) - vendida, 0) : variacao.quantity),
+        // Número, como o painel manda (HAR de 12/12).
+        quantity: vendida ? Math.max((Number.isFinite(atual) ? atual : 0) - vendida, 0) : (Number.isFinite(atual) ? atual : variacao.quantity),
         stock_control: variacao.stock_control,
         price: variacao.price,
         down_payment_price: variacao.down_payment_price ?? null,
@@ -1193,11 +1241,9 @@ async function baixarProduto(produtoId: number, vendidas: Record<string, number>
       'categorias', JSON.stringify(estrutura({ category_ids: produto?.category_ids, categories: produto?.categories })));
     return recusa.estado;
   }
-  // Gravou na InfinitePay: o espelho fica com o produto como acabou de ser gravado.
-  const corpoGravado = corpoDoProdutoComBaixa(produto, vendidas);
-  await espelharProduto({ ...produto, variations: (produto.variations ?? []).map((variacao: any) => ({
-    ...variacao, quantity: corpoGravado.variations.find((gravada: any) => gravada.id === variacao.id)?.quantity ?? variacao.quantity,
-  })) });
+  // Gravou na InfinitePay: o PUT devolve o produto inteiro (HAR de 12/12), que vai para o espelho.
+  const gravado = await resposta.json().catch(() => null);
+  if (Array.isArray(gravado?.variations)) await espelharProduto(gravado);
   return null;
 }
 

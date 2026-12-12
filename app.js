@@ -5365,7 +5365,7 @@ async function carregarVendasBalcao() {
     return;
   }
   // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
-  const { data: daMaquininha } = await supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem')
+  const { data: daMaquininha } = await supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens')
     .gte('data_hora', `${hojeISO()}T00:00:00-03:00`);
   const externas = vendasDeFora(daMaquininha ?? [], data);
   const linhas = [
@@ -5430,12 +5430,15 @@ function htmlDaVendaDeFora(venda) {
   const origem = venda.tipo === 'pix' && venda.origem !== 'pdv' ? 'Pix' : VENDA_FORA_ORIGENS[venda.origem] ?? 'InfinitePay';
   const tipo = VENDA_FORA_TIPOS[venda.tipo] ?? venda.tipo ?? '';
   const titulo = origem === tipo || !tipo ? origem : `${origem} · ${tipo}`;
+  // Itens das vendas do PDV deles (lidos uma vez do detalhe da venda pela Edge Function).
+  const itens = (venda.pedido_itens ?? []).map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome ?? 'Item'}`).join(', ');
   return `
       <li class="estoque-venda estoque-venda-paga estoque-venda-de-fora">
         <span class="estoque-venda-forma">${escaparHtml(titulo)}</span>
         <span class="estoque-venda-total">${formatMoney(Number(venda.valor))}</span>
         <span class="estoque-venda-hora">${hora} · Fora Do App</span>
         <span class="estoque-venda-situacao">Paga</span>
+        ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
       </li>`;
 }
 let estoqueVendasDoDia = [];
