@@ -963,7 +963,7 @@ async function buscarVendasCartao() {
     if (error) console.error('ip_vendas', error.message);
   }
   const vendas = linhas
-    .filter((venda) => venda.tipo !== 'money' && venda.status === 'approved' && venda.valor > 0)
+    .filter((venda) => !venda.dados?.order_id && venda.tipo !== 'money' && venda.status === 'approved' && venda.valor > 0)
     .map((venda) => ({ id: venda.id, valor: venda.valor, data_hora: venda.data_hora }));
   return { estado: 'ok', vendas, espelhadas: linhas.length };
 }
