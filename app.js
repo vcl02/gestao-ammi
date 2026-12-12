@@ -5357,36 +5357,86 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
 async function carregarVendasBalcao() {
   if (modoTestes) return;
   const { data, error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .select('id, criada_em, forma, total, situacao, paga_em, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .select('id, criada_em, forma, total, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
     .gte('criada_em', `${hojeISO()}T00:00:00-03:00`)
     .order('criada_em', { ascending: false });
   if (error) {
     estoqueListaVendasElemento.innerHTML = '<li class="estado-vazio">Erro Ao Carregar Vendas</li>';
     return;
   }
-  estoqueListaVendasElemento.innerHTML = data.length ? data.map((venda) => {
-    const hora = new Date(venda.criada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-    const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
-    const aguardando = venda.situacao === 'aguardando';
-    const abrePix = aguardando && venda.forma === 'pix';
-    const itens = venda.vendas_balcao_itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome}`).join(', ');
-    const botoes = [
-      venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : '',
-      aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : '',
-      aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : '',
-    ].join('');
-    // Cartão de duas linhas: forma e total em cima; hora, baixa e situação embaixo; itens; botões no pé.
-    return `
-      <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}${venda.estoque_erro ? ' estoque-venda-com-erro' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
-        <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
-        <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
-        <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
-        <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
-        ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
-        ${botoes ? `<span class="estoque-venda-botoes">${botoes}</span>` : ''}
-      </li>`;
-  }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
+  // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
+  const { data: daMaquininha } = await supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem')
+    .gte('data_hora', `${hojeISO()}T00:00:00-03:00`);
+  const externas = vendasDeFora(daMaquininha ?? [], data);
+  const linhas = [
+    ...data.map((venda) => ({ quando: venda.criada_em, html: htmlDaVendaBalcao(venda) })),
+    ...externas.map((venda) => ({ quando: venda.data_hora, html: htmlDaVendaDeFora(venda) })),
+  ].sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando));
+  estoqueListaVendasElemento.innerHTML = linhas.length ? linhas.map((linha) => linha.html).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
   estoqueVendasDoDia = data;
+}
+
+// Venda do app (balcão) na lista de Vendas De Hoje.
+function htmlDaVendaBalcao(venda) {
+  const hora = new Date(venda.criada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
+  const aguardando = venda.situacao === 'aguardando';
+  const abrePix = aguardando && venda.forma === 'pix';
+  const itens = venda.vendas_balcao_itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome}`).join(', ');
+  const botoes = [
+    venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : '',
+    aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : '',
+    aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : '',
+  ].join('');
+  // Cartão de duas linhas: forma e total em cima; hora, baixa e situação embaixo; itens; botões no pé.
+  return `
+    <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}${venda.estoque_erro ? ' estoque-venda-com-erro' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
+      <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
+      <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
+      <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
+      <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
+      ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
+      ${botoes ? `<span class="estoque-venda-botoes">${botoes}</span>` : ''}
+    </li>`;
+}
+
+const VENDA_FORA_TIPOS = { contactless: 'Aproximação', credit: 'Crédito', debit: 'Débito', pix: 'Pix', money: 'Dinheiro' };
+const VENDA_FORA_ORIGENS = { pdv: 'PDV', banking: 'Maquininha' };
+const VENDA_FORA_JANELA_PIX_MS = 3 * 60 * 1000;
+
+// Vendas do espelho ip_vendas que não são do app: tira as do cartão já casadas (cartao:<id>) e, no Pix
+// (o id da lista não é o do extrato), um Pix de mesmo valor até 3 min da hora em que a venda Pix do app
+// ficou paga. Cada venda do app tira uma só. Recusadas/canceladas ficam de fora.
+function vendasDeFora(daMaquininha, doApp) {
+  const casadasCartao = new Set(doApp.map((venda) => venda.infinitepay_venda_id).filter((id) => id?.startsWith('cartao:')));
+  const pixDoApp = doApp.filter((venda) => venda.forma === 'pix' && venda.paga_em && venda.situacao !== 'aguardando');
+  const usados = new Set();
+  return daMaquininha.filter((venda) => {
+    if (!['approved', 'complete'].includes(venda.status) || !(Number(venda.valor) > 0)) return false;
+    if (casadasCartao.has(`cartao:${venda.id}`)) return false;
+    if (venda.tipo !== 'pix') return true;
+    const doApp = pixDoApp.find((cada) => !usados.has(cada.id)
+      && Math.round(Number(cada.total) * 100) === Math.round(Number(venda.valor) * 100)
+      && Math.abs(Date.parse(cada.paga_em) - Date.parse(venda.data_hora)) <= VENDA_FORA_JANELA_PIX_MS);
+    if (!doApp) return true;
+    usados.add(doApp.id);
+    return false;
+  });
+}
+
+// Venda da maquininha ou do PDV na lista (só leitura: sem itens nem botões).
+function htmlDaVendaDeFora(venda) {
+  const hora = new Date(venda.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const origem = venda.tipo === 'pix' && venda.origem !== 'pdv' ? 'Pix' : VENDA_FORA_ORIGENS[venda.origem] ?? 'InfinitePay';
+  const tipo = VENDA_FORA_TIPOS[venda.tipo] ?? venda.tipo ?? '';
+  const titulo = origem === tipo || !tipo ? origem : `${origem} · ${tipo}`;
+  return `
+      <li class="estoque-venda estoque-venda-paga estoque-venda-de-fora">
+        <span class="estoque-venda-forma">${escaparHtml(titulo)}</span>
+        <span class="estoque-venda-total">${formatMoney(Number(venda.valor))}</span>
+        <span class="estoque-venda-hora">${hora} · Fora Do App</span>
+        <span class="estoque-venda-situacao">Paga</span>
+      </li>`;
 }
 let estoqueVendasDoDia = [];
 const ESTOQUE_SITUACOES = { aguardando: 'Aguardando', paga: 'Paga', cancelada: 'Cancelada' };
@@ -5597,6 +5647,8 @@ async function conferirCartaoDoBalcao() {
   // Atualiza o espelho ip_vendas a cada rodada (uma chamada) e casa lendo só da tabela.
   const resposta = await chamarInfinitepay({ acao: 'vendas_cartao' });
   if (resposta?.estado !== 'ok') return 0;
+  // A lista Vendas De Hoje também mostra as vendas de fora do app, que acabaram de ser espelhadas.
+  carregarVendasBalcao();
   const aguardando = await vendasDoBalcaoAguardando('cartao');
   if (!aguardando?.vendas.length) return 0;
   const desde = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -7479,6 +7531,15 @@ function executarTestes() {
     igualJson(estoqueProdutosDoEspelho([
       { produto_id: 1, produto_nome: 'Sabão', sku: 'S', variacao_id: 10, variacao_nome: 'Sabão', preco: '5', preco_promocional: null, quantidade: '3', controla_estoque: true, codigo_barras: null },
     ]), [{ id: 1, nome: 'Sabão', sku: 'S', variacoes: [{ id: 10, nome: 'Sabão', preco: 5, preco_promocional: null, quantidade: 3, controla_estoque: true, codigo_barras: null }] }]);
+    igualJson(vendasDeFora([
+      { id: '1', data_hora: '2026-12-12T21:10:34Z', valor: '16.3', tipo: 'pix', status: 'complete', origem: 'banking' },
+      { id: '2', data_hora: '2026-12-12T21:11:00Z', valor: '16.3', tipo: 'pix', status: 'complete', origem: 'banking' },
+      { id: '3', data_hora: '2026-12-12T13:17:34Z', valor: '14', tipo: 'contactless', status: 'approved', origem: 'banking' },
+      { id: '4', data_hora: '2026-12-12T13:20:00Z', valor: '7', tipo: 'contactless', status: 'approved', origem: 'banking' },
+    ], [
+      { id: 'a', forma: 'pix', total: '16.30', situacao: 'paga', paga_em: '2026-12-12T21:10:34Z', infinitepay_venda_id: 'pix:99' },
+      { id: 'b', forma: 'cartao', total: '7.00', situacao: 'paga', paga_em: '2026-12-12T13:20:00Z', infinitepay_venda_id: 'cartao:4' },
+    ]).map((venda) => venda.id), ['2', '3']);
     igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });
