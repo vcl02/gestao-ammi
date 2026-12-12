@@ -5235,6 +5235,7 @@ function exibirCarrinho() {
   const total = estoqueTotalDoCarrinho();
   estoqueCarrinhoTotalElemento.textContent = formatMoney(total ?? 0);
   estoqueCarrinhoFinalizarBotao.disabled = !estoqueCarrinho.length || total === null;
+  exibirTroco();
   estoqueCarrinhoItensElemento.innerHTML = estoqueCarrinho.length
     ? estoqueCarrinho.map((item) => `
       <li class="estoque-carrinho-item" data-chave="${escaparHtml(item.chave)}">
@@ -5284,6 +5285,28 @@ estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('cli
 });
 
 const estoqueFiadoPessoaCampo = document.getElementById('estoque-fiado-pessoa');
+const estoqueRecebidoCampo = document.getElementById('estoque-recebido');
+aplicarMascaraMoney(estoqueRecebidoCampo);
+
+// Troco da venda em dinheiro: recebido menos o total (null sem recebido). Negativo = falta dinheiro.
+function estoqueTroco(recebido, total) {
+  if (!(recebido > 0) || total == null) return null;
+  return round2(recebido - total);
+}
+
+// Mostra o campo Recebido e o Troco só com Dinheiro escolhido.
+function exibirTroco() {
+  const dinheiro = estoqueFormaEscolhida === 'dinheiro';
+  document.getElementById('estoque-troco-linha').hidden = !dinheiro;
+  const troco = dinheiro ? estoqueTroco(parseMoney(document.getElementById('estoque-recebido').value || '0'), estoqueTotalDoCarrinho()) : null;
+  const linha = document.getElementById('estoque-troco-total');
+  linha.hidden = troco === null;
+  if (troco === null) return;
+  linha.classList.toggle('estoque-troco-falta', troco < 0);
+  linha.querySelector('span').textContent = troco < 0 ? 'Falta' : 'Troco';
+  document.getElementById('estoque-troco-valor').textContent = formatMoney(Math.abs(troco));
+}
+estoqueRecebidoCampo.addEventListener('input', exibirTroco);
 
 // Descrição da venda fiado no Fiado: "2x Moranguete, Papel Higiênico Best".
 function estoqueDescricaoDoFiado(itens) {
@@ -5346,6 +5369,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   }
   estoqueCarrinhoDescontoCampo.value = '';
   estoqueFiadoPessoaCampo.value = '';
+  estoqueRecebidoCampo.value = '';
   estoqueTrocarCarrinho([]);
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
@@ -7545,6 +7569,9 @@ function executarTestes() {
       { id: 'a', forma: 'pix', total: '16.30', situacao: 'paga', paga_em: '2026-12-12T21:10:34Z', infinitepay_venda_id: 'pix:99' },
       { id: 'b', forma: 'cartao', total: '7.00', situacao: 'paga', paga_em: '2026-12-12T13:20:00Z', infinitepay_venda_id: 'cartao:4' },
     ]).map((venda) => venda.id), ['2', '3']);
+    igual(estoqueTroco(50, 37.5), 12.5);
+    igual(estoqueTroco(20, 37.5), -17.5);
+    igual(estoqueTroco(0, 37.5), null);
     igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });

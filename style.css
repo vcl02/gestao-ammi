@@ -5115,6 +5115,19 @@ textarea {
   text-align: center;
 }
 
+#estoque-troco-linha[hidden],
+.estoque-troco[hidden] {
+  display: none;
+}
+
+.estoque-troco strong {
+  color: var(--sucesso);
+}
+
+.estoque-troco.estoque-troco-falta strong {
+  color: var(--perigo);
+}
+
 .estoque-fiado-pessoa[hidden] {
   display: none;
 }

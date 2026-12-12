@@ -1781,6 +1781,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
   (produto, variação, nome e preço do catálogo naquele momento, quantidade).
   Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**.
+  Com **Dinheiro**, o campo Recebido mostra o **Troco** (recebido − total;
+  "Falta" em vermelho se for menos). Só conta na tela, nada é gravado.
   **Fiado** pede a cliente (mesmas sugestões do Fiado), nasce Paga (baixa o
   estoque) e lança no Fiado uma venda de hoje com o total, descrição com os
   itens ("2x Moranguete, Papel") e origem `balcao:<id da venda>`, reaproveitando
