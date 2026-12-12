@@ -4897,7 +4897,7 @@ textarea {
 /* Forma de pagamento: três pílulas, a escolhida cheia */
 .estoque-formas {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: var(--raio-pilula);
@@ -5067,6 +5067,10 @@ textarea {
 #estoque-pix-cancelar {
   border-color: var(--perigo-borda);
   color: var(--perigo);
+}
+
+.estoque-fiado-pessoa[hidden] {
+  display: none;
 }
 
 .estoque-pix-obs {

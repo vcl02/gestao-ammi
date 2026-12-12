@@ -1726,7 +1726,8 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 
 ## Módulo: Estoque
 
-Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
+Na interface o módulo se chama **Vendas** (aba, título e busca); a rota segue
+`?tela=estoque`. Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
 InfinitePay, exceto a baixa de estoque), o carrinho da venda no balcão, o Pix
 por QR, o cartão casado com a maquininha e a baixa de estoque.
 
@@ -1770,7 +1771,13 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   (`desconto`); os itens guardam o preço cheio. Limpa ao finalizar.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
   (produto, variação, nome e preço do catálogo naquele momento, quantidade).
-  Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**. Se os itens
+  Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**.
+  **Fiado** pede a cliente (mesmas sugestões do Fiado), nasce Paga (baixa o
+  estoque) e lança no Fiado uma venda de hoje com o total, descrição com os
+  itens ("2x Moranguete, Papel") e origem `balcao:<id da venda>`, reaproveitando
+  a grafia do nome já usado. O recebimento segue o Fiado de sempre (Pix exato
+  abate sozinho; os outros ficam para Venda / Não Venda / Abatimento). Cancelar
+  uma venda fiado apaga esse lançamento do Fiado (o Desfazer põe de volta). Se os itens
   falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
   Salário ou nas Vendas (essas continuam vindo da maquininha).
 - Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
