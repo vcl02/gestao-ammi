@@ -924,8 +924,8 @@ async function sincronizarClientes() {
   return { estado: 'ok', sincronizados: linhas.length };
 }
 
-// Vendas no cartão aprovadas ontem e hoje (fuso de SP), para o app casar com as vendas do balcão pelo
-// valor bruto digitado na maquininha: [{ id, valor, data_hora }]. Dinheiro (type 'money') fica de fora.
+// Vendas aprovadas ontem e hoje (fuso de SP): grava todas no espelho ip_vendas e devolve as do cartão
+// ([{ id, valor, data_hora }], sem dinheiro 'money'), que o app casa com as vendas do balcão.
 async function buscarVendasCartao() {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
   const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
@@ -937,10 +937,20 @@ async function buscarVendasCartao() {
     console.log('sales lista formato', JSON.stringify(formato));
     return { estado: 'formato_desconhecido', formato };
   }
-  const vendas = corpo
-    .filter((venda: any) => venda?.type !== 'money' && venda?.status === 'approved' && Number(venda?.amount) > 0 && venda?.datetime)
-    .map((venda: any) => ({ id: String(venda.id), valor: Math.round(Number(venda.amount)) / 100, data_hora: new Date(venda.datetime).toISOString() }));
-  return { estado: 'ok', vendas };
+  // Espelho ip_vendas: todas as vendas da lista (dinheiro incluído), pelo id da InfinitePay.
+  const agora = new Date().toISOString();
+  const linhas = corpo.filter((venda: any) => venda?.id != null && venda?.datetime && Number.isFinite(Number(venda?.amount))).map((venda: any) => ({
+    id: String(venda.id), data_hora: new Date(venda.datetime).toISOString(), valor: Math.round(Number(venda.amount)) / 100,
+    tipo: venda.type ?? null, status: venda.status ?? null, origem: venda.origin ?? null, dados: venda, atualizado_em: agora,
+  }));
+  if (linhas.length) {
+    const { error } = await admin.from('ip_vendas').upsert(linhas);
+    if (error) console.error('ip_vendas', error.message);
+  }
+  const vendas = linhas
+    .filter((venda) => venda.tipo !== 'money' && venda.status === 'approved' && venda.valor > 0)
+    .map((venda) => ({ id: venda.id, valor: venda.valor, data_hora: venda.data_hora }));
+  return { estado: 'ok', vendas, espelhadas: linhas.length };
 }
 
 // Produto da InfinitePay no formato que a tela Vendas usa.
