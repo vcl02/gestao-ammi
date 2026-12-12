@@ -33,6 +33,7 @@ delas não é óbvia lendo o código e nenhuma está registrada em outro lugar.
   - [Cartão de Crédito](#cartão-de-crédito)
   - [Roberta](#roberta)
 - [Módulo: Fiado](#módulo-fiado)
+- [Módulo: Estoque](#módulo-estoque)
 - [Funcionalidades removidas](#funcionalidades-removidas)
 - [Regras transversais](#regras-transversais)
   - [Auditoria do banco](#auditoria-do-banco)
@@ -236,7 +237,7 @@ dos alert). Remover lançamento do Fiado ou do Salário apaga direto e mostra
 antes). Caixa Casa e Contas continuam perguntando, porque desfazem pagamentos
 ligados.
 
-**Atalhos de teclado:** 1 Fiado, 2 Caixa Casa, 3 Contas, 4 Salário, 0 ou Esc Início, N põe o cursor no Valor do formulário aberto. Não valem enquanto se digita num campo ou com janela aberta.
+**Atalhos de teclado:** 1 Fiado, 2 Caixa Casa, 3 Contas, 4 Salário, 5 Estoque, 0 ou Esc Início, N põe o cursor no Valor do formulário aberto. Não valem enquanto se digita num campo ou com janela aberta.
 
 **Busca:** Ctrl+K (ou a lupa ao lado do olhinho) abre uma caixa que procura em todas as listas dos módulos, sem acento; Enter ou toque abre o módulo, rola até o item e ele pisca.
 
@@ -260,7 +261,7 @@ ligados.
 
 **Resumos sem zero:** Caixa Casa esconde Após Aluguel quando ele é zero (fica só o Total); a faixa de dias do Salário pula dias com comissão zero. No celular, Vendas fica centralizado na altura do card Saldo + Amanhã.
 
-**Deslizar entre telas:** no celular, arrastar o dedo para o lado troca de tela; no computador, deslizar dois dedos no touchpad ou as setas ← →. Ordem: Início, Fiado, Caixa Casa, Contas, Salário (para no começo e no fim). Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
+**Deslizar entre telas:** no celular, arrastar o dedo para o lado troca de tela; no computador, deslizar dois dedos no touchpad ou as setas ← →. Ordem: Início, Fiado, Caixa Casa, Contas, Salário, Estoque (para no começo e no fim). Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
 
 **Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
 
@@ -320,7 +321,7 @@ setas; a borda esmaece do lado em que há mais itens. No desktop a faixa fica
 ao lado dos valores grandes; no celular, numa linha logo abaixo deles.
 
 **Endereço de cada tela:** a tela aberta fica no endereço, com `?tela=`
-(`fiado`, `caixa-casa`, `contas`, `salario`; `gastos`, o nome antigo, ainda abre o Salário; a Home fica sem nada), no celular e
+(`fiado`, `caixa-casa`, `contas`, `salario`, `estoque`; `gastos`, o nome antigo, ainda abre o Salário; a Home fica sem nada), no celular e
 no desktop. Recarregar a página ou abrir esse endereço depois do login volta à
 mesma tela, e o Voltar/Avançar do navegador troca de tela. O GitHub Pages
 entrega sempre o mesmo `index.html` (não há rota no servidor), por isso a rota é
@@ -1720,6 +1721,37 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 - Não há exclusão de pessoa separada: o nome sai da lista de pessoas quando
   seus últimos lançamentos forem removidos (se for cliente da InfinitePay,
   continua só como sugestão no campo Pessoa).
+
+---
+
+## Módulo: Estoque
+
+Catálogo de produtos da InfinitePay, **só leitura**: nada é gravado no banco
+nem na InfinitePay. É o primeiro passo da venda no balcão (carrinho, Pix,
+cartão e baixa de estoque vêm depois).
+
+- Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
+  card no Início e sem formulário.
+- A Edge Function (ação `produtos`) lê `/v1/products` com os mesmos parâmetros
+  do painel da InfinitePay, de 20 em 20 por `offset`, até vir uma página com
+  menos de 20 (trava em 100 páginas). Chamadas uma por vez, como as demais.
+- O app lê ao abrir a tela, no máximo a cada 5 minutos e nunca durante a pausa
+  por 429. O Atualizar, com a tela Estoque aberta, lê de novo na hora. A lista
+  fica só na memória da aba.
+- Uma linha por variação, em ordem alfabética. O nome da variação só aparece
+  (após "·") quando difere do nome do produto. Embaixo, SKU e código de barras.
+- Quantidade em pílula ("12 Un"); vermelha quando o produto controla estoque e
+  está com 0 ou menos. Sem controle de estoque: "Sem Controle".
+- Preço: o promocional, quando existe e é menor que o cheio (o cheio aparece
+  riscado acima); senão o cheio.
+- Resumo: total de linhas (Produtos) e quantas estão Sem Estoque.
+- Busca por nome, SKU ou código de barras, sem acento; cada palavra precisa
+  aparecer. A lista mostra 30 por vez e carrega mais ao rolar.
+- O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
+  loja).
+- Falha na leitura sem produtos na tela mostra o motivo curto (Sessão
+  InfinitePay Vencida, InfinitePay Pediu Uma Pausa, Resposta Nova Da
+  InfinitePay ou Erro Ao Carregar Produtos); com produtos já na tela, eles ficam.
 
 ---
 

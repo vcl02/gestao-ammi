@@ -3635,6 +3635,16 @@ input[readonly] {
   #view-caixa-casa { --cor-modulo: var(--sucesso); }
   #view-contas-pagar { --cor-modulo: var(--alerta); }
   #view-salario { --cor-modulo: var(--primaria-clara); }
+  #view-estoque { --cor-modulo: var(--sucesso); }
+
+  /* Estoque não tem formulário: a lista ocupa a largura toda */
+  .grade-desktop #view-estoque:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "titulo"
+      "resumo"
+      "lista";
+  }
 
   .grade-desktop .painel > * {
     grid-area: lista;
@@ -4050,7 +4060,7 @@ body {
     left: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--fundo) 72%, transparent);
     backdrop-filter: blur(20px) saturate(180%);
@@ -4468,6 +4478,7 @@ body {
 #view-caixa-casa { --cor-modulo: var(--sucesso); }
 #view-contas-pagar { --cor-modulo: var(--alerta); }
 #view-salario { --cor-modulo: var(--primaria-clara); }
+#view-estoque { --cor-modulo: var(--sucesso); }
 
 .painel:not([hidden]) {
   background-image: radial-gradient(120% 340px at 50% -60px, color-mix(in srgb, var(--cor-modulo, var(--primaria)) 22%, transparent), transparent);
@@ -4662,4 +4673,62 @@ textarea {
     transform: scale(1.02);
     box-shadow: var(--sombra-flutuante);
   }
+}
+
+/* ===================== ESTOQUE ===================== */
+.estoque-busca-campo {
+  width: 100%;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: var(--fonte-base);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: var(--fundo-bloco);
+  color: var(--texto);
+}
+
+.estoque-busca-campo:focus {
+  outline: none;
+  border-color: var(--cor-modulo, var(--primaria));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-modulo, var(--primaria)) 20%, transparent);
+}
+
+.estoque-quantidade {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: var(--raio-pilula);
+  background: var(--neutro-fundo);
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.estoque-quantidade-zerada {
+  background: var(--perigo-fundo);
+  color: var(--perigo);
+}
+
+.estoque-preco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+
+.estoque-preco-cheio {
+  font-size: var(--fonte-pequena);
+  font-weight: 400;
+  color: var(--texto-suave);
+}
+
+/* Olhinho: contagens e preços do catálogo não são dinheiro da loja, ficam sempre à vista */
+.valores-ocultos #view-estoque :is(.saldo-valor, .saldo-valor-secundario, .lancamento-valor) {
+  -webkit-text-fill-color: currentColor;
+  user-select: auto;
+}
+
+.valores-ocultos #view-estoque :is(.saldo-valor, .saldo-valor-secundario, .lancamento-valor)::after {
+  content: none;
 }
