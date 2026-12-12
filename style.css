@@ -4969,6 +4969,18 @@ textarea {
   cursor: pointer;
 }
 
+.estoque-venda-tentar {
+  padding: 4px 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .estoque-venda-recebi {
   padding: 4px 10px;
   border: 1px solid var(--sucesso-borda);

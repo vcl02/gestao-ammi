@@ -2504,6 +2504,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     if (pix?.estado === 'ok' && await conferirVendasDoBalcao('pix', pix.pix_recebidos) > 0) carregarVendasBalcao();
     // E as vendas no cartão do balcão que aguardam: só pergunta à maquininha se houver alguma.
     if (pix?.estado === 'ok' && await conferirCartaoDoBalcao() > 0) carregarVendasBalcao();
+    // E dá baixa no estoque da InfinitePay das vendas do balcão já pagas.
+    if (pix?.estado === 'ok') baixarEstoqueDoBalcao();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -5254,13 +5256,14 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
   if (estoqueFormaEscolhida === 'pix') abrirPixDaVenda({ id: venda.id, total });
+  if (paga) baixarEstoqueDoBalcao();
 });
 
 // Lista as vendas do balcão de hoje (fuso de SP, sem horário de verão desde 2019), a mais recente em cima.
 async function carregarVendasBalcao() {
   if (modoTestes) return;
   const { data, error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .select('id, criada_em, forma, total, situacao, paga_em, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .select('id, criada_em, forma, total, situacao, paga_em, estoque_baixado_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
     .gte('criada_em', `${hojeISO()}T00:00:00-03:00`)
     .order('criada_em', { ascending: false });
   if (error) {
@@ -5276,8 +5279,9 @@ async function carregarVendasBalcao() {
       <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
         <span class="estoque-venda-info">
           <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
-          <span class="lancamento-data">${hora}</span>
+          <span class="lancamento-data">${hora}${estoqueTextoDaBaixa(venda)}</span>
         </span>
+        ${venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : ''}
         <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
         <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
         ${aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : ''}
@@ -5288,6 +5292,45 @@ async function carregarVendasBalcao() {
 }
 let estoqueVendasDoDia = [];
 const ESTOQUE_SITUACOES = { aguardando: 'Aguardando', paga: 'Paga', cancelada: 'Cancelada' };
+
+// ----- Baixa de estoque na InfinitePay -----
+// Venda paga (dinheiro ao finalizar, Recebi, Pix ou cartão casados) baixa a quantidade dos produtos
+// no catálogo da InfinitePay pela Edge Function (ação 'baixar_estoque', a única que grava lá). Roda
+// também na rodada do extrato (~5 min), para pegar o que ficou para trás. Só vendas criadas a partir
+// de BAIXA_ESTOQUE_DESDE (o mesmo valor da Edge Function).
+const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:40:00-03:00';
+let estoqueBaixando = false;
+
+// Situação da baixa, ao lado da hora na lista de vendas (só para venda paga que entra na baixa).
+function estoqueTextoDaBaixa(venda) {
+  if (venda.estoque_baixado_em) return ' · Estoque Baixado';
+  if (venda.estoque_erro) return ' · Baixa Falhou';
+  if (venda.situacao === 'paga' && Date.parse(venda.criada_em) >= Date.parse(BAIXA_ESTOQUE_DESDE)) return ' · Baixa Pendente';
+  return '';
+}
+
+// Tira da lista do Estoque (na memória) as unidades que acabaram de baixar, sem reler o catálogo.
+function estoqueDescontarBaixados(linhas, baixados) {
+  return linhas.map((linha) => {
+    const vendidas = baixados
+      .filter((item) => item.produto_id === linha.produtoId && (item.variacao_id ?? null) === (linha.variacaoId ?? null))
+      .reduce((soma, item) => soma + item.quantidade, 0);
+    return vendidas && linha.controlaEstoque ? { ...linha, quantidade: Math.max((linha.quantidade ?? 0) - vendidas, 0) } : linha;
+  });
+}
+
+// Pede a baixa das vendas pagas pendentes (uma chamada por vez nesta aba).
+async function baixarEstoqueDoBalcao() {
+  if (estoqueBaixando || modoTestes || Date.now() < infinitepayPausaAteMs) return;
+  estoqueBaixando = true;
+  const resposta = await chamarInfinitepay({ acao: 'baixar_estoque' }).finally(() => { estoqueBaixando = false; });
+  if (resposta?.baixados?.length) {
+    estoqueLinhas = estoqueDescontarBaixados(estoqueLinhas, resposta.baixados);
+    if (estoqueLinhas.length) exibirEstoque();
+  }
+  if (resposta?.baixados?.length || resposta?.falha) carregarVendasBalcao();
+  if (resposta?.falha) mostrarAvisoErro('Baixa De Estoque Falhou');
+}
 
 // Cancela a venda que ainda aguarda pagamento (desistência): fica na lista como Cancelada, sem pergunta,
 // com Desfazer que volta a Aguardando. Venda paga não se cancela pelo app.
@@ -5318,8 +5361,19 @@ async function marcarVendaBalcaoPaga(id) {
     return false;
   }
   carregarVendasBalcao();
+  baixarEstoqueDoBalcao();
   return true;
 }
+
+// Tentar De Novo: limpa o erro da baixa e pede de novo.
+estoqueListaVendasElemento.addEventListener('click', async (evento) => {
+  const botao = evento.target.closest('.estoque-venda-tentar');
+  if (!botao) return;
+  botao.disabled = true;
+  await supabase.from(VENDAS_BALCAO_TABELA).update({ estoque_erro: null }).eq('id', botao.closest('[data-id]').dataset.id);
+  await baixarEstoqueDoBalcao();
+  carregarVendasBalcao();
+});
 
 estoqueListaVendasElemento.addEventListener('click', async (evento) => {
   const botao = evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi');
@@ -5424,6 +5478,7 @@ async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
     pagas += 1;
     if (estoquePixVendaAberta === par.vendaId) avisarPixRecebido();
   }
+  if (pagas) baixarEstoqueDoBalcao();
   return pagas;
 }
 
@@ -5483,7 +5538,7 @@ document.getElementById('estoque-pix-recebi').addEventListener('click', async ()
 
 // Tocar numa venda Pix que aguarda reabre o QR dela.
 estoqueListaVendasElemento.addEventListener('click', (evento) => {
-  if (evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi')) return;
+  if (evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi, .estoque-venda-tentar')) return;
   const item = evento.target.closest('.estoque-venda-abre-pix');
   const venda = item && estoqueVendasDoDia.find((cada) => cada.id === item.dataset.id);
   if (venda) abrirPixDaVenda(venda);
@@ -7223,6 +7278,21 @@ function executarTestes() {
     igualJson(casarVendasDoBalcao(vendas, recebidos, ['pix:1'], 'pix').map((par) => [par.vendaId, par.origem]), [['a', 'pix:2']]);
     // Cartão: o mesmo id já usado como Pix não conta, porque o prefixo é outro.
     igualJson(casarVendasDoBalcao(vendas, recebidos, ['pix:1'], 'cartao').map((par) => par.origem), ['cartao:1', 'cartao:2']);
+  });
+  teste('Estoque — baixa tira da lista só a variação vendida e nunca passa de zero', () => {
+    const linhas = [
+      { produtoId: 1, variacaoId: 10, quantidade: 3, controlaEstoque: true },
+      { produtoId: 1, variacaoId: 11, quantidade: 3, controlaEstoque: true },
+      { produtoId: 2, variacaoId: 20, quantidade: 1, controlaEstoque: true },
+      { produtoId: 3, variacaoId: 30, quantidade: null, controlaEstoque: false },
+    ];
+    const depois = estoqueDescontarBaixados(linhas, [
+      { produto_id: 1, variacao_id: 10, quantidade: 2 }, { produto_id: 2, variacao_id: 20, quantidade: 5 }, { produto_id: 3, variacao_id: 30, quantidade: 1 },
+    ]);
+    igualJson(depois.map((linha) => linha.quantidade), [1, 3, 0, null]);
+    igual(estoqueTextoDaBaixa({ situacao: 'paga', criada_em: '2026-12-12T17:00:00-03:00' }), '');
+    igual(estoqueTextoDaBaixa({ situacao: 'paga', criada_em: '2026-12-12T18:00:00-03:00' }), ' · Baixa Pendente');
+    igual(estoqueTextoDaBaixa({ situacao: 'paga', criada_em: '2026-12-12T18:00:00-03:00', estoque_baixado_em: 'x' }), ' · Estoque Baixado');
   });
   teste('Estoque — carrinho soma o mesmo produto, − até zero tira o item e o total fecha em centavos', () => {
     const copo = { chave: '1:10', produtoId: 1, variacaoId: 10, nome: 'Copo', preco: 10.1 };

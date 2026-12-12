@@ -22,6 +22,8 @@
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
 // A ação 'produtos' lê o catálogo de produtos da InfinitePay (só leitura) para a tela Estoque.
+// A ação 'baixar_estoque' é a única que grava na InfinitePay: regrava os produtos das vendas pagas
+// do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas).
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
@@ -29,6 +31,7 @@
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'vendas_cartao' }  resposta: { estado, vendas?: [{ id, valor, data_hora }] }  (maquininha, ontem e hoje)
+//   { acao: 'baixar_estoque' }  resposta: { estado, baixados?: [{ produto_id, variacao_id, quantidade }], falha? }
 //   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
@@ -976,6 +979,175 @@ async function buscarProdutos() {
   return { estado: 'ok', produtos };
 }
 
+// ===== Baixa de estoque das vendas do balcão =====
+// A InfinitePay não tem "dar baixa": o painel regrava o produto inteiro (PUT /v1/products/<id>) com a
+// quantidade final de cada variação (cURL do Victor, 12/12/2026). Para cada item de venda paga ainda
+// sem baixa: reserva o item no banco (nunca baixa duas vezes), relê o produto logo antes, grava o
+// produto com a quantidade menos a vendida e, se o PUT falhar, solta a reserva. O PUT pede o
+// write-token (POST /api/session/write-token com o mesmo cookie do read-token), só com os escopos de
+// produtos.
+const CAMINHO_WRITE_TOKEN = '/api/session/write-token';
+const ESCOPOS_PRODUTOS = ['dashboard/social_commerce/read/write', 'dashboard/social_commerce/write'];
+// Só vendas criadas a partir daqui baixam estoque (as do teste do Pix de antes já estão fora).
+const BAIXA_ESTOQUE_DESDE = '2026-12-12T17:40:00-03:00';
+const TABELA_VENDAS_BALCAO = 'vendas_balcao';
+const TABELA_VENDAS_BALCAO_ITENS = 'vendas_balcao_itens';
+
+// Campo user_id do JWT (o read-token traz o id da conta).
+function usuarioDoJwt(jwt: string | null | undefined): number | null {
+  try {
+    const { user_id } = JSON.parse(atob(jwt!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return Number.isInteger(user_id) ? user_id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Pede o write-token (vale poucos minutos) só com os escopos de produtos. Nunca é repetido.
+async function pedirWriteToken() {
+  const { data: sessao } = await admin.from(TABELA).select('*').eq('id', 1).maybeSingle();
+  const readToken: Requisicao | null = sessao?.requisicao_read_token ?? null;
+  const usuario = usuarioDoJwt(sessao?.jwt);
+  if (!readToken || !usuario) return { estado: 'sessao_expirada' };
+  const url = `https://${INFINITEPAY_HOST}${CAMINHO_WRITE_TOKEN}`;
+  const resposta = await chamarApi(url, {
+    method: 'POST',
+    headers: { ...readToken.headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ user_id: usuario, scopes: ESCOPOS_PRODUTOS }),
+  });
+  const recusa = estadoDaRecusa(resposta);
+  if (recusa) return recusa;
+  const corpo = await resposta.json();
+  const token = corpo?.token ?? corpo?.jwtWriteToken;
+  if (typeof token !== 'string') return { estado: 'formato_desconhecido', chaves: Object.keys(corpo ?? {}) };
+  return { token, cabecalhos: cabecalhosDoNavegador(sessao) };
+}
+
+// Monta o corpo do PUT no mesmo formato do painel, a partir do produto lido agora, trocando só a
+// quantidade das variações vendidas ({ id da variação: unidades vendidas }). Nunca fica abaixo de zero.
+function corpoDoProdutoComBaixa(produto: any, vendidas: Record<string, number>) {
+  return {
+    sales_channels: produto.sales_channels,
+    product_type: produto.product_type,
+    category_ids: produto.category_ids ?? (produto.categories ?? []).map((categoria: any) => categoria.id),
+    name: produto.name,
+    sku: produto.sku,
+    variations: (produto.variations ?? []).map((variacao: any) => {
+      // Item sem variação gravada (null) vale para a única variação do produto.
+      const unica = (produto.variations ?? []).length === 1 ? vendidas.null ?? 0 : 0;
+      const vendida = variacao.stock_control === false ? 0 : vendidas[String(variacao.id)] ?? unica;
+      const atual = Number(variacao.quantity);
+      return {
+        quantity: String(vendida ? Math.max((Number.isFinite(atual) ? atual : 0) - vendida, 0) : variacao.quantity),
+        stock_control: variacao.stock_control,
+        price: variacao.price,
+        down_payment_price: variacao.down_payment_price ?? null,
+        promotional_price: variacao.promotional_price ?? null,
+        set_promotional_price: variacao.set_promotional_price ?? variacao.promotional_price ?? null,
+        description: variacao.description ?? '',
+        variation: variacao.variation,
+        status: variacao.status,
+        available: variacao.available,
+        id: variacao.id,
+        dimensions: variacao.dimensions ?? { weight: 0, length: 0, height: 0, width: 0 },
+        barcode: variacao.barcode ?? null,
+      };
+    }),
+  };
+}
+
+type WriteToken = { token: string; cabecalhos: Record<string, string> };
+
+// Baixa um produto: relê (o que também renova o JWT, se preciso), pede o write-token se ainda não
+// houver e grava. Devolve null se deu certo, ou o motivo.
+async function baixarProduto(produtoId: number, vendidas: Record<string, number>, obterWrite: () => Promise<WriteToken | string>) {
+  const { corpo, ...falha } = await buscarComSessao(`${PRODUTOS_URL}/${produtoId}`);
+  if (!corpo) return falha.estado ?? 'erro';
+  // SUPOSIÇÃO: o GET de um produto devolve o produto ou { data: produto }; o formato ainda não foi visto.
+  const produto = Array.isArray(corpo?.variations) ? corpo : Array.isArray(corpo?.data?.variations) ? corpo.data : null;
+  if (!produto) {
+    console.log('product formato', JSON.stringify(estrutura(corpo)));
+    return 'formato_desconhecido';
+  }
+  const write = await obterWrite();
+  if (typeof write === 'string') return write;
+  const resposta = await chamarApi(`${PRODUTOS_URL}/${produtoId}`, {
+    method: 'PUT',
+    headers: {
+      ...write.cabecalhos,
+      accept: '*/*',
+      'content-type': 'application/json',
+      origin: `https://${INFINITEPAY_HOST}`,
+      referer: `https://${INFINITEPAY_HOST}/`,
+      authorization: `Bearer ${write.token}`,
+    },
+    body: JSON.stringify(corpoDoProdutoComBaixa(produto, vendidas)),
+  });
+  const recusa = estadoDaRecusa(resposta);
+  if (recusa) {
+    console.error('PUT produto', produtoId, resposta.status, (await resposta.text()).slice(0, 300));
+    return recusa.estado;
+  }
+  return null;
+}
+
+// Recusas passageiras: a venda tenta de novo sozinha na próxima rodada. Qualquer outra falha grava
+// estoque_erro e só volta a tentar quando o Victor tocar em Tentar De Novo (o app limpa o erro).
+const BAIXA_FALHAS_PASSAGEIRAS = ['sessao_expirada', 'sem_sessao', 'limite', 'bloqueado_cloudflare'];
+
+// Baixa o estoque de todas as vendas pagas desde BAIXA_ESTOQUE_DESDE que ainda não baixaram e não
+// têm erro. Para na primeira recusa da InfinitePay, sem repetir.
+async function baixarEstoqueDasVendas() {
+  const { data: vendas, error } = await admin.from(TABELA_VENDAS_BALCAO)
+    .select('id, vendas_balcao_itens(id, produto_id, variacao_id, quantidade, estoque_baixado_em)')
+    .eq('situacao', 'paga').is('estoque_baixado_em', null).is('estoque_erro', null).gte('criada_em', BAIXA_ESTOQUE_DESDE)
+    .order('criada_em');
+  if (error) return { estado: 'erro' };
+  if (!vendas?.length) return { estado: 'ok', baixados: [] };
+
+  let write: WriteToken | null = null;
+  const obterWrite = async (): Promise<WriteToken | string> => {
+    if (write) return write;
+    const pedido = await pedirWriteToken();
+    if (!('token' in pedido)) return pedido.estado;
+    write = pedido as WriteToken;
+    return write;
+  };
+  const baixados: { produto_id: number; variacao_id: number | null; quantidade: number }[] = [];
+  for (const venda of vendas) {
+    const pendentes = (venda.vendas_balcao_itens ?? []).filter((item: any) => !item.estoque_baixado_em);
+    let motivo: string | null = null;
+    // Um PUT por produto (soma as variações do mesmo produto).
+    const porProduto = new Map<number, any[]>();
+    pendentes.forEach((item: any) => porProduto.set(item.produto_id, [...(porProduto.get(item.produto_id) ?? []), item]));
+    for (const [produtoId, itens] of porProduto) {
+      // Reserva os itens; se outro aparelho já reservou, pula.
+      const { data: reservados } = await admin.from(TABELA_VENDAS_BALCAO_ITENS)
+        .update({ estoque_baixado_em: new Date().toISOString() })
+        .in('id', itens.map((item: any) => item.id)).is('estoque_baixado_em', null).select('id');
+      if ((reservados?.length ?? 0) !== itens.length) {
+        // Outro aparelho pegou parte: solta o que esta chamada reservou e deixa para a próxima.
+        if (reservados?.length) await admin.from(TABELA_VENDAS_BALCAO_ITENS).update({ estoque_baixado_em: null }).in('id', reservados.map((item: any) => item.id));
+        motivo = 'em_andamento';
+        break;
+      }
+      const vendidas: Record<string, number> = {};
+      itens.forEach((item: any) => { vendidas[String(item.variacao_id)] = (vendidas[String(item.variacao_id)] ?? 0) + item.quantidade; });
+      motivo = await baixarProduto(produtoId, vendidas, obterWrite);
+      if (motivo) {
+        await admin.from(TABELA_VENDAS_BALCAO_ITENS).update({ estoque_baixado_em: null }).in('id', itens.map((item: any) => item.id));
+        break;
+      }
+      itens.forEach((item: any) => baixados.push({ produto_id: produtoId, variacao_id: item.variacao_id, quantidade: item.quantidade }));
+    }
+    if (motivo === 'em_andamento') continue;
+    if (!motivo) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_baixado_em: new Date().toISOString() }).eq('id', venda.id);
+    else if (!BAIXA_FALHAS_PASSAGEIRAS.includes(motivo)) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_erro: motivo }).eq('id', venda.id);
+    if (motivo) return { estado: BAIXA_FALHAS_PASSAGEIRAS.includes(motivo) ? motivo : 'ok', baixados, falha: motivo };
+  }
+  return { estado: 'ok', baixados };
+}
+
 // Reproduz o cURL do read-token guardado e salva o JWT novo no cache.
 async function renovarJwt(readToken: Requisicao) {
   // Reproduz o cURL colado exatamente (cookie, user-agent e demais cabeçalhos). Nunca é repetido.
@@ -1107,6 +1279,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
     if (corpo.acao === 'produtos') return responder(await buscarProdutos());
     if (corpo.acao === 'vendas_cartao') return responder(await buscarVendasCartao());
+    if (corpo.acao === 'baixar_estoque') return responder(await baixarEstoqueDasVendas());
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
       : await buscarSaldo();
