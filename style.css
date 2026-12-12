@@ -4730,6 +4730,35 @@ textarea {
   content: none;
 }
 
+/* Ordem da lista: pílulas; a ativa cheia, com a seta da direção */
+.estoque-ordem {
+  display: flex;
+  gap: var(--espaco-item);
+  margin-top: calc(var(--espaco-bloco) * -0.5);
+}
+
+.estoque-ordem button {
+  padding: 6px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--fonte-rotulo);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.estoque-ordem button[aria-pressed="true"] {
+  border-color: var(--sucesso-borda);
+  background: var(--sucesso-fundo);
+  color: var(--sucesso);
+}
+
+.estoque-ordem button[data-seta]:not([data-seta=""])::after {
+  content: " " attr(data-seta);
+}
+
 /* Produto da lista: tocar põe no carrinho */
 .estoque-item {
   cursor: pointer;
@@ -4839,6 +4868,18 @@ textarea {
   color: var(--texto-suave);
   font-size: var(--fonte-texto);
   text-align: center;
+}
+
+.estoque-carrinho-desconto-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-linha);
+}
+
+.estoque-carrinho-desconto-linha input {
+  max-width: 140px;
+  text-align: right;
 }
 
 .estoque-carrinho-total-linha {
