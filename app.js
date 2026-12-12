@@ -2500,6 +2500,8 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     }
     // E as outras saídas (boletos pagos), que pagam as Contas a Pagar com o mesmo nome.
     if (pix?.estado === 'ok' && await pagarContasComExtrato(pix.saidas) > 0) carregarContasPagar();
+    // E os Pix recebidos, que pagam as vendas Pix do balcão que estão aguardando.
+    if (pix?.estado === 'ok' && await conferirPixDoBalcao(pix.pix_recebidos) > 0) carregarVendasBalcao();
     // Sessão caída, bloqueio ou limite: as vendas dariam o mesmo erro, então nem são pedidas.
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
@@ -5180,9 +5182,11 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
     estoqueCarrinhoFinalizarBotao.disabled = false;
     return;
   }
+  const total = estoqueCarrinhoTotal(estoqueCarrinho);
   estoqueTrocarCarrinho([]);
   mostrarAviso('Salvo');
-  carregarVendasBalcao();
+  await carregarVendasBalcao();
+  if (estoqueFormaEscolhida === 'pix') abrirPixDaVenda({ id: venda.id, total });
 });
 
 // Lista as vendas do balcão de hoje (fuso de SP, sem horário de verão desde 2019), a mais recente em cima.
@@ -5199,50 +5203,212 @@ async function carregarVendasBalcao() {
   estoqueListaVendasElemento.innerHTML = data.length ? data.map((venda) => {
     const hora = new Date(venda.criada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
     const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
-    const paga = venda.situacao === 'paga';
+    const aguardando = venda.situacao === 'aguardando';
+    const abrePix = aguardando && venda.forma === 'pix';
     return `
-      <li class="estoque-venda" data-id="${venda.id}">
+      <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
         <span class="estoque-venda-info">
           <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
           <span class="lancamento-data">${hora}</span>
         </span>
-        <span class="estoque-venda-situacao${paga ? ' estoque-venda-paga' : ''}">${paga ? 'Paga' : 'Aguardando'}</span>
+        <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
         <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
-        ${paga ? '' : `<button type="button" class="botao-icone estoque-venda-excluir" aria-label="Apagar Venda" title="Apagar Venda">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        </button>`}
+        ${aguardando ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : ''}
       </li>`;
   }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
   estoqueVendasDoDia = data;
 }
 let estoqueVendasDoDia = [];
+const ESTOQUE_SITUACOES = { aguardando: 'Aguardando', paga: 'Paga', cancelada: 'Cancelada' };
 
-// Apagar venda que ainda aguarda pagamento (desistência): sem pergunta, com Desfazer que recoloca venda e itens.
-estoqueListaVendasElemento.addEventListener('click', async (evento) => {
-  const botao = evento.target.closest('.estoque-venda-excluir');
-  if (!botao) return;
-  const venda = estoqueVendasDoDia.find((cada) => cada.id === botao.closest('[data-id]').dataset.id);
-  if (!venda) return;
-  botao.disabled = true;
-  const { error } = await supabase.from(VENDAS_BALCAO_TABELA).delete().eq('id', venda.id);
+// Cancela a venda que ainda aguarda pagamento (desistência): fica na lista como Cancelada, sem pergunta,
+// com Desfazer que volta a Aguardando. Venda paga não se cancela pelo app.
+async function cancelarVendaBalcao(id) {
+  const { error } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: 'cancelada' }).eq('id', id).eq('situacao', 'aguardando');
   if (error) {
-    botao.disabled = false;
-    mostrarAvisoErro('Não Foi Possível Apagar');
+    mostrarAvisoErro('Não Foi Possível Cancelar');
     return;
   }
+  if (estoquePixVendaAberta === id) estoquePixJanela.close();
   carregarVendasBalcao();
-  mostrarAviso('Venda Apagada', {
+  mostrarAviso('Venda Cancelada', {
     desfazer: async () => {
-      const { vendas_balcao_itens: itens, ...linha } = venda;
-      const { error: erroVenda } = await supabase.from(VENDAS_BALCAO_TABELA).insert(linha);
-      const { error: erroItens } = erroVenda ? { error: erroVenda } : await supabase.from(VENDAS_BALCAO_ITENS_TABELA).insert(itens.map((item) => ({ ...item, venda_id: venda.id })));
-      if (erroItens) mostrarAvisoErro('Não Foi Possível Desfazer');
+      const { error: erroDesfazer } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: 'aguardando' }).eq('id', id).eq('situacao', 'cancelada');
+      if (erroDesfazer) mostrarAvisoErro('Não Foi Possível Desfazer');
       carregarVendasBalcao();
     },
   });
+}
+
+estoqueListaVendasElemento.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('.estoque-venda-cancelar');
+  if (!botao) return;
+  botao.disabled = true;
+  cancelarVendaBalcao(botao.closest('[data-id]').dataset.id);
 });
 
 exibirCarrinho();
+
+// ----- Pix do balcão: QR estático com valor e conferência pelo extrato -----
+// O QR segue o padrão BR Code do Banco Central (Pix Copia e Cola): chave CNPJ da loja e valor fixo,
+// sem a integração de link da InfinitePay. A conferência casa a venda com um Pix recebido de mesmo
+// valor feito entre 2 min antes e 60 min depois da venda (cada Pix paga uma venda só; a mais antiga
+// primeiro). Roda junto com a leitura do extrato de sempre (a cada ~5 min); Conferir força a
+// leitura e Recebi marca na mão.
+const PIX_BALCAO_CHAVE = '47154673000160';
+const PIX_BALCAO_NOME = 'AMMI STORE';
+const PIX_BALCAO_CIDADE = 'SAO PAULO';
+const PIX_BALCAO_ANTES_MS = 2 * 60 * 1000;
+const PIX_BALCAO_DEPOIS_MS = 60 * 60 * 1000;
+// Gerador de QR carregado só quando o QR abre (se o CDN falhar, o resto do app segue normal).
+const QR_GERADOR_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs';
+const estoquePixJanela = document.getElementById('estoque-pix-janela');
+let estoquePixVendaAberta = null;
+
+// Campo do BR Code: id, tamanho com 2 dígitos e valor.
+function pixCampo(id, valor) {
+  return `${id}${String(valor.length).padStart(2, '0')}${valor}`;
+}
+
+// CRC16-CCITT (polinômio 0x1021, início 0xFFFF), o dígito verificador do fim do BR Code.
+function pixCrc16(texto) {
+  let crc = 0xFFFF;
+  for (let indice = 0; indice < texto.length; indice += 1) {
+    crc ^= texto.charCodeAt(indice) << 8;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+// Texto do Pix Copia e Cola (o mesmo que vai no QR) para receber `valor` reais na chave da loja.
+function pixCopiaECola({ chave, nome, cidade, valor }) {
+  const limpar = (texto, maximo) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, maximo);
+  const corpo = pixCampo('00', '01')
+    + pixCampo('26', pixCampo('00', 'br.gov.bcb.pix') + pixCampo('01', chave))
+    + pixCampo('52', '0000')
+    + pixCampo('53', '986')
+    + pixCampo('54', Number(valor).toFixed(2))
+    + pixCampo('58', 'BR')
+    + pixCampo('59', limpar(nome, 25))
+    + pixCampo('60', limpar(cidade, 15))
+    + pixCampo('62', pixCampo('05', '***'))
+    + '6304';
+  return corpo + pixCrc16(corpo);
+}
+
+// Casa vendas Pix aguardando com Pix recebidos: mesmo valor em centavos, dentro da janela da venda,
+// cada Pix uma vez só (os de `usados`, 'pix:<id>', já pagaram outra venda). Devolve [{ vendaId, pixId, pagaEm }].
+function casarPixDoBalcao(vendas, recebidos, usados) {
+  const tomados = new Set(usados);
+  const porData = (campo) => (a, b) => Date.parse(a[campo]) - Date.parse(b[campo]);
+  const livres = [...recebidos].sort(porData('data_hora'));
+  return [...vendas].sort(porData('criada_em')).flatMap((venda) => {
+    const criada = Date.parse(venda.criada_em);
+    const pix = livres.find((cada) => !tomados.has(`pix:${cada.id}`)
+      && Math.round(cada.valor * 100) === Math.round(Number(venda.total) * 100)
+      && Date.parse(cada.data_hora) >= criada - PIX_BALCAO_ANTES_MS
+      && Date.parse(cada.data_hora) <= criada + PIX_BALCAO_DEPOIS_MS);
+    if (!pix) return [];
+    tomados.add(`pix:${pix.id}`);
+    return [{ vendaId: venda.id, pixId: pix.id, pagaEm: pix.data_hora }];
+  });
+}
+
+// Marca como pagas as vendas Pix do balcão que casaram com o extrato. Devolve quantas mudaram.
+async function conferirPixDoBalcao(recebidos) {
+  if (!recebidos?.length) return 0;
+  const desde = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  const [{ data: vendas, error }, { data: usados, error: erroUsados }] = await Promise.all([
+    supabase.from(VENDAS_BALCAO_TABELA).select('id, criada_em, total').eq('forma', 'pix').eq('situacao', 'aguardando').gte('criada_em', desde),
+    supabase.from(VENDAS_BALCAO_TABELA).select('infinitepay_venda_id').like('infinitepay_venda_id', 'pix:%').gte('criada_em', desde),
+  ]);
+  if (error || erroUsados || !vendas.length) return 0;
+  let pagas = 0;
+  for (const par of casarPixDoBalcao(vendas, recebidos, usados.map((linha) => linha.infinitepay_venda_id))) {
+    const { error: erroPagar } = await supabase.from(VENDAS_BALCAO_TABELA)
+      .update({ situacao: 'paga', paga_em: par.pagaEm, infinitepay_venda_id: `pix:${par.pixId}` })
+      .eq('id', par.vendaId).eq('situacao', 'aguardando');
+    if (erroPagar) continue;
+    pagas += 1;
+    if (estoquePixVendaAberta === par.vendaId) avisarPixRecebido();
+  }
+  return pagas;
+}
+
+// Fecha a janela do QR e comemora: o Pix da venda aberta caiu.
+function avisarPixRecebido() {
+  estoquePixJanela.close();
+  mostrarAviso('Pix Recebido');
+  soltarConfete('--sucesso');
+}
+
+// Abre a janela do QR para a venda ({ id, total }).
+async function abrirPixDaVenda(venda) {
+  estoquePixVendaAberta = venda.id;
+  const texto = pixCopiaECola({ chave: PIX_BALCAO_CHAVE, nome: PIX_BALCAO_NOME, cidade: PIX_BALCAO_CIDADE, valor: venda.total });
+  estoquePixJanela.dataset.copiaECola = texto;
+  document.getElementById('estoque-pix-valor').textContent = formatMoney(venda.total);
+  const qrElemento = document.getElementById('estoque-pix-qr');
+  qrElemento.textContent = 'Gerando QR…';
+  if (!estoquePixJanela.open) estoquePixJanela.showModal();
+  try {
+    const { default: qrcode } = await import(QR_GERADOR_URL);
+    const qr = qrcode(0, 'M');
+    qr.addData(texto);
+    qr.make();
+    qrElemento.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  } catch (erro) {
+    console.warn('QR do Pix:', erro);
+    qrElemento.textContent = 'QR Indisponível, Use O Copia E Cola';
+  }
+}
+
+estoquePixJanela.addEventListener('close', () => { estoquePixVendaAberta = null; });
+document.getElementById('estoque-pix-fechar').addEventListener('click', () => estoquePixJanela.close());
+
+document.getElementById('estoque-pix-copiar').addEventListener('click', async (evento) => {
+  const botao = evento.currentTarget;
+  try {
+    await navigator.clipboard.writeText(estoquePixJanela.dataset.copiaECola || '');
+    botao.textContent = 'Copiado';
+    setTimeout(() => { botao.textContent = 'Copiar Pix Copia E Cola'; }, 2000);
+  } catch {
+    mostrarAvisoErro('Não Foi Possível Copiar');
+  }
+});
+
+// Cancelar na janela do QR: o cliente desistiu da venda aberta.
+document.getElementById('estoque-pix-cancelar').addEventListener('click', () => {
+  if (estoquePixVendaAberta) cancelarVendaBalcao(estoquePixVendaAberta);
+});
+
+// Conferir: aperta o mesmo Atualizar do topo (lê o extrato respeitando as regras da InfinitePay).
+document.getElementById('estoque-pix-conferir').addEventListener('click', () => {
+  document.querySelector('.infinitepay-atualizar-botao:not(:disabled)')?.click();
+});
+
+// Recebi: marca a venda aberta como paga na mão (sem Pix do extrato ligado a ela).
+document.getElementById('estoque-pix-recebi').addEventListener('click', async () => {
+  const id = estoquePixVendaAberta;
+  if (!id) return;
+  const { error } = await supabase.from(VENDAS_BALCAO_TABELA)
+    .update({ situacao: 'paga', paga_em: new Date().toISOString() })
+    .eq('id', id).eq('situacao', 'aguardando');
+  if (error) {
+    mostrarAvisoErro('Não Foi Possível Salvar');
+    return;
+  }
+  avisarPixRecebido();
+  carregarVendasBalcao();
+});
+
+// Tocar numa venda Pix que aguarda reabre o QR dela.
+estoqueListaVendasElemento.addEventListener('click', (evento) => {
+  if (evento.target.closest('.estoque-venda-cancelar')) return;
+  const item = evento.target.closest('.estoque-venda-abre-pix');
+  const venda = item && estoqueVendasDoDia.find((cada) => cada.id === item.dataset.id);
+  if (venda) abrirPixDaVenda(venda);
+});
 
 // ===================== INFINITEPAY =====================
 // Saldo da conta InfinitePay, buscado pela Edge Function infinitepay-saldo.
@@ -6948,6 +7114,29 @@ function executarTestes() {
     igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
     igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
+  });
+  teste('Estoque — Pix Copia E Cola no padrão BR Code (CRC16 e campos)', () => {
+    igual(pixCrc16('123456789'), '29B1');
+    const texto = pixCopiaECola({ chave: '47154673000160', nome: 'Ammi Store', cidade: 'São Paulo', valor: 23.5 });
+    igual(texto.startsWith('000201'), true);
+    igual(texto.includes('0014br.gov.bcb.pix011447154673000160'), true);
+    igual(texto.includes('540523.50'), true);
+    igual(texto.includes('5910AMMI STORE6009SAO PAULO'), true);
+    igual(pixCrc16(texto.slice(0, -4)), texto.slice(-4));
+  });
+  teste('Estoque — Pix do extrato paga a venda de mesmo valor na janela, um Pix por venda, a mais antiga primeiro', () => {
+    const vendas = [
+      { id: 'b', criada_em: '2026-12-12T17:10:00-03:00', total: '10.00' },
+      { id: 'a', criada_em: '2026-12-12T17:00:00-03:00', total: 10 },
+      { id: 'c', criada_em: '2026-12-12T15:00:00-03:00', total: 5 },
+    ];
+    const recebidos = [
+      { id: 2, valor: 10, data_hora: '2026-12-12T20:12:00Z' },
+      { id: 1, valor: 10, data_hora: '2026-12-12T20:01:00Z' },
+      { id: 3, valor: 5, data_hora: '2026-12-12T20:00:00Z' },
+    ];
+    igualJson(casarPixDoBalcao(vendas, recebidos, []).map((par) => [par.vendaId, par.pixId]), [['a', 1], ['b', 2]]);
+    igualJson(casarPixDoBalcao(vendas, recebidos, ['pix:1']).map((par) => [par.vendaId, par.pixId]), [['a', 2]]);
   });
   teste('Estoque — carrinho soma o mesmo produto, − até zero tira o item e o total fecha em centavos', () => {
     const copo = { chave: '1:10', produtoId: 1, variacaoId: 10, nome: 'Copo', preco: 10.1 };
