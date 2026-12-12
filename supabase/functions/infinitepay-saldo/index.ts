@@ -973,10 +973,9 @@ async function buscarVendasCartao() {
 // Itens das vendas do PDV da InfinitePay (com order_id): lê o detalhe de até PEDIDOS_POR_RODADA vendas
 // novas das últimas 24 h, uma única vez cada, e atualiza o espelho ip_produtos dos produtos vendidos
 // (o PDV já baixou o estoque lá). O painel mostra os itens a partir de `pdv_order.items` do detalhe da
-// venda (código do painel, HAR de 12/12); cada item tem description, quantity, sold_price (centavos),
-// product { id } e variation { id }. SUPOSIÇÃO: o detalhe de venda do PDV vem de
-// /v1/orders/banking/<id da venda> (visto só numa venda Pix, com pdv_order null) ou de
-// /v1/orders/<order_id> (rota que existe no código do painel); a resposta real ainda não foi vista.
+// venda. Confirmado no 2º HAR do Victor (12/12): GET /v1/orders/<order_id> devolve o pedido com
+// items[{ description, quantity, sold_price (centavos), product { id, name }, variation { id } }]
+// (e order_items com product_id/variation_id).
 const PEDIDOS_POR_RODADA = 3;
 const VENDAS_DETALHE_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders';
 async function lerItensDosPedidos() {
@@ -986,7 +985,7 @@ async function lerItensDosPedidos() {
   if (error || !pendentes?.length) return;
   for (const venda of pendentes) {
     let corpo: any = null;
-    for (const url of [`${VENDAS_DETALHE_URL}/banking/${venda.id}`, `${VENDAS_DETALHE_URL}/${venda.dados.order_id}`]) {
+    for (const url of [`${VENDAS_DETALHE_URL}/${venda.dados.order_id}`]) {
       const leitura = await buscarComSessao(url);
       if (leitura.corpo) {
         corpo = leitura.corpo;
