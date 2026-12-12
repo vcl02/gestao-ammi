@@ -5652,9 +5652,11 @@ async function conferirCartaoDoBalcao() {
   const aguardando = await vendasDoBalcaoAguardando('cartao');
   if (!aguardando?.vendas.length) return 0;
   const desde = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase.from('ip_vendas').select('id, valor, data_hora, tipo, status').gte('data_hora', desde);
+  const { data, error } = await supabase.from('ip_vendas').select('id, valor, data_hora, tipo, status, pedido:dados->>order_id').gte('data_hora', desde);
   if (error) return 0;
-  const doCartao = data.filter((venda) => venda.tipo !== 'money' && venda.status === 'approved' && Number(venda.valor) > 0)
+  // Venda com pedido (order_id) foi feita no PDV da InfinitePay com os produtos escolhidos lá, que já
+  // baixou o estoque: nunca paga um carrinho do app (seria baixa dupla). Só a digitada na maquininha casa.
+  const doCartao = data.filter((venda) => !venda.pedido && venda.tipo !== 'money' && venda.status === 'approved' && Number(venda.valor) > 0)
     .map((venda) => ({ id: venda.id, valor: Number(venda.valor), data_hora: venda.data_hora }));
   return conferirVendasDoBalcao('cartao', doCartao, aguardando);
 }

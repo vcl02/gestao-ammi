@@ -1874,7 +1874,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   incluído, com a venda inteira em `dados`). O app lê só a tabela e casa as
   vendas no cartão Aguardando pela mesma regra do Pix: valor bruto igual, entre
   2 min antes e 60 min depois, uma venda da maquininha para cada venda do
-  balcão (`infinitepay_venda_id` = `cartao:<id>`). Dinheiro do PDV fica de fora.
+  balcão (`infinitepay_venda_id` = `cartao:<id>`). Dinheiro do PDV fica de fora,
+  e também **toda venda com pedido** (`order_id`): foi feita no PDV da
+  InfinitePay com os produtos escolhidos lá, que já baixou o estoque, então
+  casar com um carrinho do app daria baixa dupla. Só a venda digitada na
+  maquininha (sem pedido) casa.
 - Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.
 
 - Um Pix de cliente do Fiado que casar com uma venda do balcão também aparece
