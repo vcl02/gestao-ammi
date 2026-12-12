@@ -6551,8 +6551,8 @@ function executarTestes() {
     });
   });
 
-  teste('Interface — as quatro telas usam ícone para voltar ao início', () => {
-    igual(document.querySelectorAll('button.botao-inicio[data-nav="home"] img.botao-inicio-logo').length, 4);
+  teste('Interface — as cinco telas usam ícone para voltar ao início', () => {
+    igual(document.querySelectorAll('button.botao-inicio[data-nav="home"] img.botao-inicio-logo').length, 5);
   });
   teste('Interface — card do Caixa possui os dois saldos, com o Total em destaque', () => {
     igual(Boolean(document.getElementById('caixa-casa-saldo-apos-aluguel') && document.getElementById('caixa-casa-saldo-total')), true);
@@ -6583,9 +6583,9 @@ function executarTestes() {
     igual(textoPessoasDevendoFiado([10, 0, -5]), '1 Devedor');
     igual(textoPessoasDevendoFiado([10, 2.5, 0]), '2 Devedores');
   });
-  teste('Interface — painéis e menu na ordem Fiado, Caixa Casa, Contas e Salário', () => {
+  teste('Interface — painéis na ordem Fiado, Caixa Casa, Contas, Salário e Estoque; menu sem Estoque', () => {
     const ordem = ['fiado', 'caixa-casa', 'contas-pagar', 'salario'];
-    igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), ordem);
+    igualJson([...document.querySelectorAll('#grade-desktop > .painel')].map((painel) => painel.id.replace('view-', '')), [...ordem, 'estoque']);
     igualJson([...document.querySelectorAll('.menu .menu-opcao')].map((botao) => botao.dataset.nav), ordem);
   });
   teste('Salário — Pix marcado Não Venda no Fiado sai das vendas do dia', () => {
