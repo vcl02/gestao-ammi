@@ -798,6 +798,15 @@
           <button type="button" data-forma="gratis" aria-pressed="false">De Graça</button>
         </div>
         <!-- Fiado: cliente com as mesmas sugestões do Fiado; a venda vira dívida dela e baixa o estoque -->
+        <!-- Dinheiro: quanto o cliente entregou e o troco (só conta, nada é gravado) -->
+        <div id="estoque-troco-linha" class="estoque-carrinho-desconto-linha" hidden>
+          <label for="estoque-recebido">Recebido</label>
+          <input type="text" id="estoque-recebido" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        </div>
+        <div id="estoque-troco-total" class="estoque-carrinho-total-linha estoque-troco" hidden>
+          <span>Troco</span>
+          <strong id="estoque-troco-valor">R$ 0,00</strong>
+        </div>
         <input type="text" id="estoque-fiado-pessoa" class="estoque-fiado-pessoa" list="fiado-pessoas-datalist" placeholder="Cliente" autocomplete="off" aria-label="Cliente Do Fiado" hidden>
         <p id="estoque-pix-obs" class="estoque-pix-obs">Finalize O Pix Com O Cliente Já Com A Câmera Aberta</p>
         <button type="submit" id="estoque-carrinho-finalizar" disabled>Finalizar Venda</button>
