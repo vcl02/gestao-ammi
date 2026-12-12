@@ -1764,7 +1764,9 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   finalizar, para não sumir ao recarregar.
 - **Desconto** (R$, opcional) abaixo dos itens: o Total mostrado já vem com
   desconto e é o que o QR do Pix cobra e o que se espera da maquininha. Não
-  deixa finalizar se sobrar menos de R$ 0,01. O desconto fica gravado na venda
+  deixa finalizar se o desconto passar do total. Desconto do valor todo
+  (**venda zerada**) nasce Paga em qualquer forma, sem QR: só baixa o estoque.
+  O desconto fica gravado na venda
   (`desconto`); os itens guardam o preço cheio. Limpa ao finalizar.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
   (produto, variação, nome e preço do catálogo naquele momento, quantidade).
@@ -1772,9 +1774,10 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
   Salário ou nas Vendas (essas continuam vindo da maquininha).
 - Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
-  Venda Aguardando tem **Cancelar**: vira Cancelada (fica na lista apagada e com
-  o total riscado), sem pergunta, com Desfazer que volta a Aguardando. Venda Paga
-  não se cancela pelo app. Nenhuma venda é apagada pelo app.
+  Venda Aguardando ou Paga tem **Cancelar**: vira Cancelada (fica na lista
+  apagada e com o total riscado), sem pergunta, com Desfazer que volta à
+  situação de antes. Venda Paga já baixada devolve as unidades ao estoque (ver
+  Baixa de estoque). Nenhuma venda é apagada pelo app.
 
 ### Pix do balcão
 
@@ -1792,7 +1795,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   cada Pix paga uma venda só (`infinitepay_venda_id` = `pix:<id do extrato>`).
   Com a janela daquela venda aberta, ela fecha com "Pix Recebido" e confete.
 - Com a janela do QR aberta, o app lê o extrato 5 s depois de abrir e depois a
-  cada 7 s (até 20 vezes, ~2,5 min; uma chamada por vez, nunca na pausa por 429)
+  cada 7 s (até 5 vezes, ~35 s; uma chamada por vez, nunca na pausa por 429)
   para a venda virar Paga sozinha logo que o Pix cai. Por isso, com Pix
   escolhido, o carrinho avisa "Finalize O Pix Com O Cliente Já Com A Câmera
   Aberta".
@@ -1803,7 +1806,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   e Recebi (marca paga na mão, sem Pix ligado).
 ### Baixa de estoque na InfinitePay
 
-- É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`).
+- É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`,
+  que também faz a devolução).
 - Toda venda do balcão **paga** criada a partir de 12/12/2026 17:30 baixa
   estoque: dinheiro ao finalizar, Recebi, Pix ou cartão casados. Também roda na
   rodada do extrato (~5 min), para pegar o que ficou para trás.
@@ -1818,6 +1822,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Falha passageira (sessão, limite 429, bloqueio) tenta de novo sozinha depois.
   Outra falha grava `estoque_erro`, mostra "Baixa Falhou" e só tenta de novo com
   **Tentar De Novo**.
+- **Devolução:** venda Cancelada depois de baixada soma as unidades de volta
+  pelo mesmo GET + PUT (migration 044, `vendas_balcao.estoque_devolvido_em`
+  reservado antes do PUT e solto se falhar). O app só pede 8 s depois do
+  Cancelar (passado o Desfazer); a rodada de ~5 min pega o resto. Na lista:
+  Devolução Pendente, Estoque Devolvido ou Devolução Falhou.
 - Na lista de vendas, ao lado da hora: Estoque Baixado, Baixa Pendente ou Baixa
   Falhou. A quantidade na lista de produtos cai na hora, sem reler o catálogo.
 

@@ -23,7 +23,8 @@
 // (sugestões de nome no Fiado).
 // A ação 'produtos' lê o catálogo de produtos da InfinitePay (só leitura) para a tela Estoque.
 // A ação 'baixar_estoque' é a única que grava na InfinitePay: regrava os produtos das vendas pagas
-// do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas).
+// do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas) e devolve a quantidade das
+// vendas canceladas depois de baixadas (ver devolverEstoqueDasVendas).
 //
 // Corpo aceito (POST):
 //   { acao: 'saldo' }
@@ -1111,7 +1112,6 @@ async function baixarEstoqueDasVendas() {
     .eq('situacao', 'paga').is('estoque_baixado_em', null).is('estoque_erro', null).gte('criada_em', BAIXA_ESTOQUE_DESDE)
     .order('criada_em');
   if (error) return { estado: 'erro' };
-  if (!vendas?.length) return { estado: 'ok', baixados: [] };
 
   let write: WriteToken | null = null;
   const obterWrite = async (): Promise<WriteToken | string> => {
@@ -1122,7 +1122,7 @@ async function baixarEstoqueDasVendas() {
     return write;
   };
   const baixados: { produto_id: number; variacao_id: number | null; quantidade: number }[] = [];
-  for (const venda of vendas) {
+  for (const venda of vendas ?? []) {
     const pendentes = (venda.vendas_balcao_itens ?? []).filter((item: any) => !item.estoque_baixado_em);
     let motivo: string | null = null;
     // Um PUT por produto (soma as variações do mesmo produto).
@@ -1152,6 +1152,46 @@ async function baixarEstoqueDasVendas() {
     if (!motivo) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_baixado_em: new Date().toISOString() }).eq('id', venda.id);
     else if (!BAIXA_FALHAS_PASSAGEIRAS.includes(motivo)) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_erro: motivo }).eq('id', venda.id);
     if (motivo) return { estado: BAIXA_FALHAS_PASSAGEIRAS.includes(motivo) ? motivo : 'ok', baixados, falha: motivo };
+  }
+  return await devolverEstoqueDasVendas(obterWrite, baixados);
+}
+
+// Devolve ao estoque as vendas canceladas depois de baixadas (Cancelar numa venda paga): mesmo PUT da
+// baixa com a quantidade somada de volta. A venda é reservada por estoque_devolvido_em antes do PUT e
+// volta a vazio se ele falhar. Os devolvidos entram em `baixados` com quantidade negativa.
+async function devolverEstoqueDasVendas(obterWrite: () => Promise<WriteToken | string>, baixados: { produto_id: number; variacao_id: number | null; quantidade: number }[]) {
+  const { data: vendas, error } = await admin.from(TABELA_VENDAS_BALCAO)
+    .select('id, vendas_balcao_itens(produto_id, variacao_id, quantidade)')
+    .eq('situacao', 'cancelada').not('estoque_baixado_em', 'is', null).is('estoque_devolvido_em', null).is('estoque_erro', null)
+    .gte('criada_em', BAIXA_ESTOQUE_DESDE).order('criada_em');
+  if (error) return { estado: 'erro', baixados };
+  for (const venda of vendas ?? []) {
+    const { data: reservada } = await admin.from(TABELA_VENDAS_BALCAO)
+      .update({ estoque_devolvido_em: new Date().toISOString() })
+      .eq('id', venda.id).is('estoque_devolvido_em', null).select('id');
+    if (!reservada?.length) continue;
+    const porProduto = new Map<number, Record<string, number>>();
+    (venda.vendas_balcao_itens ?? []).forEach((item: any) => {
+      const devolvidas = porProduto.get(item.produto_id) ?? {};
+      // Quantidade negativa: a baixa "tira" -N, ou seja, soma N.
+      devolvidas[String(item.variacao_id)] = (devolvidas[String(item.variacao_id)] ?? 0) - item.quantidade;
+      porProduto.set(item.produto_id, devolvidas);
+    });
+    let motivo: string | null = null;
+    const feitos: typeof baixados = [];
+    for (const [produtoId, devolvidas] of porProduto) {
+      motivo = await baixarProduto(produtoId, devolvidas, obterWrite);
+      if (motivo) break;
+      Object.entries(devolvidas).forEach(([variacao, quantidade]) => feitos.push({ produto_id: produtoId, variacao_id: variacao === 'null' ? null : Number(variacao), quantidade }));
+    }
+    // SUPOSIÇÃO aceitável: com 1 produto por venda (o caso comum) a falha não deixa devolução pela metade.
+    if (motivo) {
+      if (!feitos.length) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_devolvido_em: null }).eq('id', venda.id);
+      if (!BAIXA_FALHAS_PASSAGEIRAS.includes(motivo) || feitos.length) await admin.from(TABELA_VENDAS_BALCAO).update({ estoque_erro: motivo }).eq('id', venda.id);
+      baixados.push(...feitos);
+      return { estado: BAIXA_FALHAS_PASSAGEIRAS.includes(motivo) ? motivo : 'ok', baixados, falha: motivo };
+    }
+    baixados.push(...feitos);
   }
   return { estado: 'ok', baixados };
 }

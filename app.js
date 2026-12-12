@@ -5153,7 +5153,7 @@ function estoqueCarrinhoTotal(carrinho) {
 function estoqueTotalComDesconto(subtotal, desconto) {
   const valor = Number.isFinite(desconto) && desconto > 0 ? desconto : 0;
   const total = round2(subtotal - valor);
-  return total >= 0.01 ? total : null;
+  return total >= 0 ? total : null;
 }
 
 // Desconto digitado no carrinho, em reais (0 se vazio).
@@ -5229,10 +5229,11 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   if (!estoqueCarrinho.length) return;
   estoqueCarrinhoErroElemento.hidden = true;
   estoqueCarrinhoFinalizarBotao.disabled = true;
-  const paga = estoqueFormaEscolhida === 'dinheiro';
   const subtotal = estoqueCarrinhoTotal(estoqueCarrinho);
   const total = estoqueTotalComDesconto(subtotal, estoqueDescontoDigitado());
   if (total === null) return;
+  // Venda zerada (desconto do valor todo) nasce paga em qualquer forma: só baixa o estoque.
+  const paga = estoqueFormaEscolhida === 'dinheiro' || total === 0;
   const { data: venda, error } = await supabase.from(VENDAS_BALCAO_TABELA).insert({
     forma: estoqueFormaEscolhida,
     total,
@@ -5256,7 +5257,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   estoqueTrocarCarrinho([]);
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
-  if (estoqueFormaEscolhida === 'pix') abrirPixDaVenda({ id: venda.id, total });
+  if (estoqueFormaEscolhida === 'pix' && !paga) abrirPixDaVenda({ id: venda.id, total });
   if (paga) baixarEstoqueDoBalcao();
 });
 
@@ -5264,7 +5265,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
 async function carregarVendasBalcao() {
   if (modoTestes) return;
   const { data, error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .select('id, criada_em, forma, total, situacao, paga_em, estoque_baixado_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .select('id, criada_em, forma, total, situacao, paga_em, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
     .gte('criada_em', `${hojeISO()}T00:00:00-03:00`)
     .order('criada_em', { ascending: false });
   if (error) {
@@ -5286,7 +5287,7 @@ async function carregarVendasBalcao() {
         <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
         <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
         ${aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : ''}
-        ${aguardando ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : ''}
+        ${aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : ''}
       </li>`;
   }).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
   estoqueVendasDoDia = data;
@@ -5304,6 +5305,8 @@ let estoqueBaixando = false;
 
 // Situação da baixa, ao lado da hora na lista de vendas (só para venda paga que entra na baixa).
 function estoqueTextoDaBaixa(venda) {
+  if (venda.estoque_devolvido_em) return venda.estoque_erro ? ' · Devolução Falhou' : ' · Estoque Devolvido';
+  if (venda.situacao === 'cancelada' && venda.estoque_baixado_em) return venda.estoque_erro ? ' · Devolução Falhou' : ' · Devolução Pendente';
   if (venda.estoque_baixado_em) return ' · Estoque Baixado';
   if (venda.estoque_erro) return ' · Baixa Falhou';
   if (venda.situacao === 'paga' && Date.parse(venda.criada_em) >= Date.parse(BAIXA_ESTOQUE_DESDE)) return ' · Baixa Pendente';
@@ -5333,19 +5336,23 @@ async function baixarEstoqueDoBalcao() {
   if (resposta?.falha) mostrarAvisoErro('Baixa De Estoque Falhou');
 }
 
-// Cancela a venda que ainda aguarda pagamento (desistência): fica na lista como Cancelada, sem pergunta,
-// com Desfazer que volta a Aguardando. Venda paga não se cancela pelo app.
+// Cancela a venda (desistência ou devolução): fica na lista como Cancelada, sem pergunta, com Desfazer
+// que volta à situação de antes. Venda paga já baixada devolve as unidades ao estoque da InfinitePay,
+// mas só depois do prazo do Desfazer (ESTOQUE_DEVOLVER_APOS_MS), para um toque errado não gravar lá.
+const ESTOQUE_DEVOLVER_APOS_MS = 8 * 1000;
 async function cancelarVendaBalcao(id) {
-  const { error } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: 'cancelada' }).eq('id', id).eq('situacao', 'aguardando');
+  const anterior = estoqueVendasDoDia.find((venda) => venda.id === id)?.situacao ?? 'aguardando';
+  const { error } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: 'cancelada' }).eq('id', id).eq('situacao', anterior);
   if (error) {
     mostrarAvisoErro('Não Foi Possível Cancelar');
     return;
   }
   if (estoquePixVendaAberta === id) estoquePixJanela.close();
   carregarVendasBalcao();
+  if (anterior === 'paga') setTimeout(baixarEstoqueDoBalcao, ESTOQUE_DEVOLVER_APOS_MS);
   mostrarAviso('Venda Cancelada', {
     desfazer: async () => {
-      const { error: erroDesfazer } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: 'aguardando' }).eq('id', id).eq('situacao', 'cancelada');
+      const { error: erroDesfazer } = await supabase.from(VENDAS_BALCAO_TABELA).update({ situacao: anterior }).eq('id', id).eq('situacao', 'cancelada');
       if (erroDesfazer) mostrarAvisoErro('Não Foi Possível Desfazer');
       carregarVendasBalcao();
     },
@@ -5527,13 +5534,13 @@ estoquePixJanela.addEventListener('close', () => {
   clearTimeout(estoquePixVigia);
 });
 
-// Com o QR aberto, lê o extrato 5 s depois de abrir e depois a cada 7 s (até 20 vezes, ~2,5 min),
+// Com o QR aberto, lê o extrato 5 s depois de abrir e depois a cada 7 s (até 5 vezes, ~35 s),
 // uma chamada por vez e nunca na pausa por 429. Por isso o Pix só deve ser finalizado com o cliente
 // já com a câmera aberta. "Já Pagou" recomeça a contagem na hora (para o dia em que a vigia não
 // começar sozinha).
 const PIX_VIGIA_INICIO_MS = 5 * 1000;
 const PIX_VIGIA_INTERVALO_MS = 7 * 1000;
-const PIX_VIGIA_MAXIMO = 20;
+const PIX_VIGIA_MAXIMO = 5;
 let estoquePixVigia = null;
 let estoquePixConferindo = false;
 
@@ -7360,7 +7367,8 @@ function executarTestes() {
     igual(estoqueCarrinhoTotal([]), 0);
     // Desconto: o total cai, mas nunca abaixo de R$ 0,01.
     igual(estoqueTotalComDesconto(11, 10.99), 0.01);
-    igual(estoqueTotalComDesconto(11, 11), null);
+    igual(estoqueTotalComDesconto(11, 11), 0);
+    igual(estoqueTotalComDesconto(11, 11.5), null);
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
