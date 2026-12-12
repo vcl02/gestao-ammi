@@ -5070,6 +5070,14 @@ textarea {
   color: var(--perigo);
 }
 
+.estoque-atualizado {
+  display: block;
+  margin-top: 4px;
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  text-align: center;
+}
+
 .estoque-fiado-pessoa[hidden] {
   display: none;
 }

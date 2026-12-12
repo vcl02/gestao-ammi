@@ -1736,9 +1736,16 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - A Edge Function (ação `produtos`) lê `/v1/products` com os mesmos parâmetros
   do painel da InfinitePay, de 20 em 20 por `offset`, até vir uma página com
   menos de 20 (trava em 100 páginas). Chamadas uma por vez, como as demais.
-- O app lê ao abrir a tela, no máximo a cada 5 minutos e nunca durante a pausa
-  por 429. O Atualizar, com a tela Estoque aberta, lê de novo na hora. A lista
-  fica só na memória da aba.
+- **Espelho `ip_produtos`** (migration 047, uma linha por variação): a tela
+  Vendas lê **só dessa tabela**. A Edge Function grava nela: releitura completa
+  do catálogo no máximo a cada **2 h** (o app pede ao abrir a tela, no máximo a
+  cada 5 min e nunca na pausa por 429; abaixo de 2 h ela responde sem chamar a
+  InfinitePay) ou na hora com o Atualizar da tela Vendas. Só apaga do espelho o
+  que sumiu numa releitura completa; qualquer recusa deixa o espelho como
+  estava. Cada baixa ou devolução de estoque regrava a linha do produto logo
+  depois do PUT dar certo. Embaixo do resumo: "Atualizado Há X Min" (última
+  releitura completa). Mudança feita no painel ou no PDV da InfinitePay aparece
+  em até 2 h (ou no Atualizar). Só com o app aberto (decisão do Victor, 12/12).
 - Uma linha por variação, em ordem alfabética. O nome da variação só aparece
   (após "·") quando difere do nome do produto. Embaixo, SKU e código de barras.
 - Quantidade em pílula ("12 Un"); vermelha quando o produto controla estoque e

@@ -5083,19 +5083,70 @@ function exibirEstoque() {
 // Lê o catálogo pela Edge Function. Sem forcar, respeita o intervalo de 5 min e a pausa por 429.
 async function carregarEstoque(forcar = false) {
   if (estoqueCarregando || modoTestes) return;
-  if (!forcar && (Date.now() < infinitepayPausaAteMs || !infinitepayPodeConsultar(estoqueUltimaLeituraMs, Date.now()))) return;
   estoqueCarregando = true;
-  estoqueUltimaLeituraMs = Date.now();
-  if (!estoqueLinhas.length) estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Carregando…</li>';
-  const resposta = await chamarInfinitepay({ acao: 'produtos' }).finally(() => { estoqueCarregando = false; });
-  if (resposta?.estado !== 'ok') {
-    if (!estoqueLinhas.length) {
+  try {
+    if (!estoqueLinhas.length) estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Carregando…</li>';
+    await lerEspelhoDeProdutos();
+    // Pede à Edge Function para atualizar o espelho (ela só relê a InfinitePay se passou de 2 h ou com forcar).
+    const podeConsultar = Date.now() >= infinitepayPausaAteMs && (forcar || infinitepayPodeConsultar(estoqueUltimaLeituraMs, Date.now()));
+    if (!podeConsultar) return;
+    estoqueUltimaLeituraMs = Date.now();
+    const resposta = await chamarInfinitepay({ acao: 'produtos', forcar });
+    if (resposta?.sincronizado_em) estoqueSincronizadoEm = resposta.sincronizado_em;
+    if (resposta?.releu) await lerEspelhoDeProdutos();
+    else exibirEstoqueAtualizado();
+    if (resposta?.estado !== 'ok' && !estoqueLinhas.length) {
       estoqueListaProdutosElemento.innerHTML = `<li class="estado-vazio">${ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Erro Ao Carregar Produtos'}</li>`;
+    } else if (resposta?.estado !== 'ok' && forcar) {
+      mostrarAvisoErro(ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Não Foi Possível Atualizar Os Produtos');
     }
+  } finally {
+    estoqueCarregando = false;
+  }
+}
+
+// Lê o espelho ip_produtos (de 1000 em 1000) e redesenha a lista.
+const ESTOQUE_ESPELHO_TABELA = 'ip_produtos';
+let estoqueSincronizadoEm = null;
+async function lerEspelhoDeProdutos() {
+  const linhas = [];
+  for (let inicio = 0; ; inicio += 1000) {
+    const { data, error } = await supabase.from(ESTOQUE_ESPELHO_TABELA).select('*').order('chave').range(inicio, inicio + 999);
+    if (error) return;
+    linhas.push(...data);
+    if (data.length < 1000) break;
+  }
+  if (!linhas.length) return;
+  estoqueLinhas = estoqueLinhasDosProdutos(estoqueProdutosDoEspelho(linhas));
+  exibirEstoque();
+  exibirEstoqueAtualizado();
+}
+
+// Linhas do espelho (uma por variação) de volta ao formato de produto com variações.
+function estoqueProdutosDoEspelho(linhas) {
+  const produtos = new Map();
+  linhas.forEach((linha) => {
+    if (!produtos.has(linha.produto_id)) produtos.set(linha.produto_id, { id: linha.produto_id, nome: linha.produto_nome, sku: linha.sku, variacoes: [] });
+    if (linha.variacao_id != null) {
+      produtos.get(linha.produto_id).variacoes.push({
+        id: linha.variacao_id, nome: linha.variacao_nome ?? '', preco: linha.preco == null ? null : Number(linha.preco),
+        preco_promocional: linha.preco_promocional == null ? null : Number(linha.preco_promocional),
+        quantidade: linha.quantidade == null ? null : Number(linha.quantidade), controla_estoque: linha.controla_estoque, codigo_barras: linha.codigo_barras,
+      });
+    }
+  });
+  return [...produtos.values()];
+}
+
+// "Atualizado Há X Min" embaixo do resumo: idade da última releitura completa do catálogo.
+function exibirEstoqueAtualizado() {
+  const elemento = document.getElementById('estoque-atualizado');
+  if (!estoqueSincronizadoEm) {
+    elemento.textContent = '';
     return;
   }
-  estoqueLinhas = estoqueLinhasDosProdutos(resposta.produtos ?? []);
-  exibirEstoque();
+  const minutos = Math.max(0, Math.round((Date.now() - Date.parse(estoqueSincronizadoEm)) / 60000));
+  elemento.textContent = minutos < 1 ? 'Atualizado Agora' : minutos < 60 ? `Atualizado Há ${minutos} Min` : `Atualizado Há ${Math.floor(minutos / 60)} H`;
 }
 
 estoqueBuscaCampo.addEventListener('input', exibirEstoque);
@@ -7415,6 +7466,9 @@ function executarTestes() {
     igual(estoqueTotalComDesconto(11, 10.99), 0.01);
     igual(estoqueTotalComDesconto(11, 11), 0);
     igual(estoqueTotalComDesconto(11, 11.5), null);
+    igualJson(estoqueProdutosDoEspelho([
+      { produto_id: 1, produto_nome: 'Sabão', sku: 'S', variacao_id: 10, variacao_nome: 'Sabão', preco: '5', preco_promocional: null, quantidade: '3', controla_estoque: true, codigo_barras: null },
+    ]), [{ id: 1, nome: 'Sabão', sku: 'S', variacoes: [{ id: 10, nome: 'Sabão', preco: 5, preco_promocional: null, quantidade: 3, controla_estoque: true, codigo_barras: null }] }]);
     igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });
