@@ -4924,22 +4924,59 @@ textarea {
   box-shadow: var(--sombra-pequena);
 }
 
-/* Vendas de hoje */
+/* Vendas de hoje: cada venda é um cartãozinho de duas linhas, itens e botões no pé */
 .estoque-venda {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--espaco-item);
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-medio);
+  background: var(--neutro-fundo);
 }
 
-.estoque-venda-info {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
+.estoque-venda-forma {
   font-size: var(--fonte-texto);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.estoque-venda-hora {
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+}
+
+.estoque-venda-com-erro {
+  border-color: var(--perigo-borda);
+}
+
+.estoque-venda-com-erro .estoque-venda-hora {
+  color: var(--perigo);
+}
+
+.estoque-venda-itens {
+  grid-column: 1 / -1;
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.estoque-venda-botoes {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .estoque-venda-situacao {
+  justify-self: end;
   padding: 2px 8px;
   border-radius: var(--raio-pilula);
   background: color-mix(in srgb, var(--alerta) 16%, transparent);
