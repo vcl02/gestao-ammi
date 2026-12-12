@@ -1845,6 +1845,16 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Na lista de vendas, ao lado da hora: Estoque Baixado, Baixa Pendente ou Baixa
   Falhou. A quantidade na lista de produtos cai na hora, sem reler o catálogo.
 
+### Espelho do extrato
+
+- A cada leitura do extrato (~5 min, app aberto) a Edge Function grava os 100
+  movimentos mais recentes em `ip_extrato` (migration 049, pelo id, com o
+  movimento inteiro em `dados`). Os usos do extrato (salário, Fiado, contas,
+  aluguel, Pix do balcão) continuam processando a mesma leitura no servidor.
+- Um pagamento da InfinitePay paga no máximo uma venda do balcão: índice único
+  em `vendas_balcao.infinitepay_venda_id` (migration 050), também com dois
+  aparelhos casando ao mesmo tempo.
+
 ### Cartão do balcão
 
 - Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
