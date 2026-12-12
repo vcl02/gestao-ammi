@@ -780,6 +780,11 @@
       <form id="estoque-carrinho-formulario" class="bloco estoque-carrinho">
         <h3 class="estoque-carrinho-titulo">Carrinho</h3>
         <ul id="estoque-carrinho-itens" class="estoque-carrinho-itens"></ul>
+        <!-- Desconto em reais: o total com desconto é o que o QR cobra e o que se espera da maquininha -->
+        <div class="estoque-carrinho-desconto-linha">
+          <label for="estoque-carrinho-desconto">Desconto</label>
+          <input type="text" id="estoque-carrinho-desconto" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        </div>
         <div class="estoque-carrinho-total-linha">
           <span>Total</span>
           <strong id="estoque-carrinho-total">R$ 0,00</strong>
@@ -799,6 +804,12 @@
       <!-- Lista: busca por nome, SKU ou código de barras e os produtos em ordem alfabética -->
       <div class="lista-grupo estoque-lista-grupo">
         <input type="search" id="estoque-busca-campo" class="estoque-busca-campo" placeholder="Buscar Produto, SKU Ou Código" autocomplete="off">
+        <!-- Ordem da lista: tocar de novo no mesmo inverte (↑ crescente, ↓ decrescente); fica salva no aparelho -->
+        <div id="estoque-ordem" class="estoque-ordem" role="group" aria-label="Ordenar">
+          <button type="button" data-ordem="nome">Nome</button>
+          <button type="button" data-ordem="estoque">Estoque</button>
+          <button type="button" data-ordem="preco">Preço</button>
+        </div>
         <ul id="estoque-lista-produtos" class="lancamentos"></ul>
       </div>
     </section>

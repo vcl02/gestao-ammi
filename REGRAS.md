@@ -1746,7 +1746,11 @@ com a maquininha. A baixa de estoque ainda não existe.
   riscado acima); senão o cheio.
 - Resumo: total de linhas (Produtos) e quantas estão Sem Estoque.
 - Busca por nome, SKU ou código de barras, sem acento; cada palavra precisa
-  aparecer. A lista mostra 30 por vez e carrega mais ao rolar.
+  aparecer.
+- Ordem (pílulas Nome, Estoque, Preço; salva no aparelho em `estoqueOrdem`):
+  começa em Nome A–Z. Critério novo começa crescente (menos estoque, menor
+  preço); tocar de novo no mesmo inverte (seta ↑/↓). Sem controle de estoque ou
+  sem preço vai sempre para o fim; empate desempata pelo nome. A lista mostra 30 por vez e carrega mais ao rolar.
 - O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
   loja).
 ### Carrinho e vendas do balcão
@@ -1758,6 +1762,10 @@ com a maquininha. A baixa de estoque ainda não existe.
   no celular é a folha que sobe pelo botão do carrinho (com contador de unidades).
 - O carrinho fica salvo no aparelho (`localStorage`, chave `carrinhoBalcao`) até
   finalizar, para não sumir ao recarregar.
+- **Desconto** (R$, opcional) abaixo dos itens: o Total mostrado já vem com
+  desconto e é o que o QR do Pix cobra e o que se espera da maquininha. Não
+  deixa finalizar se sobrar menos de R$ 0,01. O desconto fica gravado na venda
+  (`desconto`); os itens guardam o preço cheio. Limpa ao finalizar.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
   (produto, variação, nome e preço do catálogo naquele momento, quantidade).
   Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**. Se os itens

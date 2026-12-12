@@ -5005,7 +5005,49 @@ function estoqueFiltrar(linhas, busca) {
   });
 }
 
-// Desenha o resumo e a lista (filtrada pela busca).
+// Ordem da lista do Estoque ({ criterio: 'nome' | 'estoque' | 'preco', crescente }), salva no aparelho.
+const ESTOQUE_ORDEM_CHAVE = 'estoqueOrdem';
+let estoqueOrdem = { criterio: 'nome', crescente: true };
+try {
+  const salva = JSON.parse(localStorage.getItem(ESTOQUE_ORDEM_CHAVE) || 'null');
+  if (['nome', 'estoque', 'preco'].includes(salva?.criterio)) estoqueOrdem = { criterio: salva.criterio, crescente: salva.crescente !== false };
+} catch { /* ordem padrão */ }
+
+// Ordena as linhas por nome, quantidade em estoque ou preço. Sem valor (sem controle de estoque,
+// sem preço) vai sempre para o fim; empate desempata pelo nome.
+function estoqueOrdenar(linhas, { criterio, crescente }) {
+  const valor = (linha) => (criterio === 'estoque' ? (linha.controlaEstoque ? linha.quantidade ?? 0 : null) : linha.preco);
+  const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  return [...linhas].sort((a, b) => {
+    if (criterio === 'nome') return crescente ? porNome(a, b) : porNome(b, a);
+    const [va, vb] = [valor(a), valor(b)];
+    if (va === null || vb === null) return va === vb ? porNome(a, b) : va === null ? 1 : -1;
+    return (crescente ? va - vb : vb - va) || porNome(a, b);
+  });
+}
+
+// Marca o botão da ordem atual com a seta da direção.
+function exibirOrdemEstoque() {
+  document.querySelectorAll('#estoque-ordem button').forEach((botao) => {
+    const ativo = botao.dataset.ordem === estoqueOrdem.criterio;
+    botao.setAttribute('aria-pressed', String(ativo));
+    botao.dataset.seta = ativo ? (estoqueOrdem.crescente ? '↑' : '↓') : '';
+  });
+}
+
+document.getElementById('estoque-ordem').addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-ordem]');
+  if (!botao) return;
+  const criterio = botao.dataset.ordem;
+  // Mesmo critério inverte; critério novo começa no que mais interessa (nome A–Z, menos estoque, menor preço).
+  estoqueOrdem = { criterio, crescente: criterio === estoqueOrdem.criterio ? !estoqueOrdem.crescente : true };
+  if (!modoTestes) localStorage.setItem(ESTOQUE_ORDEM_CHAVE, JSON.stringify(estoqueOrdem));
+  exibirOrdemEstoque();
+  if (estoqueLinhas.length) exibirEstoque();
+});
+exibirOrdemEstoque();
+
+// Desenha o resumo e a lista (filtrada pela busca e na ordem escolhida).
 function exibirEstoque() {
   estoqueTotalProdutosElemento.textContent = String(estoqueLinhas.length);
   estoqueSemEstoqueElemento.textContent = String(estoqueLinhas.filter(estoqueZerado).length);
@@ -5013,7 +5055,7 @@ function exibirEstoque() {
     estoqueListaProdutosElemento.innerHTML = estadoVazio('estoque');
     return;
   }
-  const linhas = estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value);
+  const linhas = estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value), estoqueOrdem);
   if (!linhas.length) {
     estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Nada Encontrado</li>';
     return;
@@ -5069,6 +5111,8 @@ const estoqueCarrinhoTotalElemento = document.getElementById('estoque-carrinho-t
 const estoqueCarrinhoContadorElemento = document.getElementById('estoque-carrinho-contador');
 const estoqueCarrinhoFinalizarBotao = document.getElementById('estoque-carrinho-finalizar');
 const estoqueCarrinhoErroElemento = document.getElementById('estoque-carrinho-erro');
+const estoqueCarrinhoDescontoCampo = document.getElementById('estoque-carrinho-desconto');
+aplicarMascaraMoney(estoqueCarrinhoDescontoCampo);
 const estoqueListaVendasElemento = document.getElementById('estoque-lista-vendas');
 let estoqueCarrinho = lerCarrinhoSalvo();
 let estoqueFormaEscolhida = 'pix';
@@ -5102,6 +5146,20 @@ function estoqueCarrinhoTotal(carrinho) {
   return round2(carrinho.reduce((soma, item) => soma + item.preco * item.quantidade, 0));
 }
 
+// Total a cobrar depois do desconto (vazio ou inválido = sem desconto). null quando o desconto não
+// deixa ao menos R$ 0,01 (não dá para cobrar zero nem negativo).
+function estoqueTotalComDesconto(subtotal, desconto) {
+  const valor = Number.isFinite(desconto) && desconto > 0 ? desconto : 0;
+  const total = round2(subtotal - valor);
+  return total >= 0.01 ? total : null;
+}
+
+// Desconto digitado no carrinho, em reais (0 se vazio).
+function estoqueDescontoDigitado() {
+  const desconto = parseMoney(estoqueCarrinhoDescontoCampo.value || '0');
+  return Number.isFinite(desconto) ? desconto : 0;
+}
+
 // Troca o carrinho, salva no aparelho e redesenha carrinho e lista.
 function estoqueTrocarCarrinho(carrinho) {
   estoqueCarrinho = carrinho;
@@ -5115,8 +5173,9 @@ function exibirCarrinho() {
   const unidades = estoqueCarrinho.reduce((soma, item) => soma + item.quantidade, 0);
   estoqueCarrinhoContadorElemento.hidden = !unidades;
   estoqueCarrinhoContadorElemento.textContent = String(unidades);
-  estoqueCarrinhoTotalElemento.textContent = formatMoney(estoqueCarrinhoTotal(estoqueCarrinho));
-  estoqueCarrinhoFinalizarBotao.disabled = !estoqueCarrinho.length;
+  const total = estoqueTotalComDesconto(estoqueCarrinhoTotal(estoqueCarrinho), estoqueDescontoDigitado());
+  estoqueCarrinhoTotalElemento.textContent = formatMoney(total ?? 0);
+  estoqueCarrinhoFinalizarBotao.disabled = !estoqueCarrinho.length || total === null;
   estoqueCarrinhoItensElemento.innerHTML = estoqueCarrinho.length
     ? estoqueCarrinho.map((item) => `
       <li class="estoque-carrinho-item" data-chave="${escaparHtml(item.chave)}">
@@ -5146,6 +5205,8 @@ function estoqueTocarProduto(evento) {
 estoqueListaProdutosElemento.addEventListener('click', estoqueTocarProduto);
 estoqueListaProdutosElemento.addEventListener('keydown', estoqueTocarProduto);
 
+estoqueCarrinhoDescontoCampo.addEventListener('input', exibirCarrinho);
+
 estoqueCarrinhoItensElemento.addEventListener('click', (evento) => {
   const botao = evento.target.closest('button[data-passo]');
   if (!botao) return;
@@ -5166,9 +5227,13 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   estoqueCarrinhoErroElemento.hidden = true;
   estoqueCarrinhoFinalizarBotao.disabled = true;
   const paga = estoqueFormaEscolhida === 'dinheiro';
+  const subtotal = estoqueCarrinhoTotal(estoqueCarrinho);
+  const total = estoqueTotalComDesconto(subtotal, estoqueDescontoDigitado());
+  if (total === null) return;
   const { data: venda, error } = await supabase.from(VENDAS_BALCAO_TABELA).insert({
     forma: estoqueFormaEscolhida,
-    total: estoqueCarrinhoTotal(estoqueCarrinho),
+    total,
+    desconto: round2(subtotal - total),
     situacao: paga ? 'paga' : 'aguardando',
     paga_em: paga ? new Date().toISOString() : null,
   }).select('id').single();
@@ -5184,7 +5249,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
     estoqueCarrinhoFinalizarBotao.disabled = false;
     return;
   }
-  const total = estoqueCarrinhoTotal(estoqueCarrinho);
+  estoqueCarrinhoDescontoCampo.value = '';
   estoqueTrocarCarrinho([]);
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
@@ -7128,6 +7193,11 @@ function executarTestes() {
     igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
     igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
+    // Ordem: estoque e preço com os sem valor no fim; tocar de novo inverte.
+    igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: true }).map((linha) => linha.nome), ['Sabão', 'Copo · Azul', 'Copo · Rosa']);
+    igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: false }).map((linha) => linha.nome), ['Copo · Azul', 'Sabão', 'Copo · Rosa']);
+    igualJson(estoqueOrdenar(linhas, { criterio: 'preco', crescente: false }).map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul', 'Sabão']);
+    igualJson(estoqueOrdenar(linhas, { criterio: 'nome', crescente: false }).map((linha) => linha.nome), ['Sabão', 'Copo · Rosa', 'Copo · Azul']);
   });
   teste('Estoque — Pix Copia E Cola no padrão BR Code (CRC16 e campos)', () => {
     igual(pixCrc16('123456789'), '29B1');
@@ -7163,6 +7233,10 @@ function executarTestes() {
     carrinho = estoqueCarrinhoMudar(carrinho, '2:', -1);
     igualJson(carrinho.map((item) => item.chave), ['1:10']);
     igual(estoqueCarrinhoTotal([]), 0);
+    // Desconto: o total cai, mas nunca abaixo de R$ 0,01.
+    igual(estoqueTotalComDesconto(11, 10.99), 0.01);
+    igual(estoqueTotalComDesconto(11, 11), null);
+    igual(estoqueTotalComDesconto(11, Number.NaN), 11);
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
     igual(indicePrimeiraSemanaPendente([false, false, false]), 0);
