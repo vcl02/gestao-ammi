@@ -1766,9 +1766,14 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 - Tocar (ou Enter) num produto põe 1 no carrinho; de novo, soma. A linha ganha
   a pílula verde "N×" com o que já está no carrinho. Produto sem preço não entra.
+- A tela tem duas partes, escolhidas pelas pílulas **Vender | Histórico** abaixo
+  do resumo (abre sempre em Vender): Vender mostra produtos e carrinho; Histórico
+  mostra só as vendas feitas, na largura toda. O botão Histórico mostra quantas
+  vendas de hoje ainda estão Aguardando.
 - Carrinho: − e + em cada item (zero tira), total, forma de pagamento (Pix,
-  Cartão, Dinheiro; começa em Pix) e Finalizar Venda. No desktop fica à direita;
-  no celular é a folha que sobe pelo botão do carrinho (com contador de unidades).
+  Cartão, Dinheiro; começa em Pix) e Finalizar Venda, tudo em tamanho grande. No
+  desktop fica à direita, com ~40% da largura (mínimo 460px); no celular é a
+  folha que sobe pelo botão do carrinho (com contador de unidades) já na tela cheia.
 - O carrinho fica salvo no aparelho (`localStorage`, chave `carrinhoBalcao`) até
   finalizar, para não sumir ao recarregar.
 - **Desconto** (R$, opcional) abaixo dos itens: o Total mostrado já vem com
@@ -1791,15 +1796,22 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   uma venda fiado apaga esse lançamento do Fiado (o Desfazer põe de volta). Se os itens
   falharem, a venda é apagada. Nada vai para a InfinitePay e nada entra no
   Salário ou nas Vendas (essas continuam vindo da maquininha).
-- Vendas De Hoje (embaixo do carrinho): hora, forma, unidades, situação e total.
-  Também entram as vendas de hoje feitas **fora do app** (maquininha, PDV ou Pix
+- **Histórico** (saiu de baixo do carrinho): vendas do período escolhido (Hoje,
+  7 Dias, Mês, Tudo; começa em 7 Dias; até 500 de cada fonte), agrupadas por dia
+  com o rótulo Hoje, Ontem ou "Qui · 11/12" e, ao lado, "N Vendas · R$ X" (sem as
+  canceladas). Cada venda mostra forma, unidades, total, hora, situação e uma
+  linha com os itens; tocar abre a lista dos produtos ("2× Moranguete" e o
+  subtotal; o desconto embaixo) e tocar de novo fecha. A venda aberta continua
+  aberta quando a lista é redesenhada. No PC as vendas ficam em colunas.
+  Também entram as vendas feitas **fora do app** (maquininha, PDV ou Pix
   direto), lidas do espelho `ip_vendas`, como "Maquininha · Aproximação", "PDV ·
   Dinheiro" ou "Pix", com "Fora Do App" e sem botões. Ficam de fora as do cartão
   já casadas com uma venda do app e, no Pix, uma de mesmo valor até 3 min da
   hora em que a venda Pix do app ficou paga.
 - Venda **do PDV deles** (com pedido): a Edge Function lê o detalhe da venda uma
   vez (até 3 por rodada, só das últimas 24 h; `ip_vendas.pedido_itens`,
-  migration 052), mostra os itens na lista e relê esses produtos para o
+  migration 052), mostra os itens na lista (só quantidade e nome, sem preço: não
+  se sabe se o preço da InfinitePay é da unidade ou da linha) e relê esses produtos para o
   espelho do estoque (o PDV já baixou lá). O detalhe vem de
   `GET /v1/orders/<order_id>` (`items` com descrição, quantidade, preço,
   produto e variação; conferido no HAR de 12/12).
@@ -1810,7 +1822,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 ### Pix do balcão
 
-- Finalizar com Pix abre a janela do QR; tocar numa venda Pix Aguardando reabre.
+- Finalizar com Pix abre a janela do QR; **Mostrar QR** numa venda Pix
+  Aguardando do Histórico reabre.
 - O QR é o Pix Copia e Cola do padrão BR Code do Banco Central, montado no app:
   chave CNPJ 47154673000160, nome AMMI STORE, cidade SAO PAULO, valor fixo da
   venda, txid `***`. Sem a integração de link da InfinitePay. O desenho do QR
@@ -1856,7 +1869,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   reservado antes do PUT e solto se falhar). O app só pede 8 s depois do
   Cancelar (passado o Desfazer); a rodada de ~5 min pega o resto. Na lista:
   Devolução Pendente, Estoque Devolvido ou Devolução Falhou.
-- Na lista de vendas, ao lado da hora: Estoque Baixado, Baixa Pendente ou Baixa
+- No Histórico, ao lado da hora: Estoque Baixado, Baixa Pendente ou Baixa
   Falhou. A quantidade na lista de produtos cai na hora, sem reler o catálogo.
 
 ### Espelho do extrato

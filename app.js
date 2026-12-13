@@ -1382,6 +1382,8 @@ function fecharFolhas() {
 
 function abrirFolha(painel) {
   painel.classList.add('folha-aberta');
+  // Carrinho das Vendas já abre na tela cheia (mais espaço para os itens e o pagamento).
+  if (painel.id === 'view-estoque') painel.querySelector('form.estoque-carrinho')?.classList.add('folha-cheia');
   document.documentElement.classList.add('folha-aberta-na-tela');
 }
 
@@ -1427,6 +1429,7 @@ const FRASES_VAZIAS = {
   semanas: ['Nenhuma Semana Fechada Ainda', 'O Passado Está Limpo', 'Histórico Em Branco'],
   salario: ['Tudo Calmo No Salário', 'Nada Lançado Ainda', 'Aguardando A Primeira Venda', 'Ninguém Mexeu Aqui Hoje'],
   estoque: ['Prateleira Vazia', 'Nenhum Produto Por Aqui', 'Catálogo Em Branco'],
+  vendas: ['Nenhuma Venda No Período', 'Balcão Em Silêncio', 'Caixa Esperando O Primeiro Cliente'],
   pendencias: ['Nada Pendente, Vai Tomar Um Café', 'Zero Pendências, Pode Respirar', 'Sino Quietinho Hoje', 'Nenhum Pepino À Vista', 'Tudo Em Ordem Por Aqui'],
 };
 
@@ -5377,49 +5380,128 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   if (paga) baixarEstoqueDoBalcao();
 });
 
-// Lista as vendas do balcão de hoje (fuso de SP, sem horário de verão desde 2019), a mais recente em cima.
+// ----- Histórico de vendas -----
+// Lista as vendas do período escolhido (balcão do app e as de fora do app), agrupadas por dia, a mais
+// recente em cima. Cada venda abre e fecha os produtos; as abertas continuam abertas ao recarregar.
+const estoqueHistoricoElemento = document.getElementById('estoque-historico');
+const estoqueAguardandoContadorElemento = document.getElementById('estoque-aguardando-contador');
+const ESTOQUE_HISTORICO_LIMITE = 500;
+const ESTOQUE_DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+let estoqueHistoricoPeriodo = 'semana';
+const estoqueVendasAbertas = new Set();
+
+// Primeiro dia (YYYY-MM-DD) do período do Histórico: Hoje, 7 Dias (hoje e os 6 antes), Mês; null em Tudo.
+function estoqueInicioDoPeriodo(periodo, hoje) {
+  if (periodo === 'hoje') return hoje;
+  if (periodo === 'semana') return somarDiasISO(hoje, -6);
+  if (periodo === 'mes') return `${hoje.slice(0, 7)}-01`;
+  return null;
+}
+
+// Dia (YYYY-MM-DD) de um instante no fuso de São Paulo.
+function diaEmSaoPaulo(instante) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instante));
+}
+
+// Rótulo do dia no Histórico: Hoje, Ontem ou "Qui · 11/12".
+function estoqueRotuloDoDia(dia, hoje) {
+  if (dia === hoje) return 'Hoje';
+  if (dia === somarDiasISO(hoje, -1)) return 'Ontem';
+  return `${ESTOQUE_DIAS_DA_SEMANA[diaDaSemanaISO(dia)]} · ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+}
+
+// Agrupa as vendas ({ quando, valor, cancelada, html }) por dia, o mais recente primeiro. Total e
+// quantidade do dia não contam as canceladas.
+function estoqueVendasPorDia(vendas) {
+  const dias = new Map();
+  [...vendas].sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando)).forEach((venda) => {
+    const dia = diaEmSaoPaulo(venda.quando);
+    if (!dias.has(dia)) dias.set(dia, { dia, total: 0, quantidade: 0, vendas: [] });
+    const grupo = dias.get(dia);
+    grupo.vendas.push(venda);
+    if (venda.cancelada) return;
+    grupo.total = round2(grupo.total + Number(venda.valor));
+    grupo.quantidade += 1;
+  });
+  return [...dias.values()];
+}
+
 async function carregarVendasBalcao() {
   if (modoTestes) return;
-  const { data, error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .select('id, criada_em, forma, total, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
-    .gte('criada_em', `${hojeISO()}T00:00:00-03:00`)
-    .order('criada_em', { ascending: false });
+  const inicio = estoqueInicioDoPeriodo(estoqueHistoricoPeriodo, hojeISO());
+  let consultaApp = supabase.from(VENDAS_BALCAO_TABELA)
+    .select('id, criada_em, forma, total, desconto, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .order('criada_em', { ascending: false }).limit(ESTOQUE_HISTORICO_LIMITE);
+  // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
+  let consultaFora = supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens')
+    .order('data_hora', { ascending: false }).limit(ESTOQUE_HISTORICO_LIMITE);
+  if (inicio) {
+    consultaApp = consultaApp.gte('criada_em', `${inicio}T00:00:00-03:00`);
+    consultaFora = consultaFora.gte('data_hora', `${inicio}T00:00:00-03:00`);
+  }
+  const periodoPedido = estoqueHistoricoPeriodo;
+  const [{ data, error }, { data: daMaquininha }] = await Promise.all([consultaApp, consultaFora]);
+  if (periodoPedido !== estoqueHistoricoPeriodo) return;
   if (error) {
     estoqueListaVendasElemento.innerHTML = '<li class="estado-vazio">Erro Ao Carregar Vendas</li>';
     return;
   }
-  // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
-  const { data: daMaquininha } = await supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens')
-    .gte('data_hora', `${hojeISO()}T00:00:00-03:00`);
   const externas = vendasDeFora(daMaquininha ?? [], data);
-  const linhas = [
-    ...data.map((venda) => ({ quando: venda.criada_em, html: htmlDaVendaBalcao(venda) })),
-    ...externas.map((venda) => ({ quando: venda.data_hora, html: htmlDaVendaDeFora(venda) })),
-  ].sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando));
-  estoqueListaVendasElemento.innerHTML = linhas.length ? linhas.map((linha) => linha.html).join('') : '<li class="estoque-carrinho-vazio">Nenhuma Venda Hoje</li>';
+  const vendas = [
+    ...data.map((venda) => ({ quando: venda.criada_em, valor: venda.total, cancelada: venda.situacao === 'cancelada', html: htmlDaVendaBalcao(venda) })),
+    ...externas.map((venda) => ({ quando: venda.data_hora, valor: venda.valor, cancelada: false, html: htmlDaVendaDeFora(venda) })),
+  ];
+  const hoje = hojeISO();
+  estoqueListaVendasElemento.innerHTML = vendas.length
+    ? estoqueVendasPorDia(vendas).map((grupo) => `
+      <li class="estoque-vendas-dia">
+        <span class="estoque-vendas-dia-nome">${estoqueRotuloDoDia(grupo.dia, hoje)}</span>
+        <span class="estoque-vendas-dia-resumo">${grupo.quantidade} ${grupo.quantidade === 1 ? 'Venda' : 'Vendas'} · ${formatMoney(grupo.total)}</span>
+      </li>${grupo.vendas.map((venda) => venda.html).join('')}`).join('')
+    : estadoVazio('vendas');
   estoqueVendasDoDia = data;
+  // Contador no botão Histórico: vendas de hoje que ainda aguardam pagamento.
+  const aguardando = data.filter((venda) => venda.situacao === 'aguardando' && diaEmSaoPaulo(venda.criada_em) === hoje).length;
+  estoqueAguardandoContadorElemento.hidden = !aguardando;
+  estoqueAguardandoContadorElemento.textContent = String(aguardando);
 }
 
-// Venda do app (balcão) na lista de Vendas De Hoje.
+// Linhas dos produtos de uma venda (aberta): "2× Moranguete" e o subtotal quando o preço é conhecido.
+function estoqueHtmlDosProdutos(itens, comPreco) {
+  return itens.map((item) => `
+        <li>
+          <span><strong>${item.quantidade}×</strong> ${escaparHtml(item.nome ?? 'Item')}</span>
+          ${comPreco && item.preco != null ? `<span>${formatMoney(round2(Number(item.preco) * item.quantidade))}</span>` : ''}
+        </li>`).join('');
+}
+
+// Venda do app (balcão) no Histórico: resumo sempre visível (forma, total, hora, situação, prévia dos
+// itens); tocar abre os produtos com quantidade e subtotal. Botões ficam no pé, fora do abre e fecha.
 function htmlDaVendaBalcao(venda) {
   const hora = new Date(venda.criada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
   const aguardando = venda.situacao === 'aguardando';
-  const abrePix = aguardando && venda.forma === 'pix';
   const itens = venda.vendas_balcao_itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome}`).join(', ');
+  const desconto = Number(venda.desconto) > 0
+    ? `<li class="estoque-venda-desconto"><span>Desconto</span><span>−${formatMoney(Number(venda.desconto))}</span></li>` : '';
   const botoes = [
+    aguardando && venda.forma === 'pix' ? '<button type="button" class="estoque-venda-qr">Mostrar QR</button>' : '',
     venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : '',
     aguardando && venda.forma === 'cartao' ? '<button type="button" class="estoque-venda-recebi">Recebi</button>' : '',
     aguardando || venda.situacao === 'paga' ? '<button type="button" class="estoque-venda-cancelar">Cancelar</button>' : '',
   ].join('');
-  // Cartão de duas linhas: forma e total em cima; hora, baixa e situação embaixo; itens; botões no pé.
   return `
-    <li class="estoque-venda estoque-venda-${venda.situacao}${abrePix ? ' estoque-venda-abre-pix' : ''}${venda.estoque_erro ? ' estoque-venda-com-erro' : ''}" data-id="${venda.id}"${abrePix ? ' title="Mostrar QR Do Pix"' : ''}>
-      <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
-      <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
-      <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
-      <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
-      ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
+    <li class="estoque-venda estoque-venda-${venda.situacao}${venda.estoque_erro ? ' estoque-venda-com-erro' : ''}" data-id="${venda.id}">
+      <details class="estoque-venda-detalhes" data-chave="${venda.id}"${estoqueVendasAbertas.has(String(venda.id)) ? ' open' : ''}>
+        <summary class="estoque-venda-resumo">
+          <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
+          <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
+          <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
+          <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
+          ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
+        </summary>
+        <ul class="estoque-venda-produtos">${estoqueHtmlDosProdutos(venda.vendas_balcao_itens, true)}${desconto}</ul>
+      </details>
       ${botoes ? `<span class="estoque-venda-botoes">${botoes}</span>` : ''}
     </li>`;
 }
@@ -5448,23 +5530,60 @@ function vendasDeFora(daMaquininha, doApp) {
   });
 }
 
-// Venda da maquininha ou do PDV na lista (só leitura: sem itens nem botões).
+// Venda da maquininha ou do PDV no Histórico (só leitura, sem botões). Só a do PDV deles tem produtos.
 function htmlDaVendaDeFora(venda) {
   const hora = new Date(venda.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const origem = venda.tipo === 'pix' && venda.origem !== 'pdv' ? 'Pix' : VENDA_FORA_ORIGENS[venda.origem] ?? 'InfinitePay';
   const tipo = VENDA_FORA_TIPOS[venda.tipo] ?? venda.tipo ?? '';
   const titulo = origem === tipo || !tipo ? origem : `${origem} · ${tipo}`;
-  // Itens das vendas do PDV deles (lidos uma vez do detalhe da venda pela Edge Function).
-  const itens = (venda.pedido_itens ?? []).map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome ?? 'Item'}`).join(', ');
+  // Itens das vendas do PDV deles (lidos uma vez do detalhe da venda pela Edge Function). Sem preço:
+  // não se sabe se o preço que a InfinitePay manda é da unidade ou da linha.
+  const produtos = venda.pedido_itens ?? [];
+  const itens = produtos.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome ?? 'Item'}`).join(', ');
+  const resumo = `
+          <span class="estoque-venda-forma">${escaparHtml(titulo)}</span>
+          <span class="estoque-venda-total">${formatMoney(Number(venda.valor))}</span>
+          <span class="estoque-venda-hora">${hora} · Fora Do App</span>
+          <span class="estoque-venda-situacao">Paga</span>
+          ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}`;
+  const chave = `fora-${venda.id}`;
   return `
-      <li class="estoque-venda estoque-venda-paga estoque-venda-de-fora">
-        <span class="estoque-venda-forma">${escaparHtml(titulo)}</span>
-        <span class="estoque-venda-total">${formatMoney(Number(venda.valor))}</span>
-        <span class="estoque-venda-hora">${hora} · Fora Do App</span>
-        <span class="estoque-venda-situacao">Paga</span>
-        ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
-      </li>`;
+    <li class="estoque-venda estoque-venda-paga estoque-venda-de-fora">
+      ${produtos.length ? `
+      <details class="estoque-venda-detalhes" data-chave="${escaparHtml(chave)}"${estoqueVendasAbertas.has(chave) ? ' open' : ''}>
+        <summary class="estoque-venda-resumo">${resumo}</summary>
+        <ul class="estoque-venda-produtos">${estoqueHtmlDosProdutos(produtos, false)}</ul>
+      </details>` : `<div class="estoque-venda-resumo">${resumo}</div>`}
+    </li>`;
 }
+
+// Lembra as vendas abertas para continuarem abertas quando a lista é redesenhada (a cada ~5 min).
+estoqueListaVendasElemento.addEventListener('toggle', (evento) => {
+  const chave = evento.target.dataset?.chave;
+  if (!chave) return;
+  if (evento.target.open) estoqueVendasAbertas.add(chave);
+  else estoqueVendasAbertas.delete(chave);
+}, true);
+
+// Período do Histórico (Hoje, 7 Dias, Mês, Tudo): busca de novo no banco só aquele período.
+document.getElementById('estoque-historico-periodo').addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-periodo]');
+  if (!botao) return;
+  estoqueHistoricoPeriodo = botao.dataset.periodo;
+  botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
+  carregarVendasBalcao();
+});
+
+// Vender ou Histórico: a tela mostra uma parte por vez (o Histórico usa a largura toda).
+document.getElementById('estoque-modos').addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-modo]');
+  if (!botao) return;
+  document.getElementById('view-estoque').dataset.modo = botao.dataset.modo;
+  botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
+  estoqueHistoricoElemento.hidden = botao.dataset.modo !== 'historico';
+  if (botao.dataset.modo === 'historico') carregarVendasBalcao();
+});
+
 let estoqueVendasDoDia = [];
 const ESTOQUE_SITUACOES = { aguardando: 'Aguardando', paga: 'Paga', cancelada: 'Cancelada' };
 
@@ -5674,7 +5793,7 @@ async function conferirCartaoDoBalcao() {
   // Atualiza o espelho ip_vendas a cada rodada (uma chamada) e casa lendo só da tabela.
   const resposta = await chamarInfinitepay({ acao: 'vendas_cartao' });
   if (resposta?.estado !== 'ok') return 0;
-  // A lista Vendas De Hoje também mostra as vendas de fora do app, que acabaram de ser espelhadas.
+  // O Histórico também mostra as vendas de fora do app, que acabaram de ser espelhadas.
   carregarVendasBalcao();
   const aguardando = await vendasDoBalcaoAguardando('cartao');
   if (!aguardando?.vendas.length) return 0;
@@ -5786,11 +5905,10 @@ document.getElementById('estoque-pix-recebi').addEventListener('click', async ()
   if (estoquePixVendaAberta && await marcarVendaBalcaoPaga(estoquePixVendaAberta)) avisarPixRecebido();
 });
 
-// Tocar numa venda Pix que aguarda reabre o QR dela.
+// Mostrar QR: reabre o QR de uma venda Pix que aguarda.
 estoqueListaVendasElemento.addEventListener('click', (evento) => {
-  if (evento.target.closest('.estoque-venda-cancelar, .estoque-venda-recebi, .estoque-venda-tentar')) return;
-  const item = evento.target.closest('.estoque-venda-abre-pix');
-  const venda = item && estoqueVendasDoDia.find((cada) => cada.id === item.dataset.id);
+  const item = evento.target.closest('.estoque-venda-qr')?.closest('[data-id]');
+  const venda = item && estoqueVendasDoDia.find((cada) => String(cada.id) === item.dataset.id);
   if (venda) abrirPixDaVenda(venda);
 });
 
@@ -7574,6 +7692,24 @@ function executarTestes() {
     igual(estoqueTroco(0, 37.5), null);
     igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
+  });
+  teste('Vendas — Histórico por período e agrupado por dia, sem canceladas no total do dia', () => {
+    igual(estoqueInicioDoPeriodo('hoje', '2026-12-13'), '2026-12-13');
+    igual(estoqueInicioDoPeriodo('semana', '2026-12-13'), '2026-12-07');
+    igual(estoqueInicioDoPeriodo('mes', '2026-12-13'), '2026-12-01');
+    igual(estoqueInicioDoPeriodo('tudo', '2026-12-13'), null);
+    igual(estoqueRotuloDoDia('2026-12-13', '2026-12-13'), 'Hoje');
+    igual(estoqueRotuloDoDia('2026-12-12', '2026-12-13'), 'Ontem');
+    igual(estoqueRotuloDoDia('2026-12-11', '2026-12-13'), 'Qui · 11/12');
+    // 02:30 UTC do dia 13 ainda é dia 12 em São Paulo.
+    const dias = estoqueVendasPorDia([
+      { quando: '2026-12-12T15:00:00Z', valor: '10', cancelada: false },
+      { quando: '2026-12-13T14:00:00Z', valor: '5.5', cancelada: false },
+      { quando: '2026-12-13T02:30:00Z', valor: '7', cancelada: true },
+      { quando: '2026-12-13T16:00:00Z', valor: '4.5', cancelada: false },
+    ]);
+    igualJson(dias.map((dia) => [dia.dia, dia.quantidade, dia.total, dia.vendas.length]), [['2026-12-13', 2, 10, 2], ['2026-12-12', 1, 10, 2]]);
+    igual(dias[0].vendas[0].valor, '4.5');
   });
   teste('Contas — o número grande vai para a primeira semana não coberta', () => {
     igual(indicePrimeiraSemanaPendente([false, false, false]), 0);
