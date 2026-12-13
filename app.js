@@ -5019,6 +5019,8 @@ const ESTOQUE_MENSAGENS_ERRO = {
   sessao_expirada: 'Sessão InfinitePay Vencida',
   limite: 'InfinitePay Pediu Uma Pausa',
   formato_desconhecido: 'Resposta Nova Da InfinitePay',
+  pausado: 'InfinitePay Pediu Uma Pausa',
+  bloqueado_cloudflare: 'InfinitePay Bloqueou Por Agora',
 };
 
 // Escapa texto vindo de fora (nome de produto) antes de pôr no HTML.
@@ -5191,11 +5193,12 @@ async function carregarEstoque(forcar = false) {
   try {
     if (!estoqueLinhas.length) estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Carregando…</li>';
     await lerEspelhoDeProdutos();
-    // Pede à Edge Function para atualizar o espelho (ela só relê a InfinitePay se passou de 2 h ou com forcar).
+    // Pede ao backend .NET (ou, se a Edge Function ainda for a dona do espelho, a ela) para atualizar o
+    // espelho: só relê a InfinitePay se passou de 2 h ou com forcar.
     const podeConsultar = Date.now() >= infinitepayPausaAteMs && (forcar || infinitepayPodeConsultar(estoqueUltimaLeituraMs, Date.now()));
     if (!podeConsultar) return;
     estoqueUltimaLeituraMs = Date.now();
-    const resposta = await chamarInfinitepay({ acao: 'produtos', forcar });
+    const resposta = await sincronizarProdutosInfinitepay(forcar);
     if (resposta?.sincronizado_em) estoqueSincronizadoEm = resposta.sincronizado_em;
     if (resposta?.releu) await lerEspelhoDeProdutos();
     else exibirEstoqueAtualizado();
@@ -5207,6 +5210,22 @@ async function carregarEstoque(forcar = false) {
   } finally {
     estoqueCarregando = false;
   }
+}
+
+// Quem sincroniza o espelho ip_produtos é decidido no banco (ip_sincronizacao.dono). O backend responde
+// 'ignorado_dono_edge' quando a dona ainda é a Edge Function; aí o app pede a ela, como antes.
+async function sincronizarProdutosInfinitepay(forcar) {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/produtos/sincronizar', { method: 'POST', body: JSON.stringify({ forcar }) })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+  } catch (erro) {
+    console.warn('Backend não sincronizou os produtos', erro);
+    return { estado: 'erro' };
+  }
+  return chamarInfinitepay({ acao: 'produtos', forcar });
 }
 
 // Lê o espelho ip_produtos (de 1000 em 1000) e redesenha a lista.
