@@ -808,6 +808,10 @@
           <button type="button" data-ordem="nome">Nome</button>
           <button type="button" data-ordem="estoque">Estoque</button>
           <button type="button" data-ordem="preco">Preço</button>
+          <!-- Filtro por categoria (as do espelho ip_categorias) -->
+          <select id="estoque-categoria-filtro" class="estoque-categoria-filtro" aria-label="Categoria">
+            <option value="">Todas As Categorias</option>
+          </select>
         </div>
         <ul id="estoque-lista-produtos" class="lancamentos"></ul>
       </div>
@@ -851,6 +855,19 @@
       </div>
       <button type="submit">Confirmar</button>
       <p id="valor-janela-erro" class="erro" hidden></p>
+    </form>
+  </dialog>
+
+  <!-- Vendas: trocar as categorias de um produto (grava na InfinitePay pelo mesmo PUT da baixa) -->
+  <dialog id="estoque-categoria-janela" class="modal-aviso estoque-categoria-janela" aria-labelledby="estoque-categoria-titulo">
+    <button type="button" class="botao-icone modal-aviso-fechar" data-fechar aria-label="Cancelar">×</button>
+    <h2 id="estoque-categoria-titulo">Categoria</h2>
+    <p id="estoque-categoria-produto" class="estoque-categoria-produto"></p>
+    <form id="estoque-categoria-formulario" class="modal-venda-form">
+      <input type="search" id="estoque-categoria-busca" placeholder="Buscar Categoria" autocomplete="off" aria-label="Buscar Categoria">
+      <ul id="estoque-categoria-lista" class="estoque-categoria-lista"></ul>
+      <button type="submit" id="estoque-categoria-salvar">Salvar</button>
+      <p id="estoque-categoria-erro" class="erro" hidden></p>
     </form>
   </dialog>
 
