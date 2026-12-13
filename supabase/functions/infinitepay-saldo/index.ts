@@ -73,9 +73,18 @@ const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
 // De/Para das saídas do extrato que viram desconto no Salário (ex.: PRODATA → Metrô).
 const TABELA_SALARIO_DESCONTOS = 'salario_descontos_extrato';
 // Pix recebidos destes pagadores não são venda da loja: o app tira o valor do líquido do dia
-// antes de calcular o salário. AMMI PLASTICOS LTDA (decisão do Victor, 29/11/2026) e a própria
-// gerente, cujo Pix é devolução ou troca, nunca venda (08/12/2026).
-const PIX_FORA_DAS_VENDAS = ['AMMI PLASTICOS LTDA', PIX_GERENTE_NOME];
+// antes de calcular o salário. A lista fica no banco (vendas_pagadores com venda = false, migration
+// 055: AMMI PLASTICOS LTDA desde 29/11) mais a própria gerente, cujo Pix é devolução ou troca, nunca
+// venda (08/12/2026). Se a tabela não puder ser lida, vale a reserva.
+const TABELA_PAGADORES = 'vendas_pagadores';
+const PIX_FORA_DAS_VENDAS_RESERVA = ['AMMI PLASTICOS LTDA'];
+
+// Nomes cujo Pix recebido nunca é venda: os do banco e a gerente.
+async function pagadoresForaDasVendas() {
+  const { data, error } = await admin.from(TABELA_PAGADORES).select('nome').eq('venda', false);
+  const doBanco = error || !data ? PIX_FORA_DAS_VENDAS_RESERVA : data.map((linha: any) => String(linha.nome));
+  return [...doBanco, PIX_GERENTE_NOME];
+}
 // Pix enviados a este nome são pagamento do Aluguel com o Saldo (decisão do Victor, 29/11/2026).
 // O título pode trazer o sobrenome completo, então basta começar com "Pix Fernando Silva".
 // Conta desde o começo de 29/11/2026, para pegar o Pix do aluguel daquela manhã (teste do Victor).
@@ -632,16 +641,26 @@ function extrairPixDaGerente(corpo: Record<string, any>) {
     }));
 }
 
-// Pix recebidos dos pagadores de PIX_FORA_DAS_VENDAS, somados por dia: { 'AAAA-MM-DD': valor }.
+// Diz se o título do extrato ("Pix <pagador>") é de um dos nomes: aceita sufixo (" LTDA ME"), o nome
+// sem o "LTDA" e um CNPJ/CPF antes do nome (como "Pix 58.042.620 NOME" das MEI).
+function tituloDePagadorFora(titulo: unknown, nomes: string[]) {
+  const normalizado = normalizarNome(titulo);
+  if (!normalizado.startsWith('pix ')) return false;
+  const pagador = normalizado.slice(4).replace(/^[\d./-]+\s+/, '');
+  return nomes.some((nome) => {
+    const inicio = normalizarNome(nome.replace(/\s+ltda$/i, ''));
+    return pagador === inicio || pagador.startsWith(`${inicio} `);
+  });
+}
+
+// Pix recebidos dos pagadores fora das vendas (pagadoresForaDasVendas), somados por dia: { 'AAAA-MM-DD': valor }.
 // Aceita o nome com sufixo (ex.: "AMMI PLASTICOS LTDA ME") e sem o "LTDA", caso o extrato varie.
 // Só cobre os dias da 1ª página do extrato (os 100 movimentos mais recentes).
-function pixForaDasVendasPorDia(itens: any[]) {
-  const titulos = PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome.replace(/\s+ltda$/i, '')}`));
+function pixForaDasVendasPorDia(itens: any[], foraDasVendas: string[]) {
   const porDia: Record<string, number> = {};
   for (const item of itens) {
     if (item?.direction !== 'in' || item?.type !== 'Pix' || item?.striked) continue;
-    const titulo = normalizarNome(item?.title);
-    if (!titulos.some((inicio) => titulo === inicio || titulo.startsWith(`${inicio} `))) continue;
+    if (!tituloDePagadorFora(item?.title, foraDasVendas)) continue;
     const centavos = Number(item?.rawAmount);
     if (!Number.isFinite(centavos) || centavos <= 0) continue;
     const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
@@ -669,21 +688,20 @@ function pixDoAluguel(itens: any[]) {
 }
 
 // Pix recebidos recentes, com uma linha no log (só a quantidade) para conferir o casamento do balcão.
-function pixRecebidosDoExtrato(itens: any[]) {
-  const recebidos = pixRecebidosRecentes(itens);
+function pixRecebidosDoExtrato(itens: any[], foraDasVendas: string[]) {
+  const recebidos = pixRecebidosRecentes(itens, foraDasVendas);
   console.log('pix recebidos 24h', recebidos.length);
   return recebidos;
 }
 
 // Pix recebidos nas últimas 24 h, para o app casar com as vendas Pix do balcão: [{ id, valor, data_hora }].
-// Ficam de fora os pagadores de PIX_FORA_DAS_VENDAS (gerente, AMMI PLASTICOS), que nunca são venda.
-function pixRecebidosRecentes(itens: any[]) {
-  const titulosFora = PIX_FORA_DAS_VENDAS.map((nome) => normalizarNome(`Pix ${nome.replace(/\s+ltda$/i, '')}`));
+// Ficam de fora os pagadores fora das vendas (gerente, AMMI PLASTICOS), que nunca são venda.
+function pixRecebidosRecentes(itens: any[], foraDasVendas: string[]) {
   const desde = Date.now() - 24 * 60 * 60 * 1000;
   return itens
     .filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
       && Date.parse(item?.dateTime) >= desde
-      && !titulosFora.some((inicio) => normalizarNome(item?.title) === inicio || normalizarNome(item?.title).startsWith(`${inicio} `))
+      && !tituloDePagadorFora(item?.title, foraDasVendas)
       && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
     .map((item: any) => ({ id: String(item.id), valor: Math.round(Number(item.rawAmount)) / 100, data_hora: new Date(item.dateTime).toISOString() }));
 }
@@ -782,7 +800,8 @@ async function sincronizarPixDaGerente() {
       return { estado: 'erro' };
     }
   }
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data) };
+  const foraDasVendas = await pagadoresForaDasVendas();
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
