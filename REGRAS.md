@@ -1777,8 +1777,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   folha que sobe pelo botão do carrinho (com contador de unidades) já na tela cheia.
 - O carrinho fica salvo no aparelho (`localStorage`, chave `carrinhoBalcao`) até
   finalizar, para não sumir ao recarregar.
-- **Desconto** (R$, opcional) abaixo dos itens: o Total mostrado já vem com
-  desconto e é o que o QR do Pix cobra e o que se espera da maquininha. Não
+- **Desconto ou Acréscimo** (R$, opcional) abaixo dos itens, escolhido pelo
+  seletor + / − (o mesmo do Caixa Casa; começa em − Desconto e volta a ele ao
+  finalizar). O Total mostrado já vem ajustado e é o que o QR do Pix cobra e o
+  que se espera da maquininha. O acréscimo fica gravado na venda (`acrescimo`,
+  migration 053) e aparece ao abrir a venda no Histórico, como o desconto. Não
   deixa finalizar se o desconto passar do total. A forma **De Graça** (forma
   `gratis`, migration 046) zera o total; ela e o desconto do valor todo (**venda
   zerada**) nascem Paga, sem QR: só baixam o estoque.

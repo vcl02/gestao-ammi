@@ -5265,6 +5265,18 @@ summary.estoque-venda-resumo .estoque-venda-forma::before {
   outline: none;
 }
 
+/* Seletor + / − do ajuste dentro da pílula, antes do rótulo */
+#view-estoque .estoque-ajuste-tipo-botao {
+  flex: 0 0 40px;
+  height: 40px;
+  margin-left: -10px;
+  border-radius: 12px;
+}
+
+#view-estoque .estoque-ajuste-tipo-botao + label {
+  flex: 1;
+}
+
 #estoque-carrinho-finalizar {
   min-height: 56px;
   font-size: var(--fonte-subtitulo);
