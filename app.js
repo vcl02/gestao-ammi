@@ -1065,21 +1065,31 @@ function atalhoIgnorado(evento) {
     || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName);
 }
 
+// Dígitos e N esperam um instante: se outra tecla chegar logo (leitor de código de barras bipando),
+// não era atalho e nada acontece.
 document.addEventListener('keydown', (evento) => {
   if (atalhoIgnorado(evento)) return;
   const tela = evento.key === 'Escape' ? 'home' : TELAS_POR_ATALHO[evento.key];
-  if (tela) {
-    evento.preventDefault();
-    if (tela !== telaAtual) navegarPara(tela);
-    return;
-  }
-  if (evento.key.toLowerCase() === 'n' && telaAtual !== 'home') {
+  const ehN = evento.key.toLowerCase() === 'n' && telaAtual !== 'home';
+  if (!tela && !ehN) return;
+  evento.preventDefault();
+  const momento = performance.now();
+  const executar = () => {
+    if (tela) {
+      if (tela !== telaAtual) navegarPara(tela);
+      return;
+    }
     const campo = [...document.querySelectorAll(`#view-${telaAtual} form input[inputmode="decimal"]`)]
       .find((elemento) => elemento.offsetParent !== null);
-    if (!campo) return;
-    evento.preventDefault();
-    campo.focus();
+    campo?.focus();
+  };
+  if (evento.key === 'Escape') {
+    executar();
+    return;
   }
+  setTimeout(() => {
+    if (leitorUltimaTeclaMs <= momento) executar();
+  }, LEITOR_INTERVALO_MS + 30);
 });
 
 // Busca rápida (Ctrl+K ou lupa): procura nas listas dos módulos; escolher abre o módulo e pisca o item.
@@ -5636,6 +5646,126 @@ estoqueCarrinhoLimparBotao.addEventListener('click', () => {
   });
 });
 
+// ----- Leitor de código de barras -----
+// O leitor USB funciona como teclado: "digita" o código muito rápido e (quase sempre) aperta Enter.
+// Em qualquer tela, com o app aberto, uma rajada de LEITOR_MINIMO+ teclas com no máximo
+// LEITOR_INTERVALO_MS entre elas vira leitura: o produto com esse código de barras (ou SKU) entra no
+// carrinho (+1), sem trocar de tela. Sem Enter, a leitura acaba numa pausa de LEITOR_PAUSA_MS.
+// Digitação de gente é bem mais lenta e não é tocada; se a leitura cair num campo, o campo volta ao
+// que tinha antes e o Enter do leitor não envia o formulário.
+// Ajuste: se o leitor não for reconhecido, aumente LEITOR_INTERVALO_MS (ex.: 80); se digitar rápido
+// virar leitura sem querer, diminua (ex.: 35).
+const LEITOR_INTERVALO_MS = 50;
+const LEITOR_MINIMO = 6;
+const LEITOR_PAUSA_MS = 120;
+let leitorEstado = { texto: '', ultimaMs: 0 };
+let leitorUltimaTeclaMs = -Infinity;
+let leitorCampo = null;
+let leitorPausaTimer = null;
+
+// Uma tecla na rajada: devolve o estado novo e, no Enter de uma rajada longa, o código lido.
+// Tecla lenta (mais de LEITOR_INTERVALO_MS depois da anterior) começa uma rajada nova.
+function leitorTecla(estado, tecla, agoraMs) {
+  if (tecla === 'Enter') {
+    const rapido = agoraMs - estado.ultimaMs <= LEITOR_INTERVALO_MS * 2;
+    return { estado: { texto: '', ultimaMs: agoraMs }, codigo: rapido && estado.texto.length >= LEITOR_MINIMO ? estado.texto : null };
+  }
+  if (tecla.length !== 1) return { estado: { texto: '', ultimaMs: 0 }, codigo: null };
+  const continua = estado.texto && agoraMs - estado.ultimaMs <= LEITOR_INTERVALO_MS;
+  return { estado: { texto: continua ? estado.texto + tecla : tecla, ultimaMs: agoraMs }, codigo: null };
+}
+
+// Fim por pausa (leitor sem Enter): o código, se a rajada for longa.
+function leitorCodigoDaPausa(estado) {
+  return estado.texto.length >= LEITOR_MINIMO ? estado.texto : null;
+}
+
+// Linha do Vendas com o código lido: código de barras exato, depois o mesmo número sem zeros à
+// esquerda (EAN-13 x UPC-A), depois o SKU (sem diferença de maiúsculas).
+function leitorAcharProduto(linhas, codigo) {
+  const lido = String(codigo).trim();
+  const semZeros = (texto) => texto.replace(/^0+/, '');
+  return linhas.find((linha) => linha.codigoBarras && linha.codigoBarras.trim() === lido)
+    ?? (/^\d+$/.test(lido) ? linhas.find((linha) => linha.codigoBarras && semZeros(linha.codigoBarras.trim()) === semZeros(lido)) : null)
+    ?? linhas.find((linha) => linha.sku && linha.sku.toLowerCase() === lido.toLowerCase())
+    ?? null;
+}
+
+// Bipe curto (achou: agudo; não achou: grave) e vibração no celular.
+let leitorAudio = null;
+function leitorBipe(achou) {
+  vibrar(achou ? 30 : [40, 60, 40]);
+  try {
+    leitorAudio ??= new AudioContext();
+    const oscilador = leitorAudio.createOscillator();
+    const volume = leitorAudio.createGain();
+    oscilador.frequency.value = achou ? 1400 : 300;
+    volume.gain.value = 0.08;
+    oscilador.connect(volume).connect(leitorAudio.destination);
+    oscilador.start();
+    oscilador.stop(leitorAudio.currentTime + (achou ? 0.08 : 0.25));
+  } catch {
+    // Sem som no aparelho: segue só com o aviso.
+  }
+}
+
+// Código lido: devolve o campo ao que era, acha o produto (lê o espelho se ainda não leu) e põe no carrinho.
+async function leitorCodigoLido(codigo) {
+  if (leitorCampo) {
+    leitorCampo.elemento.value = leitorCampo.valor;
+    leitorCampo.elemento.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  leitorCampo = null;
+  if (!estoqueLinhas.length) await lerEspelhoDeProdutos();
+  const linha = leitorAcharProduto(estoqueLinhas, codigo);
+  if (!linha) {
+    leitorBipe(false);
+    mostrarAvisoErro(`Código Não Encontrado · ${codigo}`);
+    return;
+  }
+  if (linha.preco == null) {
+    leitorBipe(false);
+    mostrarAvisoErro(`Produto Sem Preço · ${linha.nome}`);
+    return;
+  }
+  estoqueTrocarCarrinho(estoqueCarrinhoAdicionar(estoqueCarrinho, linha));
+  leitorBipe(true);
+  const noCarrinho = estoqueCarrinho.find((item) => item.chave === linha.chave)?.quantidade ?? 1;
+  mostrarAviso(`${linha.nome} · ${noCarrinho} No Carrinho${estoqueZerado(linha) ? ' · Sem Estoque' : ''}`);
+}
+
+// Escuta todas as teclas (antes de qualquer outro tratamento) para reconhecer a rajada do leitor.
+document.addEventListener('keydown', (evento) => {
+  if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.isComposing || evento.repeat) return;
+  if (['Shift', 'CapsLock'].includes(evento.key)) return;
+  const agora = performance.now();
+  const anterior = leitorEstado;
+  const { estado, codigo } = leitorTecla(anterior, evento.key, agora);
+  leitorEstado = estado;
+  clearTimeout(leitorPausaTimer);
+  if (evento.key === 'Enter') {
+    if (!codigo) return;
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    leitorCodigoLido(codigo);
+    return;
+  }
+  if (!estado.texto) return;
+  leitorUltimaTeclaMs = agora;
+  if (estado.texto.length === 1) {
+    // Começo de rajada: guarda o campo como estava, para desfazer se virar leitura.
+    const alvo = evento.target;
+    leitorCampo = (alvo instanceof HTMLInputElement || alvo instanceof HTMLTextAreaElement) && !alvo.readOnly
+      ? { elemento: alvo, valor: alvo.value }
+      : null;
+  }
+  leitorPausaTimer = setTimeout(() => {
+    const lido = leitorCodigoDaPausa(leitorEstado);
+    leitorEstado = { texto: '', ultimaMs: 0 };
+    if (lido) leitorCodigoLido(lido);
+  }, LEITOR_PAUSA_MS);
+}, true);
+
 // ----- Histórico de vendas -----
 // Lista as vendas do período escolhido (balcão do app e as de fora do app), agrupadas por dia, a mais
 // recente em cima. Cada venda abre e fecha os produtos; as abertas continuam abertas ao recarregar.
@@ -8033,6 +8163,41 @@ function executarTestes() {
     igualJson([...casarDinheiroDoBalcao(doApp, daMaquininha).casadas], ['m1']);
     igualJson(vendasDeFora(daMaquininha, doApp).map((venda) => venda.id), ['m2']);
   });
+  teste('Leitor — rajada rápida com Enter vira código; digitação lenta não', () => {
+    const simular = (teclas, intervaloMs) => {
+      let estado = { texto: '', ultimaMs: 0 };
+      let lido = null;
+      teclas.forEach((tecla, indice) => {
+        const resultado = leitorTecla(estado, tecla, 1000 + indice * intervaloMs);
+        estado = resultado.estado;
+        if (resultado.codigo) lido = resultado.codigo;
+      });
+      return { lido, estado };
+    };
+    igual(simular([...'7891234567895', 'Enter'], 8).lido, '7891234567895');
+    igual(simular([...'7891234567895', 'Enter'], 180).lido, null);
+    igual(simular([...'123', 'Enter'], 8).lido, null);
+    // Sem Enter: a pausa fecha a leitura
+    igual(leitorCodigoDaPausa(simular([...'7891234567895'], 8).estado), '7891234567895');
+    igual(leitorCodigoDaPausa(simular([...'7891234567895'], 180).estado), null);
+    // Gente digitando devagar e depois o leitor: só a rajada conta
+    let estado = { texto: '', ultimaMs: 0 };
+    [['a', 0], ['b', 300], ['7', 600], ['8', 608], ['9', 616], ['0', 624], ['1', 632], ['2', 640]].forEach(([tecla, ms]) => { estado = leitorTecla(estado, tecla, ms).estado; });
+    igual(leitorTecla(estado, 'Enter', 648).codigo, '789012');
+  });
+
+  teste('Leitor — acha o produto pelo código de barras, sem zeros à esquerda ou pelo SKU', () => {
+    const linhas = [
+      { chave: '1:10', nome: 'Vela', codigoBarras: '7891234567895', sku: 'VEL1' },
+      { chave: '2:20', nome: 'Copo', codigoBarras: '012345678905', sku: 'COP2' },
+      { chave: '3:30', nome: 'Pote', codigoBarras: '', sku: 'PLX9068' },
+    ];
+    igual(leitorAcharProduto(linhas, '7891234567895')?.nome, 'Vela');
+    igual(leitorAcharProduto(linhas, '0012345678905')?.nome, 'Copo');
+    igual(leitorAcharProduto(linhas, 'plx9068')?.nome, 'Pote');
+    igual(leitorAcharProduto(linhas, '9999999'), null);
+  });
+
   teste('Vendas — categorias tiradas dos produtos quando ip_categorias está vazia', () => {
     const linhas = [
       { categoria: 'Vela', categoria_ids: [7, 9] },
