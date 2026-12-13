@@ -221,6 +221,50 @@ function liquidoContadoDoDia(liquido, foraDasVendas, data) {
   return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
 }
 
+// Venda em dinheiro do carrinho (tela Vendas) não chega na InfinitePay, então soma às Vendas e ao
+// Salário pelo app. Se a mesma venda também foi lançada na maquininha como dinheiro (mesmo valor,
+// até 60 min de diferença), conta uma vez só: cada venda da maquininha casa com uma do carrinho.
+const DINHEIRO_BALCAO_JANELA_MS = 60 * 60 * 1000;
+
+// Casa as vendas em dinheiro do carrinho com as em dinheiro da maquininha (ip_vendas tipo money).
+// Devolve os ids da maquininha casados e as vendas do carrinho que ficaram sem par.
+function casarDinheiroDoBalcao(doApp, daMaquininha) {
+  const casadas = new Set();
+  const soltas = doApp
+    .filter((venda) => venda.forma === 'dinheiro' && venda.situacao === 'paga')
+    .sort((a, b) => Date.parse(a.criada_em) - Date.parse(b.criada_em))
+    .filter((venda) => {
+      const par = daMaquininha.find((cada) => cada.tipo === 'money' && cada.status === 'approved' && !casadas.has(cada.id)
+        && Math.round(Number(cada.valor) * 100) === Math.round(Number(venda.total) * 100)
+        && Math.abs(Date.parse(cada.data_hora) - Date.parse(venda.criada_em)) <= DINHEIRO_BALCAO_JANELA_MS);
+      if (par) casadas.add(par.id);
+      return !par;
+    });
+  return { casadas, soltas };
+}
+
+// Dinheiro do carrinho que ainda não está na InfinitePay, por dia ({ 'AAAA-MM-DD': valor }).
+function dinheiroDoBalcaoPorDia(doApp, daMaquininha) {
+  const porDia = {};
+  casarDinheiroDoBalcao(doApp, daMaquininha).soltas.forEach((venda) => {
+    const dia = diaEmSaoPaulo(venda.criada_em);
+    porDia[dia] = round2((porDia[dia] || 0) + Number(venda.total));
+  });
+  return porDia;
+}
+
+// Lê do banco as vendas em dinheiro do carrinho e as em dinheiro da maquininha desde o dia dado e
+// devolve o dinheiro do carrinho por dia (vazio se a leitura falhar).
+async function carregarDinheiroDoBalcao(desde) {
+  const inicio = `${desde}T00:00:00-03:00`;
+  const [{ data: doApp, error }, { data: daMaquininha }] = await Promise.all([
+    supabase.from(VENDAS_BALCAO_TABELA).select('id, criada_em, forma, total, situacao').eq('forma', 'dinheiro').gte('criada_em', inicio),
+    supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status').eq('tipo', 'money').gte('data_hora', inicio),
+  ]);
+  if (error) return {};
+  return dinheiroDoBalcaoPorDia(doApp ?? [], daMaquininha ?? []);
+}
+
 // Junta aos Pix fora das vendas do extrato ({ dia: valor }) os Pix marcados Não Venda no Fiado.
 function somarPixNaoVenda(foraDasVendas, pixNaoVenda) {
   const total = { ...foraDasVendas };
@@ -2204,6 +2248,8 @@ let salarioSincronizacaoAtual = null;
 // Pix que não são venda (AMMI), por dia, da última leitura do extrato: o aviso de dia esquecido
 // também os desconta, sem ler o extrato de novo.
 let salarioForaDasVendas = {};
+// Dinheiro do carrinho (tela Vendas) fora da InfinitePay, por dia, lido a cada sincronização do Salário.
+let salarioDinheiroDoBalcao = {};
 
 function formatarValorCampo(valor) {
   return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2521,10 +2567,13 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
 
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
     const comissaoPorMes = somarComissoesPorMes(vendas);
-    for (const data of parar ? [] : diasParaSincronizarVendas(vendas, hoje)) {
+    const diasParaSincronizar = parar ? [] : diasParaSincronizarVendas(vendas, hoje);
+    // Dinheiro do carrinho que não está na InfinitePay soma às vendas do dia (e ao Salário).
+    if (diasParaSincronizar.length) salarioDinheiroDoBalcao = await carregarDinheiroDoBalcao(dataAnteriorISO(diasParaSincronizar[0]));
+    for (const data of diasParaSincronizar) {
       const lida = await chamarInfinitepay({ acao: 'vendas', data });
       const resposta = lida?.estado === 'ok'
-        ? { ...lida, liquido: liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data) }
+        ? { ...lida, liquido: round2(liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data) + (salarioDinheiroDoBalcao[data] || 0)) }
         : lida;
       if (data === hoje) {
         salarioVendasHoje = resposta;
@@ -2645,7 +2694,9 @@ async function buscarVendasDoDiaEsquecido() {
     return;
   }
 
-  const liquido = liquidoContadoDoDia(resposta.liquido, salarioForaDasVendas, data);
+  const dinheiro = (await carregarDinheiroDoBalcao(dataAnteriorISO(data)))[data] || 0;
+  if (diasSemVendaPendentes[0] !== data) return;
+  const liquido = round2(liquidoContadoDoDia(resposta.liquido, salarioForaDasVendas, data) + dinheiro);
   vendaEsquecidaAtual = { data, liquido };
   if (liquido <= 0) {
     salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem Vendas Na InfinitePay';
@@ -5525,9 +5576,10 @@ function vendasDeFora(daMaquininha, doApp) {
   const casadasCartao = new Set(doApp.map((venda) => venda.infinitepay_venda_id).filter((id) => id?.startsWith('cartao:')));
   const pixDoApp = doApp.filter((venda) => venda.forma === 'pix' && venda.paga_em && venda.situacao !== 'aguardando');
   const usados = new Set();
+  const casadasDinheiro = casarDinheiroDoBalcao(doApp, daMaquininha).casadas;
   return daMaquininha.filter((venda) => {
     if (!['approved', 'complete'].includes(venda.status) || !(Number(venda.valor) > 0)) return false;
-    if (casadasCartao.has(`cartao:${venda.id}`)) return false;
+    if (casadasCartao.has(`cartao:${venda.id}`) || casadasDinheiro.has(venda.id)) return false;
     if (venda.tipo !== 'pix') return true;
     const doApp = pixDoApp.find((cada) => !usados.has(cada.id)
       && Math.round(Number(cada.total) * 100) === Math.round(Number(venda.valor) * 100)
@@ -7704,6 +7756,22 @@ function executarTestes() {
     igual(estoqueTotalComAcrescimo(10.1, 2.2), 12.3);
     igual(estoqueTotalComAcrescimo(11, Number.NaN), 11);
     igual(document.getElementById('estoque-ajuste-tipo-botao').dataset.tipo, 'saida');
+  });
+  teste('Vendas — dinheiro do carrinho soma às vendas do dia, uma vez só se também lançado na maquininha', () => {
+    const doApp = [
+      { id: 'a', criada_em: '2026-12-13T14:00:00Z', forma: 'dinheiro', total: '10.00', situacao: 'paga' },
+      { id: 'b', criada_em: '2026-12-13T15:00:00Z', forma: 'dinheiro', total: '7.50', situacao: 'paga' },
+      { id: 'c', criada_em: '2026-12-13T15:10:00Z', forma: 'dinheiro', total: '3.00', situacao: 'cancelada' },
+      { id: 'd', criada_em: '2026-12-13T15:20:00Z', forma: 'pix', total: '4.00', situacao: 'paga' },
+      { id: 'e', criada_em: '2026-12-13T02:30:00Z', forma: 'dinheiro', total: '2.00', situacao: 'paga' },
+    ];
+    const daMaquininha = [
+      { id: 'm1', data_hora: '2026-12-13T14:20:00Z', valor: '10', tipo: 'money', status: 'approved' },
+      { id: 'm2', data_hora: '2026-12-13T18:00:00Z', valor: '7.5', tipo: 'money', status: 'approved' },
+    ];
+    igualJson(dinheiroDoBalcaoPorDia(doApp, daMaquininha), { '2026-12-13': 7.5, '2026-12-12': 2 });
+    igualJson([...casarDinheiroDoBalcao(doApp, daMaquininha).casadas], ['m1']);
+    igualJson(vendasDeFora(daMaquininha, doApp).map((venda) => venda.id), ['m2']);
   });
   teste('Vendas — Histórico por período e agrupado por dia, sem canceladas no total do dia', () => {
     igual(estoqueInicioDoPeriodo('hoje', '2026-12-13'), '2026-12-13');

@@ -781,7 +781,12 @@ Salário com a InfinitePay (uma sincronização por vez):
 - Líquido = soma de `statuses[].net_amount` (centavos) dos status `paid` e
   `approved`; bate com o *Valor líquido* do painel (R$ 407,23 em 28/11/2026).
   Inclui o que foi registrado como dinheiro na maquininha (`paid`). Vendas em
-  dinheiro não registradas na InfinitePay não aparecem. Outros status (ex.:
+  dinheiro não registradas na InfinitePay não aparecem, **exceto as do carrinho**
+  (tela Vendas, forma Dinheiro, Paga): desde 13/12 (decisão do Victor) elas somam
+  ao líquido do dia no app (bloco Vendas, gráfico, venda automática do Salário e
+  aviso de dia esquecido), sem precisar lançar na maquininha. Se também forem
+  lançadas na maquininha como dinheiro (mesmo valor, até 60 min de diferença),
+  contam uma vez só e a da maquininha some do Histórico. Canceladas não contam. Outros status (ex.:
   estorno) ficam fora da soma.
 - O mesmo líquido de hoje aparece no topo, no bloco **Vendas hoje**, ao lado
   do Saldo InfinitePay e do A receber (lido na sincronização do Salário).
@@ -1789,7 +1794,9 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   (`desconto`); os itens guardam o preço cheio. Limpa ao finalizar.
 - Finalizar grava em `vendas_balcao` (forma, total) e `vendas_balcao_itens`
   (produto, variação, nome e preço do catálogo naquele momento, quantidade).
-  Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**.
+  Dinheiro já nasce **Paga** e soma às Vendas do dia e ao Salário pelo app (não
+  precisa lançar na maquininha; ver Vendas da InfinitePay, entra na próxima
+  leitura, ~5 min); Pix e Cartão nascem **Aguardando**.
   Com **Dinheiro**, o campo Recebido mostra o **Troco** (recebido − total;
   "Falta" em vermelho se for menos). Só conta na tela, nada é gravado.
   **Fiado** pede a cliente (lista própria embaixo do campo, ao tocar ou digitar, com os mesmos nomes do Fiado, carregados também ao abrir a tela Vendas; até 8, sem acento), nasce Paga (baixa o
