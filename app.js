@@ -4989,14 +4989,44 @@ function estoqueZerado(linha) {
   return linha.controlaEstoque && !(linha.quantidade > 0);
 }
 
+// Preço digitado na busca ("5", "5,00", "6,20", "4.45"; até 2 casas). Redondo (sem centavos) procura
+// numa faixa em volta (10% abaixo a 20% acima: 5 → 4,50 a 6,00); com centavos procura o valor exato.
+function estoquePrecoDaBusca(termo) {
+  if (!/^\d+([.,]\d{1,2})?$/.test(termo)) return null;
+  const valor = Number(termo.replace(',', '.'));
+  if (!(valor > 0)) return null;
+  const redondo = Number.isInteger(valor);
+  return { valor, redondo, minimo: redondo ? round2(valor * 0.9) : valor, maximo: redondo ? round2(valor * 1.2) : valor, comSeparador: /[.,]/.test(termo) };
+}
+
+// O preço da linha cabe no preço digitado (faixa no redondo, exato com centavos)?
+function estoquePrecoBate(linha, preco) {
+  return linha.preco != null && linha.preco >= preco.minimo - 0.001 && linha.preco <= preco.maximo + 0.001;
+}
+
 // Filtra pela busca: cada palavra precisa aparecer no nome, no SKU ou no código de barras (sem acento).
+// Número vale também como preço: com vírgula ou ponto ("5,00") é só preço; inteiro ("5", "789") vale
+// pelo preço ou pelo texto (SKU, código de barras).
 function estoqueFiltrar(linhas, busca) {
   const termos = textoDeBusca(busca).split(' ').filter(Boolean);
   if (!termos.length) return linhas;
   return linhas.filter((linha) => {
     const chave = textoDeBusca(`${linha.nome} ${linha.sku} ${linha.codigoBarras}`);
-    return termos.every((termo) => chave.includes(termo));
+    return termos.every((termo) => {
+      const preco = estoquePrecoDaBusca(termo);
+      if (preco && estoquePrecoBate(linha, preco)) return true;
+      return !preco?.comSeparador && chave.includes(termo);
+    });
   });
+}
+
+// Com preço na busca, quem tem o preço exato vem primeiro, depois os mais perto dele; quem só bateu
+// pelo texto vai para o fim. Empate mantém a ordem escolhida (Nome, Estoque, Preço).
+function estoqueOrdenarPelaBusca(linhas, busca) {
+  const preco = textoDeBusca(busca).split(' ').map(estoquePrecoDaBusca).filter(Boolean).at(-1);
+  if (!preco) return linhas;
+  const distancia = (linha) => (estoquePrecoBate(linha, preco) ? Math.abs(linha.preco - preco.valor) : Infinity);
+  return [...linhas].sort((a, b) => distancia(a) - distancia(b));
 }
 
 // Ordem da lista do Estoque ({ criterio: 'nome' | 'estoque' | 'preco', crescente }), salva no aparelho.
@@ -5049,7 +5079,7 @@ function exibirEstoque() {
     estoqueListaProdutosElemento.innerHTML = estadoVazio('estoque');
     return;
   }
-  const linhas = estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value), estoqueOrdem);
+  const linhas = estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value), estoqueOrdem), estoqueBuscaCampo.value);
   if (!linhas.length) {
     estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Nada Encontrado</li>';
     return;
@@ -7711,6 +7741,15 @@ function executarTestes() {
     igualJson(linhas.map(estoqueZerado), [false, false, true]);
     igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
     igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
+    // Preço na busca: redondo procura de 10% abaixo a 20% acima, exato primeiro; com centavos, exato.
+    igualJson(estoqueFiltrar(linhas, '10').map((linha) => linha.nome), ['Copo · Azul', 'Copo · Rosa']);
+    igualJson(estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(linhas, 'copo 11'), { criterio: 'nome', crescente: true }), 'copo 11').map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul']);
+    igualJson(estoqueFiltrar(linhas, '5,00').map((linha) => linha.nome), ['Sabão']);
+    igualJson(estoqueFiltrar(linhas, '10,50').map((linha) => linha.nome), []);
+    igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
+    igual(estoquePrecoDaBusca('5').maximo, 6);
+    igual(estoquePrecoDaBusca('5').minimo, 4.5);
+    igual(estoquePrecoDaBusca('6,20').redondo, false);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
     // Ordem: estoque e preço com os sem valor no fim; tocar de novo inverte.
     igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: true }).map((linha) => linha.nome), ['Sabão', 'Copo · Azul', 'Copo · Rosa']);
