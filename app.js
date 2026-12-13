@@ -5049,16 +5049,17 @@ function estoqueOrdenarPelaBusca(linhas, busca, precoDigitado = '') {
 
 // Ordem da lista do Estoque ({ criterio: 'nome' | 'estoque' | 'preco', crescente }), salva no aparelho.
 const ESTOQUE_ORDEM_CHAVE = 'estoqueOrdem';
-let estoqueOrdem = { criterio: 'nome', crescente: true };
+// Padrão: Mais Vendidos (pedido do Victor, 13/12), do mais vendido para o menos.
+let estoqueOrdem = { criterio: 'vendidos', crescente: false };
 try {
   const salva = JSON.parse(localStorage.getItem(ESTOQUE_ORDEM_CHAVE) || 'null');
-  if (['nome', 'estoque', 'preco'].includes(salva?.criterio)) estoqueOrdem = { criterio: salva.criterio, crescente: salva.crescente !== false };
+  if (['vendidos', 'nome', 'estoque', 'preco'].includes(salva?.criterio)) estoqueOrdem = { criterio: salva.criterio, crescente: salva.crescente !== false };
 } catch { /* ordem padrão */ }
 
 // Ordena as linhas por nome, quantidade em estoque ou preço. Sem valor (sem controle de estoque,
 // sem preço) vai sempre para o fim; empate desempata pelo nome.
 function estoqueOrdenar(linhas, { criterio, crescente }) {
-  const valor = (linha) => (criterio === 'estoque' ? (linha.controlaEstoque ? linha.quantidade ?? 0 : null) : linha.preco);
+  const valor = (linha) => (criterio === 'vendidos' ? linha.vendidos ?? 0 : criterio === 'estoque' ? (linha.controlaEstoque ? linha.quantidade ?? 0 : null) : linha.preco);
   const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
   return [...linhas].sort((a, b) => {
     if (criterio === 'nome') return crescente ? porNome(a, b) : porNome(b, a);
@@ -5082,7 +5083,8 @@ document.getElementById('estoque-ordem').addEventListener('click', (evento) => {
   if (!botao) return;
   const criterio = botao.dataset.ordem;
   // Mesmo critério inverte; critério novo começa no que mais interessa (nome A–Z, menos estoque, menor preço).
-  estoqueOrdem = { criterio, crescente: criterio === estoqueOrdem.criterio ? !estoqueOrdem.crescente : true };
+  // Mais Vendidos começa do mais vendido (decrescente).
+  estoqueOrdem = { criterio, crescente: criterio === estoqueOrdem.criterio ? !estoqueOrdem.crescente : criterio !== 'vendidos' };
   if (!modoTestes) localStorage.setItem(ESTOQUE_ORDEM_CHAVE, JSON.stringify(estoqueOrdem));
   exibirOrdemEstoque();
   if (estoqueLinhas.length) exibirEstoque();
@@ -5162,7 +5164,8 @@ async function lerEspelhoDeProdutos() {
   const { data: categorias } = await supabase.from('ip_categorias').select('id, nome').order('nome');
   estoqueCategorias = (categorias ?? []).map((categoria) => ({ id: Number(categoria.id), nome: categoria.nome }));
   exibirFiltroDeCategorias();
-  estoqueLinhas = estoqueLinhasDosProdutos(estoqueProdutosDoEspelho(linhas));
+  const vendidos = await carregarVendidosPorProduto();
+  estoqueLinhas = estoqueLinhasDosProdutos(estoqueProdutosDoEspelho(linhas)).map((linha) => ({ ...linha, vendidos: vendidos.get(linha.chave) ?? 0 }));
   exibirEstoque();
   exibirEstoqueAtualizado();
 }
@@ -5185,6 +5188,32 @@ function estoqueProdutosDoEspelho(linhas) {
     }
   });
   return [...produtos.values()];
+}
+
+// ----- Mais vendidos -----
+// Unidades vendidas por produto (chave '<produto>:<variação>'), conciliando as duas fontes sem contar
+// duas vezes: os itens das vendas do carrinho (não canceladas) e os itens das vendas do PDV da
+// InfinitePay (ip_vendas.pedido_itens). Venda do carrinho casada com a maquininha não tem pedido na
+// InfinitePay, e venda do PDV nunca casa com carrinho, então cada venda entra uma vez só.
+function somarVendidos(itensDoApp, pedidosDoPdv) {
+  const total = new Map();
+  const somar = (produtoId, variacaoId, quantidade) => {
+    if (produtoId == null) return;
+    const chave = `${produtoId}:${variacaoId ?? ''}`;
+    total.set(chave, (total.get(chave) ?? 0) + (Number(quantidade) || 0));
+  };
+  itensDoApp.forEach((item) => somar(item.produto_id, item.variacao_id, item.quantidade));
+  pedidosDoPdv.forEach((itens) => (itens ?? []).forEach((item) => somar(item.produto_id, item.variacao_id, item.quantidade)));
+  return total;
+}
+
+// Lê as duas fontes do banco (vazio se falhar: a ordem cai no nome).
+async function carregarVendidosPorProduto() {
+  const [{ data: doApp }, { data: doPdv }] = await Promise.all([
+    supabase.from(VENDAS_BALCAO_ITENS_TABELA).select('produto_id, variacao_id, quantidade, vendas_balcao!inner(situacao)').neq('vendas_balcao.situacao', 'cancelada'),
+    supabase.from('ip_vendas').select('pedido_itens').not('pedido_itens', 'is', null),
+  ]);
+  return somarVendidos(doApp ?? [], (doPdv ?? []).map((venda) => venda.pedido_itens));
 }
 
 // ----- Categorias dos produtos -----
@@ -7862,6 +7891,11 @@ function executarTestes() {
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
     // Ordem: estoque e preço com os sem valor no fim; tocar de novo inverte.
     igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: true }).map((linha) => linha.nome), ['Sabão', 'Copo · Azul', 'Copo · Rosa']);
+    // Mais Vendidos: soma carrinho e PDV pela chave produto:variação; empate pelo nome.
+    const vendidos = somarVendidos([{ produto_id: 1, variacao_id: 10, quantidade: 2 }], [[{ produto_id: 1, variacao_id: 10, quantidade: 1 }, { produto_id: 2, variacao_id: null, quantidade: 5 }], null]);
+    igualJson([...vendidos], [['1:10', 3], ['2:', 5]]);
+    const comVendidos = linhas.map((linha, indice) => ({ ...linha, vendidos: [0, 4, 0][indice] }));
+    igualJson(estoqueOrdenar(comVendidos, { criterio: 'vendidos', crescente: false }).map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul', 'Sabão']);
     igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: false }).map((linha) => linha.nome), ['Copo · Azul', 'Sabão', 'Copo · Rosa']);
     igualJson(estoqueOrdenar(linhas, { criterio: 'preco', crescente: false }).map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul', 'Sabão']);
     igualJson(estoqueOrdenar(linhas, { criterio: 'nome', crescente: false }).map((linha) => linha.nome), ['Sabão', 'Copo · Rosa', 'Copo · Azul']);
