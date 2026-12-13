@@ -4275,6 +4275,8 @@ const contasSimulacaoNovoElemento = document.getElementById('contas-simulacao-no
 const contasSimulacaoJanelaElemento = document.getElementById('contas-simulacao-janela');
 const contasSimulacaoFormularioElemento = document.getElementById('contas-simulacao-formulario');
 const contasSimulacaoValorCampo = document.getElementById('contas-simulacao-valor');
+// Máscara antes do montarParcelasSimulacao (registrado mais abaixo), para ele já ler o valor formatado.
+aplicarMascaraMoney(contasSimulacaoValorCampo);
 const contasSimulacaoPrazosCampo = document.getElementById('contas-simulacao-prazos');
 const contasSimulacaoParcelasElemento = document.getElementById('contas-simulacao-parcelas');
 const contasSimulacaoErroElemento = document.getElementById('contas-simulacao-erro');
@@ -4943,6 +4945,8 @@ bloquearDuranteSubmit(fiadoPagamentoFormularioElemento, async (e) => {
 const estoqueListaProdutosElemento = document.getElementById('estoque-lista-produtos');
 const estoqueBuscaCampo = document.getElementById('estoque-busca-campo');
 const estoqueBuscaPrecoCampo = document.getElementById('estoque-busca-preco');
+// Mesma máscara dos outros valores: 500 vira 5,00 (redondo = faixa) e 620 vira 6,20 (exato).
+aplicarMascaraMoney(estoqueBuscaPrecoCampo);
 const estoqueTotalProdutosElemento = document.getElementById('estoque-total-produtos');
 const estoqueSemEstoqueElemento = document.getElementById('estoque-sem-estoque');
 let estoqueLinhas = [];
@@ -5011,7 +5015,7 @@ function estoquePrecoBate(linha, preco) {
 function estoqueFiltrar(linhas, busca, precoDigitado = '') {
   const termos = textoDeBusca(busca).split(' ').filter(Boolean);
   // Campo Preço (ao lado da busca): só preço, combinado com o que estiver no campo do nome.
-  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, ''));
+  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, '').replace(/\./g, ''));
   if (preco) linhas = linhas.filter((linha) => estoquePrecoBate(linha, preco));
   if (!termos.length) return linhas;
   return linhas.filter((linha) => {
@@ -5027,7 +5031,7 @@ function estoqueFiltrar(linhas, busca, precoDigitado = '') {
 // Com preço na busca, quem tem o preço exato vem primeiro, depois os mais perto dele; quem só bateu
 // pelo texto vai para o fim. Empate mantém a ordem escolhida (Nome, Estoque, Preço).
 function estoqueOrdenarPelaBusca(linhas, busca, precoDigitado = '') {
-  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, ''))
+  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, '').replace(/\./g, ''))
     ?? textoDeBusca(busca).split(' ').map(estoquePrecoDaBusca).filter(Boolean).at(-1);
   if (!preco) return linhas;
   const distancia = (linha) => (estoquePrecoBate(linha, preco) ? Math.abs(linha.preco - preco.valor) : Infinity);
@@ -7759,6 +7763,8 @@ function executarTestes() {
     // Campo Preço separado, combinado com o nome.
     igualJson(estoqueFiltrar(linhas, 'copo', '11').map((linha) => linha.nome), ['Copo · Azul', 'Copo · Rosa']);
     igualJson(estoqueFiltrar(linhas, '', 'R$ 5').map((linha) => linha.nome), ['Sabão']);
+    igualJson(estoqueFiltrar(linhas, '', '5,00').map((linha) => linha.nome), ['Sabão']);
+    igualJson(estoqueFiltrar(linhas, '', '1.000,00').map((linha) => linha.nome), []);
     igualJson(estoqueOrdenarPelaBusca(linhas.slice(0, 2), 'copo', '11').map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul']);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
     // Ordem: estoque e preço com os sem valor no fim; tocar de novo inverte.

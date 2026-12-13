@@ -96,7 +96,8 @@ Contas a Pagar não cria lançamentos no Salário.
   esquerda (digitar `12345` resulta em `123,45`).
 - **Todo campo de valor usa essa máscara**, inclusive os que abrem em janela:
   valor atual do Empréstimo, `+`/`−` da Roberta, e o
-  lápis que edita o valor de uma ocorrência. Essas janelas são do próprio app
+  lápis que edita o valor de uma ocorrência; também a Simulação De Compra de
+  Contas e o campo Preço da busca de produtos (13/12). Essas janelas são do próprio app
   (não o `prompt()` do navegador), vêm preenchidas quando há um valor sugerido
   e mostram o erro na própria janela; fechar (×, Esc) cancela sem gravar. Só o
   valor atual do Empréstimo aceita `0,00`. Todas as janelas do app ficam fixas
@@ -1762,7 +1763,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Resumo: total de linhas (Produtos) e quantas estão Sem Estoque.
 - Busca por nome, SKU ou código de barras, sem acento; cada palavra precisa
   aparecer. **Busca por preço** (13/12, pedido do Victor): campo **Preço** à
-  direita da busca, na mesma linha, combinado com o nome (também aceita o preço
+  direita da busca, na mesma linha, com a máscara de valor (500 vira 5,00),
+  combinado com o nome (também aceita o preço
   digitado na busca do nome, "copo 5"): valor redondo, sem centavos ("5" ou "5,00"), procura de 10%
   abaixo a 20% acima (5 → R$ 4,50 a R$ 6,00); com centavos ("6,20", "4,45")
   procura o preço exato. Usa o preço mostrado (o promocional quando vale). Com
