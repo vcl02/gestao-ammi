@@ -1620,9 +1620,11 @@ function abrirTelaInicialAposLogin() {
   showView(tela);
   voltarRolagemSalva(tela);
   if (cookie) salvarCookieInfinitepay(cookie);
+  else verificarSessaoDoBackend();
 }
 
 // Salva o cookie da extensão com a tela travada (blur e "Atualizando Sessão") até a resposta.
+// O backend .NET recebe o mesmo cookie para a sessão própria dele (em segundo plano).
 async function salvarCookieInfinitepay(cookie) {
   const carregandoElemento = document.getElementById('infinitepay-carregando');
   carregandoElemento.showModal();
@@ -1630,6 +1632,50 @@ async function salvarCookieInfinitepay(cookie) {
     await salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
   } finally {
     carregandoElemento.close();
+  }
+  entregarCookieAoBackend(cookie);
+}
+
+// ===== Sessão própria do backend .NET (repo vcl02/ammi-backend) =====
+// O backend tem a sessão dele na InfinitePay (decisão do Victor, 13/12): o app entrega o cookie que a
+// extensão lê e o backend guarda criptografado. Nada aqui trava a tela nem mostra erro: falha só vai
+// para o console, e a Edge Function segue funcionando igual.
+const BACKEND_URL = 'https://ammi-backend-production.up.railway.app';
+const BACKEND_ESTADOS_PEDIR_COOKIE = new Set(['sem_sessao', 'sessao_expirada']);
+let backendSessaoVerificada = false;
+
+async function chamarBackend(caminho, opcoes = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  const resposta = await fetch(`${BACKEND_URL}${caminho}`, {
+    ...opcoes,
+    headers: { authorization: `Bearer ${session.access_token}`, 'content-type': 'application/json', ...(opcoes.headers ?? {}) },
+  });
+  if (!resposta.ok) throw new Error(`backend ${caminho}: ${resposta.status}`);
+  return resposta.json();
+}
+
+async function entregarCookieAoBackend(cookie) {
+  try {
+    const resposta = await chamarBackend('/infinitepay/sessao', { method: 'POST', body: JSON.stringify({ cookie }) });
+    console.info('Sessão do backend:', resposta?.estado);
+  } catch (erro) {
+    console.warn('Sessão do backend não entregue', erro);
+  }
+}
+
+// Uma vez por carregamento: se o backend estiver sem sessão (ou com ela vencida), pede o cookie à
+// extensão e entrega só a ele. Nunca durante a pausa do 429.
+async function verificarSessaoDoBackend() {
+  if (backendSessaoVerificada || Date.now() < infinitepayPausaAteMs) return;
+  backendSessaoVerificada = true;
+  try {
+    const estado = await chamarBackend('/infinitepay/sessao');
+    if (!BACKEND_ESTADOS_PEDIR_COOKIE.has(estado?.estado)) return;
+    const cookie = await pedirCookieAExtensaoInfinitepay();
+    if (cookie) await entregarCookieAoBackend(cookie);
+  } catch (erro) {
+    console.warn('Sessão do backend não verificada', erro);
   }
 }
 
