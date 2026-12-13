@@ -1789,6 +1789,31 @@ input[readonly] {
 }
 
 /* ===================== MODAL ===================== */
+/* Barras de rolagem finas e discretas no app todo (sem setas). Quem esconde a barra
+   (faixas arrastáveis) continua escondendo: a classe vence o seletor universal. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--texto-suave) 35%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--texto-suave) 35%, transparent);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
 .modal-aviso {
   position: fixed;
   max-width: min(420px, calc(100vw - 32px));
@@ -5385,11 +5410,29 @@ summary.estoque-venda-resumo .estoque-venda-forma::before {
   color: var(--texto-suave);
 }
 
+/* Janela Categoria: rola só a lista; título, busca e Salvar ficam sempre à vista */
+.modal-aviso.estoque-categoria-janela {
+  overflow: hidden;
+}
+
+.estoque-categoria-janela[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.estoque-categoria-janela form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .estoque-categoria-lista {
   list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  max-height: 50vh;
+  margin: 8px 0;
+  padding: 0 4px 0 0;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
