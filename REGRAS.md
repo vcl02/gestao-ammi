@@ -1801,6 +1801,17 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 - Tocar (ou Enter) num produto põe 1 no carrinho; de novo, soma. A linha ganha
   a pílula verde "N×" com o que já está no carrinho. Produto sem preço não entra.
+- **Leitor de código de barras** (13/12, pedido do Victor; leitor USB em modo
+  teclado). Em qualquer tela, com o app aberto, uma rajada de 6+ teclas com no
+  máximo 50 ms entre elas (fim no Enter ou numa pausa de 120 ms) é leitura: o
+  produto com esse código de barras (exato, depois sem zeros à esquerda) ou SKU
+  entra no carrinho (+1), sem trocar de tela, com bipe, vibração no celular e
+  aviso "Nome · N No Carrinho" (+ "Sem Estoque" se zerado). Não achou: "Código
+  Não Encontrado · <código>"; sem preço: não entra. Leitura dentro de um campo
+  devolve o campo ao valor anterior e o Enter do leitor não envia o formulário.
+  Atalhos de dígito e N do PC esperam ~80 ms e não disparam se vier outra tecla
+  logo (era o leitor). Ajuste em `LEITOR_INTERVALO_MS` (maior se o leitor não for
+  reconhecido; menor se digitação rápida virar leitura).
 - **Limpar** (13/12, pedido do Victor), ao lado do título Carrinho, só com
   itens: esvazia o carrinho em montagem (itens, desconto/acréscimo, Recebido e
   Cliente) sem pergunta, com Desfazer por 6 s. Vendas já registradas não mudam.
