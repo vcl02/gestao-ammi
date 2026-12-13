@@ -1980,6 +1980,13 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   InfinitePay com os produtos escolhidos lá, que já baixou o estoque, então
   casar com um carrinho do app daria baixa dupla. Só a venda digitada na
   maquininha (sem pedido) casa.
+- **Cartão sem dúvida** (decisão do Victor, 13/12): para cada valor, se há mais
+  carrinhos no cartão aguardando do que vendas livres da maquininha que servem
+  a eles, nenhum desses carrinhos casa sozinho. Ficam com "Confira: Valor
+  Repetido" no Histórico (aviso "Cartão De Mesmo Valor: Confira No Histórico"
+  quando aparece um novo) e o **Recebi** do carrinho certo liga a venda da
+  maquininha de mesmo valor mais antiga. Com tantas vendas quanto carrinhos,
+  casa normal. O Pix segue casando sozinho (Victor aceita o risco).
 - Ao finalizar no cartão, o app confere a maquininha no **mesmo ritmo do Pix**
   (1ª leitura 5 s depois, depois a cada 7 s, até 5 vezes, ~35 s; uma chamada por
   vez, nunca na pausa por 429). Casou: a venda vira Paga, baixa o estoque e
