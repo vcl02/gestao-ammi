@@ -1768,7 +1768,8 @@ function showView(name) {
   if (name === 'fiado') esconderItensQueNaoCabem('fiado-devedores');
   if (name === 'salario') esconderItensQueNaoCabem('salario-dias');
   if (name === 'contas-pagar' || name === 'home') carregarContasPagar();
-  if (name === 'fiado' || name === 'home') carregarFiado();
+  // Vendas também carrega o Fiado: o campo Cliente da forma Fiado usa as mesmas sugestões de nome.
+  if (name === 'fiado' || name === 'home' || name === 'estoque') carregarFiado();
   if (name === 'estoque') {
     carregarEstoque();
     carregarVendasBalcao();

@@ -1788,7 +1788,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**.
   Com **Dinheiro**, o campo Recebido mostra o **Troco** (recebido − total;
   "Falta" em vermelho se for menos). Só conta na tela, nada é gravado.
-  **Fiado** pede a cliente (mesmas sugestões do Fiado), nasce Paga (baixa o
+  **Fiado** pede a cliente (mesmas sugestões do Fiado, carregadas também ao abrir a tela Vendas), nasce Paga (baixa o
   estoque) e lança no Fiado uma venda de hoje com o total, descrição com os
   itens ("2x Moranguete, Papel") e origem `balcao:<id da venda>`, reaproveitando
   a grafia do nome já usado. O recebimento segue o Fiado de sempre (Pix exato
