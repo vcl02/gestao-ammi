@@ -777,7 +777,13 @@
         <span id="estoque-atualizado" class="estoque-atualizado"></span>
       </section>
 
-      <!-- Carrinho: itens com − e +, total, forma de pagamento, Finalizar e as vendas de hoje (à direita no desktop) -->
+      <!-- Duas partes: Vender (produtos e carrinho) e Histórico (vendas já feitas, com a lista inteira) -->
+      <div id="estoque-modos" class="estoque-modos" role="group" aria-label="Vender Ou Histórico">
+        <button type="button" data-modo="vender" aria-pressed="true">Vender</button>
+        <button type="button" data-modo="historico" aria-pressed="false">Histórico<span id="estoque-aguardando-contador" class="estoque-aguardando-contador" title="Aguardando Pagamento" hidden></span></button>
+      </div>
+
+      <!-- Carrinho: itens com − e +, total, forma de pagamento e Finalizar (à direita no desktop, mais largo) -->
       <form id="estoque-carrinho-formulario" class="bloco estoque-carrinho">
         <h3 class="estoque-carrinho-titulo">Carrinho</h3>
         <ul id="estoque-carrinho-itens" class="estoque-carrinho-itens"></ul>
@@ -811,10 +817,18 @@
         <p id="estoque-pix-obs" class="estoque-pix-obs">Finalize O Pix Com O Cliente Já Com A Câmera Aberta</p>
         <button type="submit" id="estoque-carrinho-finalizar" disabled>Finalizar Venda</button>
         <p id="estoque-carrinho-erro" class="erro" hidden></p>
-        <!-- Vendas do balcão de hoje, a mais recente em cima -->
-        <h3 class="estoque-carrinho-titulo estoque-vendas-titulo">Vendas De Hoje</h3>
-        <ul id="estoque-lista-vendas" class="estoque-vendas"></ul>
       </form>
+
+      <!-- Histórico: as vendas do período escolhido, agrupadas por dia; cada venda abre e fecha os produtos -->
+      <section id="estoque-historico" class="estoque-historico" aria-label="Histórico De Vendas" hidden>
+        <div id="estoque-historico-periodo" class="filtro-periodo" role="group" aria-label="Período">
+          <button type="button" data-periodo="hoje" aria-pressed="false">Hoje</button>
+          <button type="button" data-periodo="semana" aria-pressed="true">7 Dias</button>
+          <button type="button" data-periodo="mes" aria-pressed="false">Mês</button>
+          <button type="button" data-periodo="tudo" aria-pressed="false">Tudo</button>
+        </div>
+        <ul id="estoque-lista-vendas" class="estoque-vendas"></ul>
+      </section>
 
       <!-- Lista: busca por nome, SKU ou código de barras e os produtos em ordem alfabética -->
       <div class="lista-grupo estoque-lista-grupo">

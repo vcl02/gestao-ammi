@@ -3637,10 +3637,43 @@ input[readonly] {
   #view-salario { --cor-modulo: var(--primaria-clara); }
   #view-estoque { --cor-modulo: var(--sucesso); }
 
-  /* Estoque: o carrinho à direita rola sozinho se crescer (muitos itens ou vendas no dia) */
+  /* Vendas: carrinho bem mais largo à direita (rola sozinho se crescer); o Vender | Histórico fica numa
+     linha própria e o Histórico ocupa a largura toda */
+  .grade-desktop #view-estoque:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(460px, 40%);
+    grid-template-areas:
+      "titulo titulo"
+      "resumo resumo"
+      "modos modos"
+      "lista formulario";
+  }
+
   .grade-desktop #view-estoque > form.estoque-carrinho {
     max-height: calc(100vh - 140px);
     overflow-y: auto;
+    padding: 28px;
+  }
+
+  .grade-desktop #view-estoque > .estoque-modos {
+    grid-area: modos;
+    max-width: 420px;
+  }
+
+  .grade-desktop #view-estoque > .estoque-historico {
+    grid-row: lista;
+    grid-column: lista-start / formulario-end;
+  }
+
+  /* Histórico no PC: as vendas do dia em colunas, cada dia começa numa linha nova */
+  .grade-desktop #estoque-lista-vendas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+
+  .grade-desktop #estoque-lista-vendas > :is(.estoque-vendas-dia, .estado-vazio) {
+    grid-column: 1 / -1;
   }
 
   .grade-desktop .painel > * {
@@ -4799,10 +4832,6 @@ textarea {
   font-size: var(--fonte-subtitulo);
 }
 
-.estoque-vendas-titulo {
-  margin-top: var(--espaco-bloco);
-}
-
 .estoque-carrinho-itens,
 .estoque-vendas {
   list-style: none;
@@ -4924,16 +4953,226 @@ textarea {
   box-shadow: var(--sombra-pequena);
 }
 
-/* Vendas de hoje: cada venda é um cartãozinho de duas linhas, itens e botões no pé */
+/* Histórico: cada venda é um cartãozinho; o resumo (duas linhas e a prévia dos itens) abre e fecha os produtos */
 .estoque-venda {
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-medio);
+  background: var(--neutro-fundo);
+}
+
+.estoque-venda-resumo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-medio);
+  list-style: none;
+}
+
+summary.estoque-venda-resumo {
+  cursor: pointer;
+}
+
+summary.estoque-venda-resumo::-webkit-details-marker {
+  display: none;
+}
+
+/* Setinha de abrir ao lado da forma; gira quando a venda está aberta */
+summary.estoque-venda-resumo .estoque-venda-forma::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 2px 2px;
+  border-right: 2px solid var(--texto-suave);
+  border-bottom: 2px solid var(--texto-suave);
+  transform: rotate(-45deg);
+  transition: transform var(--duracao-padrao) ease;
+}
+
+.estoque-venda-detalhes[open] .estoque-venda-forma::before {
+  transform: rotate(45deg);
+}
+
+/* Aberta, a prévia de uma linha dá lugar à lista dos produtos */
+.estoque-venda-detalhes[open] .estoque-venda-itens {
+  display: none;
+}
+
+.estoque-venda-produtos {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--borda);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.estoque-venda-produtos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fonte-texto);
+}
+
+.estoque-venda-produtos li > span:last-child:not(:first-child) {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.estoque-venda-produtos strong {
+  color: var(--cor-modulo, var(--sucesso));
+  font-variant-numeric: tabular-nums;
+}
+
+.estoque-venda-produtos .estoque-venda-desconto {
+  color: var(--texto-suave);
+}
+
+/* Cabeçalho de cada dia: nome do dia e quantas vendas / quanto vendeu (sem as canceladas) */
+.estoque-vendas-dia {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 0 2px;
+}
+
+.estoque-vendas-dia:first-child {
+  margin-top: 0;
+}
+
+.estoque-vendas-dia-nome {
+  font-size: var(--fonte-subtitulo);
+  font-weight: 700;
+}
+
+.estoque-vendas-dia-resumo {
+  color: var(--texto-suave);
+  font-size: var(--fonte-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vender | Histórico: duas pílulas grandes logo abaixo do resumo */
+.estoque-modos {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 var(--espaco-bloco);
+  padding: 4px;
+  border-radius: var(--raio-pilula);
   background: var(--neutro-fundo);
+}
+
+.estoque-modos button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--fonte-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--duracao-padrao) ease, color var(--duracao-padrao) ease;
+}
+
+.estoque-modos button[aria-pressed="true"] {
+  background: var(--fundo-bloco);
+  color: var(--texto);
+  box-shadow: var(--sombra-pequena);
+}
+
+.estoque-aguardando-contador {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--raio-pilula);
+  background: var(--alerta);
+  color: #fff;
+  font-size: var(--fonte-minuscula);
+  font-weight: 700;
+}
+
+.estoque-aguardando-contador[hidden] {
+  display: none;
+}
+
+/* Histórico aberto: some a parte de vender (produtos, carrinho e o botão do carrinho no celular) */
+#view-estoque[data-modo="historico"] > :is(form.estoque-carrinho, .estoque-lista-grupo, .estoque-carrinho-botao) {
+  display: none;
+}
+
+.estoque-historico[hidden] {
+  display: none;
+}
+
+.estoque-historico .filtro-periodo {
+  margin-top: 0;
+}
+
+/* Carrinho espaçoso: itens, botões − e +, total e Finalizar maiores */
+#view-estoque .estoque-carrinho {
+  gap: 14px;
+}
+
+#view-estoque .estoque-carrinho-titulo {
+  font-size: var(--fonte-destaque);
+}
+
+#view-estoque .estoque-carrinho-item {
+  gap: 8px 14px;
+  padding: 4px 0 12px;
+}
+
+#view-estoque .estoque-carrinho-item-nome {
+  font-size: var(--fonte-base);
+  font-weight: 600;
+}
+
+#view-estoque .estoque-carrinho-passos {
+  gap: 12px;
+}
+
+#view-estoque .estoque-carrinho-passos button {
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+}
+
+#view-estoque .estoque-carrinho-quantidade {
+  min-width: 28px;
+  font-size: var(--fonte-subtitulo);
+}
+
+#view-estoque .estoque-carrinho-subtotal {
+  font-size: var(--fonte-subtitulo);
+}
+
+#view-estoque .estoque-carrinho-total-linha {
+  padding-top: 6px;
+  font-size: var(--fonte-subtitulo);
+}
+
+#view-estoque .estoque-carrinho-total-linha strong {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+#view-estoque .estoque-formas button {
+  padding: 12px 6px;
+  font-size: var(--fonte-base);
+}
+
+#estoque-carrinho-finalizar {
+  min-height: 56px;
+  font-size: var(--fonte-subtitulo);
 }
 
 .estoque-venda-forma {
@@ -5003,11 +5242,8 @@ textarea {
   text-decoration: line-through;
 }
 
-.estoque-venda-abre-pix {
-  cursor: pointer;
-}
-
-.estoque-venda-tentar {
+.estoque-venda-tentar,
+.estoque-venda-qr {
   padding: 4px 10px;
   border: 1px solid var(--borda);
   border-radius: var(--raio-pilula);
