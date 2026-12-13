@@ -656,11 +656,12 @@ function tituloDePagadorFora(titulo: unknown, nomes: string[]) {
 // Pix recebidos dos pagadores fora das vendas (pagadoresForaDasVendas), somados por dia: { 'AAAA-MM-DD': valor }.
 // Aceita o nome com sufixo (ex.: "AMMI PLASTICOS LTDA ME") e sem o "LTDA", caso o extrato varie.
 // Só cobre os dias da 1ª página do extrato (os 100 movimentos mais recentes).
-function pixForaDasVendasPorDia(itens: any[], foraDasVendas: string[]) {
+// Também entram os Pix de vendas_pix_data (venda de outro dia): saem do dia em que caíram.
+function pixForaDasVendasPorDia(itens: any[], foraDasVendas: string[], deOutroDia: Set<string> = new Set()) {
   const porDia: Record<string, number> = {};
   for (const item of itens) {
     if (item?.direction !== 'in' || item?.type !== 'Pix' || item?.striked) continue;
-    if (!tituloDePagadorFora(item?.title, foraDasVendas)) continue;
+    if (!tituloDePagadorFora(item?.title, foraDasVendas) && !deOutroDia.has(String(item?.id))) continue;
     const centavos = Number(item?.rawAmount);
     if (!Number.isFinite(centavos) || centavos <= 0) continue;
     const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
@@ -801,7 +802,9 @@ async function sincronizarPixDaGerente() {
     }
   }
   const foraDasVendas = await pagadoresForaDasVendas();
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
+  const { data: deOutroDia } = await admin.from('vendas_pix_data').select('pix_id');
+  const idsDeOutroDia = new Set((deOutroDia ?? []).map((linha: any) => String(linha.pix_id)));
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas, idsDeOutroDia), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):

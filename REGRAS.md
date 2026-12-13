@@ -770,7 +770,12 @@ Salário com a InfinitePay (uma sincronização por vez):
   normal e aparece no Histórico com essa descrição (13/12: **AMMI STORE
   EMBALAGENS**, conta do Victor no Mercado Pago → "Boleto CONDOMINIO PACO
   IMPERIAL - Sacos de lixo", sem produtos; conta no dia em que o Pix entra, não
-  no da emissão do boleto). AMMI PLASTICOS (decisão de 29/11/2026, reforçada em
+  no da emissão do boleto). **Venda de outro dia** (13/12, migration 056): um
+  Pix com linha em `vendas_pix_data` (id do extrato → `data_venda`) sai do dia
+  em que caiu (entra em `fora_das_vendas`) e a venda vai para `data_venda` por
+  uma linha à mão no Salário (origem `pix-data:<id>`). Usado uma vez para os 2
+  Pix do boleto do CONDOMINIO PACO IMPERIAL (venda de 02/12); regra geral de
+  boleto fica para depois. AMMI PLASTICOS (decisão de 29/11/2026, reforçada em
   08/12/2026: é troca de dinheiro vivo por Pix, só mexe no Saldo). A mesma
   leitura do extrato devolve o total deles por dia (`fora_das_vendas`), e o app
   tira esse valor do líquido antes do `venda_base`, do *Vendas hoje* e das
