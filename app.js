@@ -4603,25 +4603,17 @@ document.addEventListener('click', (evento) => {
 const fiadoTotalElemento = document.getElementById('fiado-total');
 const fiadoPessoasDevendoElemento = document.getElementById('fiado-pessoas-devendo');
 const fiadoListaPessoasElemento = document.getElementById('fiado-lista-pessoas');
-const fiadoVendaFormularioElemento = document.getElementById('fiado-venda-formulario');
-const fiadoVendaErroElemento = document.getElementById('fiado-venda-erro');
-const fiadoVendaPessoaCampo = document.getElementById('fiado-venda-pessoa');
 const fiadoPessoasDatalistElemento = document.getElementById('fiado-pessoas-datalist');
 const fiadoPixPendentesListaElemento = document.getElementById('fiado-pix-pendentes-lista');
-const fiadoVendaValorCampo = document.getElementById('fiado-venda-valor');
-const fiadoVendaDataCampo = document.getElementById('fiado-venda-data');
-const fiadoVendaDescricaoCampo = document.getElementById('fiado-venda-descricao');
 const fiadoPagamentoFormularioElemento = document.getElementById('fiado-pagamento-formulario');
 const fiadoPagamentoErroElemento = document.getElementById('fiado-pagamento-erro');
 const fiadoPagamentoPessoaSeletorElemento = document.getElementById('fiado-pagamento-pessoa');
 const fiadoPagamentoValorCampo = document.getElementById('fiado-pagamento-valor');
 const fiadoPagamentoDataCampo = document.getElementById('fiado-pagamento-data');
 const fiadoPagamentoDescricaoCampo = document.getElementById('fiado-pagamento-descricao');
-aplicarMascaraMoney(fiadoVendaValorCampo);
 aplicarMascaraMoney(fiadoPagamentoValorCampo);
 
 async function carregarFiado() {
-  fiadoVendaDataCampo.value = fiadoVendaDataCampo.value || hojeISO();
   fiadoPagamentoDataCampo.value = fiadoPagamentoDataCampo.value || hojeISO();
 
   const [{ data: lancamentos, error }, { data: clientes }, { data: pixPendentes }] = await Promise.all([
@@ -4849,61 +4841,6 @@ fiadoListaPessoasElemento.addEventListener('click', async (e) => {
       } : null,
     });
   }
-});
-
-bloquearDuranteSubmit(fiadoVendaFormularioElemento, async (e) => {
-  e.preventDefault();
-  fiadoVendaErroElemento.hidden = true;
-
-  const nomePessoa = fiadoVendaPessoaCampo.value.trim();
-  const valor = parseMoney(fiadoVendaValorCampo.value);
-  const data = fiadoVendaDataCampo.value;
-  const descricao = fiadoVendaDescricaoCampo.value.trim();
-
-  if (!nomePessoa) {
-    fiadoVendaErroElemento.textContent = 'Informe o nome da pessoa.';
-    fiadoVendaErroElemento.hidden = false;
-    return;
-  }
-
-  if (!valor || valor <= 0) {
-    fiadoVendaErroElemento.textContent = 'Informe um valor válido.';
-    fiadoVendaErroElemento.hidden = false;
-    return;
-  }
-
-  const { data: nomesExistentes, error: errBusca } = await supabase
-    .from(FIADO_TABELA)
-    .select('pessoa_nome');
-
-  if (errBusca) {
-    fiadoVendaErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
-    fiadoVendaErroElemento.hidden = false;
-    return;
-  }
-
-  const pessoaNomeExistente = nomesExistentes.find((lancamento) => {
-    return chavePessoaFiado(lancamento.pessoa_nome) === chavePessoaFiado(nomePessoa);
-  })?.pessoa_nome;
-
-  const { error } = await supabase.from(FIADO_TABELA).insert({
-    tipo: 'venda',
-    pessoa_nome: pessoaNomeExistente || nomePessoa,
-    valor,
-    data,
-    descricao: descricao || null,
-  });
-
-  if (error) {
-    fiadoVendaErroElemento.textContent = 'Erro ao salvar. Tente novamente.';
-    fiadoVendaErroElemento.hidden = false;
-    return;
-  }
-
-  fiadoVendaFormularioElemento.reset();
-  mostrarAviso('Salvo');
-  fiadoVendaDataCampo.value = hojeISO();
-  await carregarFiado();
 });
 
 bloquearDuranteSubmit(fiadoPagamentoFormularioElemento, async (e) => {
@@ -5284,11 +5221,48 @@ estoqueCarrinhoFormulario.querySelector('.estoque-formas').addEventListener('cli
   botao.parentElement.querySelectorAll('button').forEach((cada) => cada.setAttribute('aria-pressed', String(cada === botao)));
   document.getElementById('estoque-pix-obs').hidden = estoqueFormaEscolhida !== 'pix';
   estoqueFiadoPessoaCampo.hidden = estoqueFormaEscolhida !== 'fiado';
+  if (estoqueFormaEscolhida !== 'fiado') estoqueFiadoSugestoesElemento.hidden = true;
   exibirCarrinho();
   if (estoqueFormaEscolhida === 'fiado') estoqueFiadoPessoaCampo.focus();
 });
 
 const estoqueFiadoPessoaCampo = document.getElementById('estoque-fiado-pessoa');
+const estoqueFiadoSugestoesElemento = document.getElementById('estoque-fiado-sugestoes');
+const ESTOQUE_FIADO_SUGESTOES_MAXIMO = 8;
+
+// Clientes do Fiado que batem com o digitado (sem acento; cada palavra precisa aparecer). Campo vazio = todos.
+function estoqueFiltrarClientes(nomes, digitado) {
+  const palavras = normalizarNomeContaExtrato(digitado).split(' ').filter(Boolean);
+  return nomes.filter((nome) => {
+    const alvo = normalizarNomeContaExtrato(nome);
+    return palavras.every((palavra) => alvo.includes(palavra));
+  });
+}
+
+// Mostra a lista de clientes embaixo do campo (a sugestão do navegador só aparece digitando e falha
+// no celular). Os nomes vêm do datalist do Fiado, preenchido ao carregar o Fiado.
+function exibirSugestoesClienteFiado() {
+  const nomes = [...document.querySelectorAll('#fiado-pessoas-datalist option')].map((opcao) => opcao.value);
+  const digitado = estoqueFiadoPessoaCampo.value.trim();
+  const achados = estoqueFiltrarClientes(nomes, digitado)
+    .filter((nome) => chavePessoaFiado(nome) !== chavePessoaFiado(digitado))
+    .slice(0, ESTOQUE_FIADO_SUGESTOES_MAXIMO);
+  estoqueFiadoSugestoesElemento.innerHTML = achados
+    .map((nome) => `<li role="option"><button type="button" data-nome="${escaparHtml(nome)}">${escaparHtml(nome)}</button></li>`).join('');
+  estoqueFiadoSugestoesElemento.hidden = !achados.length || estoqueFiadoPessoaCampo.hidden;
+}
+estoqueFiadoPessoaCampo.addEventListener('focus', exibirSugestoesClienteFiado);
+estoqueFiadoPessoaCampo.addEventListener('input', exibirSugestoesClienteFiado);
+// Sai do campo: esconde (um pouco depois, para o toque no nome chegar antes).
+estoqueFiadoPessoaCampo.addEventListener('blur', () => setTimeout(() => { estoqueFiadoSugestoesElemento.hidden = true; }, 150));
+// pointerdown evita que o campo perca o foco antes do toque no nome contar.
+estoqueFiadoSugestoesElemento.addEventListener('pointerdown', (evento) => evento.preventDefault());
+estoqueFiadoSugestoesElemento.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('button[data-nome]');
+  if (!botao) return;
+  estoqueFiadoPessoaCampo.value = botao.dataset.nome;
+  estoqueFiadoSugestoesElemento.hidden = true;
+});
 const estoqueRecebidoCampo = document.getElementById('estoque-recebido');
 aplicarMascaraMoney(estoqueRecebidoCampo);
 
@@ -7762,7 +7736,7 @@ function executarTestes() {
     });
   });
   teste('Interface — nos formulários a Descrição vem logo depois do Valor', () => {
-    ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-venda', 'fiado-pagamento'].forEach((modulo) => {
+    ['caixa-casa', 'salario-pagamento', 'contas-pagar', 'fiado-pagamento'].forEach((modulo) => {
       const campos = Array.from(document.querySelectorAll(`#${modulo}-valor, #${modulo}-descricao, #${modulo}-data, #${modulo}-data-inicio`));
       igual(campos[0].id, `${modulo}-valor`);
       igual(campos[1].id, `${modulo}-descricao`);
@@ -7779,14 +7753,10 @@ function executarTestes() {
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
   });
-  teste('Interface — Fiado troca Venda/Pagamento pelo seletor pequeno dos formulários, sem abas grandes', () => {
-    igual(document.querySelector('#view-fiado > .alternador'), null);
-    document.getElementById('fiado-aba-na-venda-pagamento').nextElementSibling.click();
+  teste('Interface — Fiado só tem o formulário de Pagamento (venda fiado sai pelo carrinho)', () => {
+    igual(document.getElementById('fiado-venda-formulario'), null);
+    igual(document.querySelector('#view-fiado .alternador'), null);
     igual(document.getElementById('fiado-pagamento-formulario').classList.contains('aba-painel-ativo'), true);
-    igual(document.getElementById('fiado-aba-no-pagamento-pagamento').checked, true);
-    document.querySelector('label[for="fiado-aba-no-pagamento-venda"]').click();
-    igual(document.getElementById('fiado-venda-formulario').classList.contains('aba-painel-ativo'), true);
-    igual(document.getElementById('fiado-aba-na-venda-venda').checked, true);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
     igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');
@@ -7847,10 +7817,12 @@ function executarTestes() {
   teste('Interface — Contas a Pagar não tem mais a opção de conta pessoal', () => {
     igual(Boolean(document.getElementById('contas-pagar-pessoal')), false);
   });
-  teste('Interface — Fiado permite escolher sugestão ou digitar nome novo', () => {
-    const pessoa = document.getElementById('fiado-venda-pessoa');
-    igual(pessoa.getAttribute('list'), 'fiado-pessoas-datalist');
-    igual(Boolean(document.getElementById('fiado-pessoas-datalist')), true);
+  teste('Interface — Cliente do Fiado no carrinho permite escolher sugestão ou digitar nome novo', () => {
+    const pessoa = document.getElementById('estoque-fiado-pessoa');
+    igual(Boolean(document.getElementById('estoque-fiado-sugestoes')), true);
+    igualJson(estoqueFiltrarClientes(['Bruna Frameschi', 'Samara', 'Bruno Lima'], 'brun'), ['Bruna Frameschi', 'Bruno Lima']);
+    igualJson(estoqueFiltrarClientes(['Bruna Frameschi', 'Samara'], ''), ['Bruna Frameschi', 'Samara']);
+    igualJson(estoqueFiltrarClientes(['Joao Sa'], 'joão'), ['Joao Sa']);
     igual(pessoa.type, 'text');
     igual(pessoa.readOnly, false);
   });

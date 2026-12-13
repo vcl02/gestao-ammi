@@ -411,49 +411,11 @@
         </div>
       </section>
 
-      <!-- Formulários, um por aba; só o da aba escolhida fica visível. Cada um tem
-           o seletor Venda/Pagamento ao lado do Valor, e os dois ficam sincronizados. -->
+      <!-- Formulário do Fiado: só Pagamento (venda fiado sai pelo carrinho da tela Vendas, forma Fiado) -->
       <div class="abas-paineis">
-        <!-- Aba Venda: aumenta a dívida; o nome novo passa a existir na primeira venda -->
-        <form id="fiado-venda-formulario" class="bloco aba-painel aba-painel-ativo" data-aba-painel="venda">
-          <div class="rotulo-com-alternador">
-            <label for="fiado-venda-valor">Valor</label>
-            <div class="alternador alternador-mini">
-              <input type="radio" name="fiado-aba-na-venda" id="fiado-aba-na-venda-venda" checked>
-              <label for="fiado-aba-na-venda-venda" class="aba-botao" data-aba="venda">Venda</label>
-              <input type="radio" name="fiado-aba-na-venda" id="fiado-aba-na-venda-pagamento">
-              <label for="fiado-aba-na-venda-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
-              <span class="alternador-indicador"></span>
-            </div>
-          </div>
-          <input type="text" id="fiado-venda-valor" inputmode="decimal" placeholder="0,00" required>
-
-          <label for="fiado-venda-descricao">Descrição</label>
-          <input type="text" id="fiado-venda-descricao" placeholder="2 papéis higiênicos">
-
-          <label for="fiado-venda-data">Data</label>
-          <input type="date" id="fiado-venda-data" required>
-
-          <label for="fiado-venda-pessoa">Pessoa</label>
-          <input type="text" id="fiado-venda-pessoa" list="fiado-pessoas-datalist" placeholder="Bruna Frameschi" required
-            autocomplete="off">
-
-          <button type="submit">Salvar</button>
-          <p id="fiado-venda-erro" class="erro" hidden></p>
-        </form>
-
         <!-- Aba Pagamento: abate a dívida de uma pessoa já existente -->
-        <form id="fiado-pagamento-formulario" class="bloco aba-painel" data-aba-painel="pagamento">
-          <div class="rotulo-com-alternador">
-            <label for="fiado-pagamento-valor">Valor</label>
-            <div class="alternador alternador-mini">
-              <input type="radio" name="fiado-aba-no-pagamento" id="fiado-aba-no-pagamento-venda">
-              <label for="fiado-aba-no-pagamento-venda" class="aba-botao" data-aba="venda">Venda</label>
-              <input type="radio" name="fiado-aba-no-pagamento" id="fiado-aba-no-pagamento-pagamento" checked>
-              <label for="fiado-aba-no-pagamento-pagamento" class="aba-botao" data-aba="pagamento">Pagamento</label>
-              <span class="alternador-indicador"></span>
-            </div>
-          </div>
+        <form id="fiado-pagamento-formulario" class="bloco aba-painel aba-painel-ativo" data-aba-painel="pagamento">
+          <label for="fiado-pagamento-valor">Valor Do Pagamento</label>
           <input type="text" id="fiado-pagamento-valor" inputmode="decimal" placeholder="0,00" required>
 
           <label for="fiado-pagamento-descricao">Descrição</label>
@@ -474,7 +436,7 @@
           <p id="fiado-pagamento-erro" class="erro" hidden></p>
         </form>
       </div>
-      <!-- Sugestões de nomes já usados, para o campo Pessoa da aba Venda -->
+      <!-- Nomes do Fiado (lançamentos e clientes da InfinitePay): fonte das sugestões do Cliente no carrinho -->
       <datalist id="fiado-pessoas-datalist"></datalist>
 
       <!-- Área da lista: Pix para confirmar (se houver) e o histórico por pessoa, na mesma linha da grade -->
@@ -813,7 +775,9 @@
           <span>Troco</span>
           <strong id="estoque-troco-valor">R$ 0,00</strong>
         </div>
-        <input type="text" id="estoque-fiado-pessoa" class="estoque-fiado-pessoa" list="fiado-pessoas-datalist" placeholder="Cliente" autocomplete="off" aria-label="Cliente Do Fiado" hidden>
+        <input type="text" id="estoque-fiado-pessoa" class="estoque-fiado-pessoa" placeholder="Cliente" autocomplete="off" aria-label="Cliente Do Fiado" aria-controls="estoque-fiado-sugestoes" hidden>
+        <!-- Clientes do Fiado que batem com o digitado (todos com o campo vazio); tocar preenche -->
+        <ul id="estoque-fiado-sugestoes" class="estoque-fiado-sugestoes" role="listbox" aria-label="Clientes" hidden></ul>
         <p id="estoque-pix-obs" class="estoque-pix-obs">Finalize O Pix Com O Cliente Já Com A Câmera Aberta</p>
         <button type="submit" id="estoque-carrinho-finalizar" disabled>Finalizar Venda</button>
         <p id="estoque-carrinho-erro" class="erro" hidden></p>

@@ -5228,6 +5228,43 @@ summary.estoque-venda-resumo .estoque-venda-forma::before {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-modulo, var(--sucesso)) 20%, transparent);
 }
 
+/* Lista de clientes do Fiado embaixo do campo Cliente */
+.estoque-fiado-sugestoes {
+  list-style: none;
+  margin: -6px 0 0;
+  padding: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  background: var(--fundo-bloco);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.estoque-fiado-sugestoes[hidden] {
+  display: none;
+}
+
+.estoque-fiado-sugestoes button {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fonte-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.estoque-fiado-sugestoes button:hover,
+.estoque-fiado-sugestoes button:focus-visible {
+  background: var(--neutro-fundo);
+  outline: none;
+}
+
 #estoque-carrinho-finalizar {
   min-height: 56px;
   font-size: var(--fonte-subtitulo);
