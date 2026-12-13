@@ -31,7 +31,7 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo', manual? }  (manual: Atualizar do app; relê a fatura do cartão se tiver mais de 10 min)
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
+//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, extras_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
 //   { acao: 'vendas_cartao' }  resposta: { estado, vendas?: [{ id, valor, data_hora }] }  (maquininha, ontem e hoje)
 //   { acao: 'baixar_estoque' }  resposta: { estado, baixados?: [{ produto_id, variacao_id, quantidade }], falha? }
@@ -78,6 +78,31 @@ const TABELA_SALARIO_DESCONTOS = 'salario_descontos_extrato';
 // venda (08/12/2026). Se a tabela não puder ser lida, vale a reserva.
 const TABELA_PAGADORES = 'vendas_pagadores';
 const PIX_FORA_DAS_VENDAS_RESERVA = ['AMMI PLASTICOS LTDA'];
+
+// Pix destes pagadores (vendas_pagadores com venda = true) SÃO venda, mas a InfinitePay não os
+// conta (13/12: os 2 Pix da AMMI SHADAY EMBALAGENS não vieram na lista de vendas nem no total do
+// dia). Somados por dia em extras_das_vendas; o app soma ao líquido. Se algum vier também na lista de
+// vendas (ip_vendas, Pix de mesmo valor a até 3 min), não entra, para não contar duas vezes.
+async function pixExtrasDasVendasPorDia(itens: any[]) {
+  const { data: pagadores } = await admin.from(TABELA_PAGADORES).select('nome').eq('venda', true);
+  const nomes = (pagadores ?? []).map((linha: any) => String(linha.nome));
+  if (!nomes.length) return {};
+  const candidatos = itens.filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
+    && tituloDePagadorFora(item?.title, nomes) && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0);
+  if (!candidatos.length) return {};
+  const desde = new Date(Math.min(...candidatos.map((item: any) => Date.parse(item.dateTime))) - 5 * 60 * 1000).toISOString();
+  const { data: listadas } = await admin.from('ip_vendas').select('valor, data_hora').eq('tipo', 'pix').gte('data_hora', desde);
+  const porDia: Record<string, number> = {};
+  for (const item of candidatos) {
+    const centavos = Math.round(Number(item.rawAmount));
+    const jaNaLista = (listadas ?? []).some((venda: any) => Math.round(Number(venda.valor) * 100) === centavos
+      && Math.abs(Date.parse(venda.data_hora) - Date.parse(item.dateTime)) <= 3 * 60 * 1000);
+    if (jaNaLista) continue;
+    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
+    porDia[dia] = Math.round(((porDia[dia] ?? 0) + centavos / 100) * 100) / 100;
+  }
+  return porDia;
+}
 
 // Nomes cujo Pix recebido nunca é venda: os do banco e a gerente.
 async function pagadoresForaDasVendas() {
@@ -804,7 +829,7 @@ async function sincronizarPixDaGerente() {
   const foraDasVendas = await pagadoresForaDasVendas();
   const { data: deOutroDia } = await admin.from('vendas_pix_data').select('pix_id');
   const idsDeOutroDia = new Set((deOutroDia ?? []).map((linha: any) => String(linha.pix_id)));
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas, idsDeOutroDia), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
+  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas, idsDeOutroDia), extras_das_vendas: await pixExtrasDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
 }
 
 // O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):

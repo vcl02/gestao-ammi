@@ -216,9 +216,10 @@ function calcularSaldoSalario(lancamentos) {
 }
 
 // Líquido do dia que conta como venda da loja: tira os Pix recebidos de quem não é venda
-// (AMMI PLASTICOS LTDA e a gerente, lidos no extrato). Nunca negativo.
-function liquidoContadoDoDia(liquido, foraDasVendas, data) {
-  return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0)));
+// (AMMI PLASTICOS LTDA e a gerente, lidos no extrato) e soma os Pix que são venda mas a InfinitePay
+// não conta (vendas_pagadores com venda = true, ex.: AMMI SHADAY EMBALAGENS). Nunca negativo.
+function liquidoContadoDoDia(liquido, foraDasVendas, data, extrasDasVendas = {}) {
+  return Math.max(0, round2(liquido - Number(foraDasVendas?.[data] || 0) + Number(extrasDasVendas?.[data] || 0)));
 }
 
 // Venda em dinheiro do carrinho (tela Vendas) não chega na InfinitePay, então soma às Vendas e ao
@@ -2259,6 +2260,7 @@ let salarioSincronizacaoAtual = null;
 // Pix que não são venda (AMMI), por dia, da última leitura do extrato: o aviso de dia esquecido
 // também os desconta, sem ler o extrato de novo.
 let salarioForaDasVendas = {};
+let salarioExtrasDasVendas = {};
 // Dinheiro do carrinho (tela Vendas) fora da InfinitePay, por dia, lido a cada sincronização do Salário.
 let salarioDinheiroDoBalcao = {};
 
@@ -2571,6 +2573,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // Sem o extrato, também não: sem ele não dá para tirar os Pix que não são venda (AMMI).
     const parar = pix?.estado !== 'ok';
     if (!parar) salarioForaDasVendas = somarPixNaoVenda(pix.fora_das_vendas || {}, pixNaoVenda || []);
+    if (!parar) salarioExtrasDasVendas = pix.extras_das_vendas || {};
     if (parar) {
       salarioVendasHoje = pix;
       exibirVendasHojeNoTopo();
@@ -2584,7 +2587,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     for (const data of diasParaSincronizar) {
       const lida = await chamarInfinitepay({ acao: 'vendas', data });
       const resposta = lida?.estado === 'ok'
-        ? { ...lida, liquido: round2(liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data) + (salarioDinheiroDoBalcao[data] || 0)) }
+        ? { ...lida, liquido: round2(liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data, salarioExtrasDasVendas) + (salarioDinheiroDoBalcao[data] || 0)) }
         : lida;
       if (data === hoje) {
         salarioVendasHoje = resposta;
@@ -2707,7 +2710,7 @@ async function buscarVendasDoDiaEsquecido() {
 
   const dinheiro = (await carregarDinheiroDoBalcao(dataAnteriorISO(data)))[data] || 0;
   if (diasSemVendaPendentes[0] !== data) return;
-  const liquido = round2(liquidoContadoDoDia(resposta.liquido, salarioForaDasVendas, data) + dinheiro);
+  const liquido = round2(liquidoContadoDoDia(resposta.liquido, salarioForaDasVendas, data, salarioExtrasDasVendas) + dinheiro);
   vendaEsquecidaAtual = { data, liquido };
   if (liquido <= 0) {
     salarioAvisoDiasSemVendaVendasElemento.textContent = 'Sem Vendas Na InfinitePay';
@@ -7554,6 +7557,9 @@ function executarTestes() {
     igual(liquidoContadoDoDia(407.23, { '2026-11-28': 209 }, '2026-11-29'), 407.23);
     igual(liquidoContadoDoDia(100, { '2026-11-28': 209 }, '2026-11-28'), 0);
     igual(liquidoContadoDoDia(100, undefined, '2026-11-28'), 100);
+    // Pix que é venda mas a InfinitePay não conta (AMMI SHADAY): soma
+    igual(liquidoContadoDoDia(79.4, {}, '2026-12-13', { '2026-12-13': 673.7 }), 753.1);
+    igual(liquidoContadoDoDia(79.4, {}, '2026-12-12', { '2026-12-13': 673.7 }), 79.4);
     const primeira = vendaAutomaticaDoDia(407.23, [], 0, '2026-12-01', '2026-12-01');
     igualJson(primeira, {
       tipo: 'venda', valor: 61.08, venda_base: 407.23, descricao: 'Vendas do dia', data: '2026-12-01', origem: 'vendas:2026-12-01',

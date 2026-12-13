@@ -767,15 +767,20 @@ Salário com a InfinitePay (uma sincronização por vez):
   antes do nome) não contam. Para incluir outro pagador basta uma linha nessa
   tabela. No Histórico da tela Vendas, a venda Pix de fora do app com esse
   comprador também some. Com `venda = true` e `descricao`, o Pix conta como venda
-  normal e aparece no Histórico com essa descrição (13/12: **AMMI STORE
-  EMBALAGENS**, conta do Victor no Mercado Pago → "Boleto CONDOMINIO PACO
+  e, como a InfinitePay **não** o conta (13/12: não veio na lista de vendas nem
+  no total do dia), a leitura do extrato devolve esses Pix por dia
+  (`extras_das_vendas`, sem os que já estiverem em `ip_vendas` com o mesmo
+  valor a até 3 min) e o app **soma** ao líquido do dia (Vendas, gráfico,
+  Salário). Se vier na lista de vendas, aparece no Histórico com essa descrição
+  (13/12: **AMMI SHADAY EMBALAGENS LTDA**, como aparece no extrato a conta do
+  Victor no Mercado Pago → "Boleto CONDOMINIO PACO
   IMPERIAL - Sacos de lixo", sem produtos; conta no dia em que o Pix entra, não
   no da emissão do boleto). **Venda de outro dia** (13/12, migration 056): um
   Pix com linha em `vendas_pix_data` (id do extrato → `data_venda`) sai do dia
   em que caiu (entra em `fora_das_vendas`) e a venda vai para `data_venda` por
-  uma linha à mão no Salário (origem `pix-data:<id>`). Usado uma vez para os 2
-  Pix do boleto do CONDOMINIO PACO IMPERIAL (venda de 02/12); regra geral de
-  boleto fica para depois. AMMI PLASTICOS (decisão de 29/11/2026, reforçada em
+  uma linha à mão no Salário (origem `pix-data:<id>`). Tabela vazia: o uso
+  para o boleto de 02/12 foi desfeito no mesmo dia (Victor preferiu contar em
+  13/12); regra geral de boleto fica para depois. AMMI PLASTICOS (decisão de 29/11/2026, reforçada em
   08/12/2026: é troca de dinheiro vivo por Pix, só mexe no Saldo). A mesma
   leitura do extrato devolve o total deles por dia (`fora_das_vendas`), e o app
   tira esse valor do líquido antes do `venda_base`, do *Vendas hoje* e das
