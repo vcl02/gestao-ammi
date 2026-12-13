@@ -29,7 +29,7 @@
 // vendas canceladas depois de baixadas (ver devolverEstoqueDasVendas).
 //
 // Corpo aceito (POST):
-//   { acao: 'saldo' }
+//   { acao: 'saldo', manual? }  (manual: Atualizar do app; relê a fatura do cartão se tiver mais de 10 min)
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
 //   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
@@ -121,6 +121,9 @@ const INTERVALO_ENTRE_CHAMADAS_MS = 300;
 const TEMPO_MAXIMO_CHAMADA_MS = 15_000;
 // A fatura do cartão muda pouco: a leitura boa vale por 1 hora antes de pedir de novo.
 const CARTAO_CACHE_MS = 60 * 60 * 1000;
+// No Atualizar manual ({ acao: 'saldo', manual: true }) a fatura é relida se a última leitura tiver mais
+// de 10 min (no máximo 1 chamada a mais por Atualizar; as consultas automáticas seguem com 1 hora).
+const CARTAO_CACHE_MANUAL_MS = 10 * 60 * 1000;
 // Cabeçalhos do navegador copiados do cURL colado e repetidos em todas as chamadas.
 const CABECALHOS_DO_NAVEGADOR = ['user-agent', 'accept-language', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
 
@@ -487,8 +490,8 @@ function extrairCartao(corpo: Record<string, any>) {
 
 // Busca a fatura do cartão com o mesmo JWT do saldo e guarda a leitura boa em cache.
 // Se a última leitura boa tem menos de CARTAO_CACHE_MS, usa ela sem chamar a InfinitePay.
-async function buscarCartao(jwt: string, cabecalhos: Record<string, string>, cache: Record<string, any> | null) {
-  if (cache?.lido_em && Date.now() - Date.parse(cache.lido_em) < CARTAO_CACHE_MS) return { estado: 'ok', ...cache };
+async function buscarCartao(jwt: string, cabecalhos: Record<string, string>, cache: Record<string, any> | null, validadeMs = CARTAO_CACHE_MS) {
+  if (cache?.lido_em && Date.now() - Date.parse(cache.lido_em) < validadeMs) return { estado: 'ok', ...cache };
   try {
     const resposta = await chamarApi(`https://${INFINITEPAY_HOST}${CAMINHO_CARTAO}`, {
       headers: { ...cabecalhos, accept: '*/*', authorization: `Bearer ${jwt}` },
@@ -1432,7 +1435,7 @@ async function renovarJwt(readToken: Requisicao) {
 }
 
 // Consulta o saldo usando o JWT em cache; renova uma vez se ele estiver vencido ou for recusado.
-async function buscarSaldo() {
+async function buscarSaldo(manual = false) {
   const { data: sessao, error } = await admin.from(TABELA).select('*').eq('id', 1).maybeSingle();
   if (error) return { estado: 'erro' };
   if (!sessao) return { estado: 'sem_sessao' };
@@ -1476,7 +1479,7 @@ async function buscarSaldo() {
     if (saldo === null) return { estado: 'formato_desconhecido', chaves: Object.keys(corpo ?? {}), validades: validades() };
     // Uma de cada vez; com 429 no A receber, o cartão não é pedido (fica o cache).
     const aReceber = await buscarAReceber(jwt, navegador);
-    const cartao = aReceber.estado === 'limite' ? { estado: 'limite' } : await buscarCartao(jwt, balance.headers, sessao.cartao_cache);
+    const cartao = aReceber.estado === 'limite' ? { estado: 'limite' } : await buscarCartao(jwt, balance.headers, sessao.cartao_cache, manual ? CARTAO_CACHE_MANUAL_MS : CARTAO_CACHE_MS);
     // Espelho ip_leituras: guarda cada leitura boa (falha só vai para o log).
     const { error: erroLeitura } = await admin.from('ip_leituras').insert({ saldo, a_receber: aReceber, cartao });
     if (erroLeitura) console.error('ip_leituras', erroLeitura.message);
@@ -1552,7 +1555,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'trocar_categoria') return responder(await trocarCategoria(corpo.produto_id, corpo.categoria_ids));
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
-      : await buscarSaldo();
+      : await buscarSaldo(corpo.manual === true);
     // cURL inválido não consultou nada: não há o que completar com o cache.
     return responder(resultado.estado === 'curl_invalido' ? resultado : await comCartaoEmCache(resultado));
   } catch (erro) {

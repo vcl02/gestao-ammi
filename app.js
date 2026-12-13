@@ -1722,9 +1722,10 @@ async function pedirCookieAExtensaoInfinitepay() {
 
 // Consulta as partes pedidas uma depois da outra (nunca em rajada) e repete uma vez, 3 s depois,
 // as que falharam por rede ou servidor. Se o saldo já mostrou a sessão caída, as vendas nem são pedidas.
-async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']) {
+// manual (botão Atualizar): a fatura do cartão é relida se tiver mais de 10 min (automático: 1 hora).
+async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas'], { manual = false } = {}) {
   const consultar = async (lista) => {
-    const saldo = lista.includes('saldo') ? await carregarSaldoInfinitepay() : null;
+    const saldo = lista.includes('saldo') ? await carregarSaldoInfinitepay(manual) : null;
     const parouNoSaldo = infinitepayDeveParar(saldo?.estado) ? saldo : null;
     const sincronizacao = lista.includes('vendas') ? await sincronizarSalarioComInfinitepay(parouNoSaldo) : null;
     return [saldo, sincronizacao];
@@ -7146,8 +7147,8 @@ async function chamarInfinitepay(corpo) {
 }
 
 // Busca o saldo atual ao abrir a Home.
-async function carregarSaldoInfinitepay() {
-  const resposta = await chamarInfinitepay({ acao: 'saldo' });
+async function carregarSaldoInfinitepay(manual = false) {
+  const resposta = await chamarInfinitepay(manual ? { acao: 'saldo', manual: true } : { acao: 'saldo' });
   infinitepayUltimoEstadoSaldo = resposta?.estado ?? null;
   exibirSaldoInfinitepay(resposta);
   return resposta;
@@ -7180,8 +7181,10 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
           return;
         }
       }
-      await consultarInfinitepayComNovaTentativa();
-      if (telaAtual === 'estoque') await carregarEstoque(true);
+      await consultarInfinitepayComNovaTentativa(['saldo', 'vendas'], { manual: true });
+      // Produtos e categorias: na tela Vendas relê na hora; nas outras só se a última releitura tiver
+      // mais de 2 h (sem isso, nenhuma chamada à InfinitePay).
+      await carregarEstoque(telaAtual === 'estoque');
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
     }

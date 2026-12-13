@@ -406,7 +406,12 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   excesso de chamadas. Dentro desse intervalo, a tela usa o que já foi lido. O
   **botão de atualizar** sempre consulta e reinicia a contagem. Sair do app
   zera a contagem. Cada consulta busca o saldo (com A receber e Cartão) e
-  sincroniza o Salário (Pix da gerente e vendas). Fora disso, só chamam a
+  sincroniza o Salário (Pix da gerente e vendas). O que o **Atualizar** puxa
+  (13/12): saldo, A Receber, fatura do Cartão (se a leitura tiver mais de
+  10 min), vendas do dia, extrato (Pix da gerente, Empréstimo, Fiado, Aluguel,
+  boletos das Contas), vendas da maquininha (`ip_vendas`), clientes (1x por dia)
+  e produtos/categorias (na tela Vendas, na hora; nas outras, só se a última
+  releitura tiver mais de 2 h). Fora disso, só chamam a
   InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
   pagamentos não registrados. Não há consulta por tempo nem cron.
 - **Proteção contra bloqueio:**
@@ -414,7 +419,9 @@ de Saldo InfinitePay, A receber e Vendas hoje.
     Na Edge Function, cada chamada à InfinitePay espera a anterior, com pelo
     menos 300 ms entre elas e limite de 15 s cada. Antes, a recarga saía em rajada.
   - **Menos chamadas:** a fatura do Cartão só é pedida de novo quando a última
-    leitura boa tem mais de 1 hora; antes disso, usa a guardada. O A receber
+    leitura boa tem mais de 1 hora; antes disso, usa a guardada. No botão
+    **Atualizar** (13/12, pedido do Victor) esse prazo cai para 10 min: no
+    máximo 1 chamada a mais por toque. O A receber
     por dia (do check e da sobra) continua com 1 chamada por dia, porque é ele que
     diz o que entra até cada vencimento. Essas chamadas por dia só saem se o
     total vier bom.
