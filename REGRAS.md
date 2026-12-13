@@ -1790,13 +1790,19 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   write-token da baixa) e relê o espelho. Só troca as categorias do produto:
   não cria, renomeia nem apaga categorias. A busca de texto também procura no
   nome da categoria, e o seletor ao lado da ordem filtra por categoria (Todas
-  As Categorias, Sem Categoria ou uma).
+  As Categorias, Sem Categoria ou uma). Se `ip_categorias` estiver vazia, a
+  lista sai das categorias que os produtos do espelho já trazem (id da primeira
+  + nome). Formato de `/v1/categories` (HAR 12/12): lista simples de
+  `{ id, name, sort_position, color, … }`.
 - O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
   loja).
 ### Carrinho e vendas do balcão
 
 - Tocar (ou Enter) num produto põe 1 no carrinho; de novo, soma. A linha ganha
   a pílula verde "N×" com o que já está no carrinho. Produto sem preço não entra.
+- **Limpar** (13/12, pedido do Victor), ao lado do título Carrinho, só com
+  itens: esvazia o carrinho em montagem (itens, desconto/acréscimo, Recebido e
+  Cliente) sem pergunta, com Desfazer por 6 s. Vendas já registradas não mudam.
 - A tela tem duas partes, escolhidas pelas pílulas **Vender | Histórico** abaixo
   do resumo (abre sempre em Vender): Vender mostra produtos e carrinho; Histórico
   mostra só as vendas feitas, na largura toda. O botão Histórico mostra quantas

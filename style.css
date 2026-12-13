@@ -4855,6 +4855,50 @@ textarea {
   font-size: var(--fonte-subtitulo);
 }
 
+/* Título do carrinho com o Limpar à direita (só aparece com itens) */
+.estoque-carrinho-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.estoque-carrinho-cabeca .estoque-carrinho-limpar {
+  width: auto;
+  min-height: 0;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: var(--fonte-base);
+  font-weight: 600;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.estoque-carrinho-cabeca .estoque-carrinho-limpar:hover {
+  color: var(--perigo);
+  border-color: currentColor;
+}
+
+.estoque-carrinho-cabeca .estoque-carrinho-limpar:active {
+  transform: scale(0.96);
+}
+
+.estoque-carrinho-cabeca .estoque-carrinho-limpar[hidden] {
+  display: none;
+}
+
+/* Busca da janela Categoria: o mesmo campo em pílula da busca de produtos */
+.estoque-categoria-janela .estoque-categoria-busca {
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .estoque-carrinho-itens,
 .estoque-vendas {
   list-style: none;
