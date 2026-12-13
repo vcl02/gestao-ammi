@@ -1735,7 +1735,7 @@ A linha *N Devedores* fica no lugar do rótulo do total, alinhada com os nomes a
 
 Na interface o módulo se chama **Vendas** (aba, título e busca); a rota segue
 `?tela=estoque`. Catálogo de produtos da InfinitePay, **só leitura** (nada é gravado na
-InfinitePay, exceto a baixa de estoque), o carrinho da venda no balcão, o Pix
+InfinitePay, exceto a baixa de estoque e a troca de categoria), o carrinho da venda no balcão, o Pix
 por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 - Aba própria (sexta no celular e no desktop, `?tela=estoque`, atalho 5), sem
@@ -1774,6 +1774,18 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   começa em Nome A–Z. Critério novo começa crescente (menos estoque, menor
   preço); tocar de novo no mesmo inverte (seta ↑/↓). Sem controle de estoque ou
   sem preço vai sempre para o fim; empate desempata pelo nome. A lista mostra 30 por vez e carrega mais ao rolar.
+- **Categorias** (13/12, pedido do Victor): espelho `ip_categorias` (migration
+  054) com as categorias que vêm nos produtos e a lista `/v1/categories` (uma
+  chamada a mais a cada releitura do catálogo, ~2 h). `ip_produtos.categoria_ids`
+  guarda todas as do produto; `categoria` segue com o nome da primeira. Cada
+  produto mostra a pílula da categoria (ou "Sem Categoria", tracejada) embaixo
+  do nome; tocar abre a janela com busca e caixinhas para marcar as categorias,
+  e Salvar grava **na InfinitePay** (ação `trocar_categoria`: relê o produto e
+  regrava o produto inteiro igual, só com `category_ids` novos, pelo mesmo PUT e
+  write-token da baixa) e relê o espelho. Só troca as categorias do produto:
+  não cria, renomeia nem apaga categorias. A busca de texto também procura no
+  nome da categoria, e o seletor ao lado da ordem filtra por categoria (Todas
+  As Categorias, Sem Categoria ou uma).
 - O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
   loja).
 ### Carrinho e vendas do balcão
@@ -1867,8 +1879,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   e Recebi (marca paga na mão, sem Pix ligado).
 ### Baixa de estoque na InfinitePay
 
-- É a **única gravação** do app no catálogo da InfinitePay (ação `baixar_estoque`,
-  que também faz a devolução).
+- É uma das duas gravações do app no catálogo da InfinitePay (ação `baixar_estoque`,
+  que também faz a devolução; a outra é a troca de categoria).
 - Toda venda do balcão **paga** criada a partir de 12/12/2026 17:30 baixa
   estoque: dinheiro ao finalizar, Recebi, Pix ou cartão casados. Também roda na
   rodada do extrato (~5 min), para pegar o que ficou para trás.

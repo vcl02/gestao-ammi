@@ -5299,6 +5299,69 @@ summary.estoque-venda-resumo .estoque-venda-forma::before {
   flex: 1;
 }
 
+/* Categoria do produto: pílula pequena embaixo do nome; tocar troca a categoria */
+.estoque-categoria {
+  align-self: flex-start;
+  width: auto;
+  margin: 4px 0 0;
+  padding: 2px 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: var(--neutro-fundo);
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--fonte-minuscula);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.estoque-categoria:hover {
+  border-color: var(--cor-modulo, var(--sucesso));
+  color: var(--texto);
+}
+
+.estoque-categoria-vazia {
+  border-style: dashed;
+  background: none;
+}
+
+/* Filtro de categoria ao lado das pílulas de ordem */
+#view-estoque .estoque-categoria-filtro {
+  width: auto;
+  min-height: 30px;
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: var(--raio-pilula);
+  font-size: 13px;
+}
+
+/* Janela de categorias: busca e lista com caixinhas, rolando se for longa */
+.estoque-categoria-produto {
+  margin: 0 0 12px;
+  color: var(--texto-suave);
+}
+
+.estoque-categoria-lista {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.estoque-categoria-lista label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--borda);
+  cursor: pointer;
+}
+
+.estoque-categoria-lista li[hidden] {
+  display: none;
+}
+
 #estoque-carrinho-finalizar {
   min-height: 56px;
   font-size: var(--fonte-subtitulo);

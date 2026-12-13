@@ -4984,6 +4984,8 @@ function estoqueLinhasDosProdutos(produtos) {
         precoCheio: promocional ? variacao.preco ?? null : null,
         quantidade: variacao.quantidade ?? null,
         controlaEstoque: variacao.controla_estoque === true,
+        categoria: produto.categoria || '',
+        categoriaIds: produto.categoriaIds ?? [],
       };
     });
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -5009,7 +5011,7 @@ function estoquePrecoBate(linha, preco) {
   return linha.preco != null && linha.preco >= preco.minimo - 0.001 && linha.preco <= preco.maximo + 0.001;
 }
 
-// Filtra pela busca: cada palavra precisa aparecer no nome, no SKU ou no código de barras (sem acento).
+// Filtra pela busca: cada palavra precisa aparecer no nome, no SKU, no código de barras ou na categoria (sem acento).
 // Número vale também como preço: com vírgula ou ponto ("5,00") é só preço; inteiro ("5", "789") vale
 // pelo preço ou pelo texto (SKU, código de barras).
 function estoqueFiltrar(linhas, busca, precoDigitado = '') {
@@ -5019,13 +5021,20 @@ function estoqueFiltrar(linhas, busca, precoDigitado = '') {
   if (preco) linhas = linhas.filter((linha) => estoquePrecoBate(linha, preco));
   if (!termos.length) return linhas;
   return linhas.filter((linha) => {
-    const chave = textoDeBusca(`${linha.nome} ${linha.sku} ${linha.codigoBarras}`);
+    const chave = textoDeBusca(`${linha.nome} ${linha.sku} ${linha.codigoBarras} ${linha.categoria ?? ''}`);
     return termos.every((termo) => {
       const preco = estoquePrecoDaBusca(termo);
       if (preco && estoquePrecoBate(linha, preco)) return true;
       return !preco?.comSeparador && chave.includes(termo);
     });
   });
+}
+
+// Filtro por categoria: '' = todas, 'sem' = sem categoria, senão o id da categoria.
+function estoqueFiltrarPorCategoria(linhas, filtro) {
+  if (!filtro) return linhas;
+  if (filtro === 'sem') return linhas.filter((linha) => !linha.categoriaIds?.length);
+  return linhas.filter((linha) => linha.categoriaIds?.includes(Number(filtro)));
 }
 
 // Com preço na busca, quem tem o preço exato vem primeiro, depois os mais perto dele; quem só bateu
@@ -5088,7 +5097,8 @@ function exibirEstoque() {
     estoqueListaProdutosElemento.innerHTML = estadoVazio('estoque');
     return;
   }
-  const linhas = estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value), estoqueOrdem), estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value);
+  const filtradas = estoqueFiltrarPorCategoria(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value), estoqueCategoriaFiltroCampo.value);
+  const linhas = estoqueOrdenarPelaBusca(estoqueOrdenar(filtradas, estoqueOrdem), estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value);
   if (!linhas.length) {
     estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Nada Encontrado</li>';
     return;
@@ -5102,6 +5112,7 @@ function exibirEstoque() {
         <div class="lancamento-info">
           <span class="lancamento-desc">${escaparHtml(linha.nome)}</span>
           ${detalhe ? `<span class="lancamento-data">${escaparHtml(detalhe)}</span>` : ''}
+          <button type="button" class="estoque-categoria${linha.categoria ? '' : ' estoque-categoria-vazia'}" data-produto="${linha.produtoId}" title="Trocar Categoria">${escaparHtml(linha.categoria || 'Sem Categoria')}</button>
         </div>
         ${noCarrinho ? `<span class="estoque-no-carrinho">${noCarrinho}×</span>` : ''}
         <span class="estoque-quantidade${estoqueZerado(linha) ? ' estoque-quantidade-zerada' : ''}">${quantidade}</span>
@@ -5148,6 +5159,9 @@ async function lerEspelhoDeProdutos() {
     if (data.length < 1000) break;
   }
   if (!linhas.length) return;
+  const { data: categorias } = await supabase.from('ip_categorias').select('id, nome').order('nome');
+  estoqueCategorias = (categorias ?? []).map((categoria) => ({ id: Number(categoria.id), nome: categoria.nome }));
+  exibirFiltroDeCategorias();
   estoqueLinhas = estoqueLinhasDosProdutos(estoqueProdutosDoEspelho(linhas));
   exibirEstoque();
   exibirEstoqueAtualizado();
@@ -5157,7 +5171,11 @@ async function lerEspelhoDeProdutos() {
 function estoqueProdutosDoEspelho(linhas) {
   const produtos = new Map();
   linhas.forEach((linha) => {
-    if (!produtos.has(linha.produto_id)) produtos.set(linha.produto_id, { id: linha.produto_id, nome: linha.produto_nome, sku: linha.sku, variacoes: [] });
+    if (!produtos.has(linha.produto_id)) {
+      produtos.set(linha.produto_id, {
+        id: linha.produto_id, nome: linha.produto_nome, sku: linha.sku, categoria: linha.categoria ?? '', categoriaIds: (linha.categoria_ids ?? []).map(Number), variacoes: [],
+      });
+    }
     if (linha.variacao_id != null) {
       produtos.get(linha.produto_id).variacoes.push({
         id: linha.variacao_id, nome: linha.variacao_nome ?? '', preco: linha.preco == null ? null : Number(linha.preco),
@@ -5168,6 +5186,74 @@ function estoqueProdutosDoEspelho(linhas) {
   });
   return [...produtos.values()];
 }
+
+// ----- Categorias dos produtos -----
+// Lista de ip_categorias (espelho da InfinitePay), o filtro ao lado da ordem e a janela que troca as
+// categorias de um produto (ação trocar_categoria: PUT do produto na InfinitePay, que regrava o espelho).
+let estoqueCategorias = [];
+const estoqueCategoriaFiltroCampo = document.getElementById('estoque-categoria-filtro');
+const estoqueCategoriaJanela = document.getElementById('estoque-categoria-janela');
+const estoqueCategoriaListaElemento = document.getElementById('estoque-categoria-lista');
+const estoqueCategoriaBuscaCampo = document.getElementById('estoque-categoria-busca');
+const estoqueCategoriaErroElemento = document.getElementById('estoque-categoria-erro');
+let estoqueCategoriaProdutoId = null;
+
+// Preenche o filtro de categoria, mantendo a escolha atual.
+function exibirFiltroDeCategorias() {
+  const atual = estoqueCategoriaFiltroCampo.value;
+  estoqueCategoriaFiltroCampo.innerHTML = '<option value="">Todas As Categorias</option><option value="sem">Sem Categoria</option>'
+    + estoqueCategorias.map((categoria) => `<option value="${categoria.id}">${escaparHtml(categoria.nome)}</option>`).join('');
+  estoqueCategoriaFiltroCampo.value = [...estoqueCategoriaFiltroCampo.options].some((opcao) => opcao.value === atual) ? atual : '';
+}
+estoqueCategoriaFiltroCampo.addEventListener('change', exibirEstoque);
+
+// Desenha as categorias da janela (marcadas as do produto), filtradas pelo campo de busca.
+function exibirCategoriasDaJanela(marcadas) {
+  const busca = textoDeBusca(estoqueCategoriaBuscaCampo.value.trim());
+  estoqueCategoriaListaElemento.innerHTML = estoqueCategorias.map((categoria) => `
+    <li${busca && !textoDeBusca(categoria.nome).includes(busca) ? ' hidden' : ''}>
+      <label><input type="checkbox" value="${categoria.id}"${marcadas.includes(categoria.id) ? ' checked' : ''}> ${escaparHtml(categoria.nome)}</label>
+    </li>`).join('') || '<li class="estado-vazio">Nenhuma Categoria</li>';
+}
+
+// Categorias marcadas agora na janela.
+function categoriasMarcadasNaJanela() {
+  return [...estoqueCategoriaListaElemento.querySelectorAll('input:checked')].map((caixa) => Number(caixa.value));
+}
+
+// Toque na pílula de categoria de um produto: abre a janela com as categorias dele marcadas.
+estoqueListaProdutosElemento.addEventListener('click', (evento) => {
+  const botao = evento.target.closest('.estoque-categoria[data-produto]');
+  if (!botao) return;
+  const linha = estoqueLinhas.find((cada) => String(cada.produtoId) === botao.dataset.produto);
+  if (!linha) return;
+  estoqueCategoriaProdutoId = linha.produtoId;
+  document.getElementById('estoque-categoria-produto').textContent = linha.nome.split(' · ')[0];
+  estoqueCategoriaBuscaCampo.value = '';
+  estoqueCategoriaErroElemento.hidden = true;
+  exibirCategoriasDaJanela(linha.categoriaIds ?? []);
+  estoqueCategoriaJanela.showModal();
+});
+estoqueCategoriaBuscaCampo.addEventListener('input', () => exibirCategoriasDaJanela(categoriasMarcadasNaJanela()));
+estoqueCategoriaJanela.querySelector('[data-fechar]').addEventListener('click', () => estoqueCategoriaJanela.close());
+
+// Salvar: grava na InfinitePay as categorias marcadas e relê o espelho para a lista mostrar a troca.
+document.getElementById('estoque-categoria-formulario').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const botao = document.getElementById('estoque-categoria-salvar');
+  botao.disabled = true;
+  estoqueCategoriaErroElemento.hidden = true;
+  const resposta = await chamarInfinitepay({ acao: 'trocar_categoria', produto_id: estoqueCategoriaProdutoId, categoria_ids: categoriasMarcadasNaJanela() });
+  botao.disabled = false;
+  if (resposta?.estado !== 'ok') {
+    estoqueCategoriaErroElemento.textContent = ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Não Foi Possível Salvar Na InfinitePay';
+    estoqueCategoriaErroElemento.hidden = false;
+    return;
+  }
+  estoqueCategoriaJanela.close();
+  mostrarAviso('Salvo');
+  await lerEspelhoDeProdutos();
+});
 
 // "Atualizado Há X Min" embaixo do resumo: idade da última releitura completa do catálogo.
 function exibirEstoqueAtualizado() {
@@ -5313,6 +5399,7 @@ function exibirCarrinho() {
 
 // Toque (ou Enter) num produto da lista: põe no carrinho.
 function estoqueTocarProduto(evento) {
+  if (evento.target.closest('.estoque-categoria')) return;
   const item = evento.target.closest('.estoque-item[data-chave]');
   if (!item || (evento.type === 'keydown' && evento.key !== 'Enter')) return;
   const linha = estoqueLinhas.find((cada) => cada.chave === item.dataset.chave);
@@ -7751,6 +7838,12 @@ function executarTestes() {
     igualJson(linhas.map(estoqueZerado), [false, false, true]);
     igualJson(estoqueFiltrar(linhas, 'copo 789').map((linha) => linha.nome), ['Copo · Azul']);
     igualJson(estoqueFiltrar(linhas, 'SABAO').map((linha) => linha.nome), ['Sabão']);
+    // Categoria: entra na busca de texto e no filtro (vazio = todas, 'sem' = sem categoria).
+    const comCategoria = [{ nome: 'Pote 500', sku: '', codigoBarras: '', categoria: 'Copo', categoriaIds: [7], preco: 3 }, { nome: 'Vela', sku: '', codigoBarras: '', categoria: '', categoriaIds: [], preco: 2 }];
+    igualJson(estoqueFiltrar(comCategoria, 'copo').map((linha) => linha.nome), ['Pote 500']);
+    igualJson(estoqueFiltrarPorCategoria(comCategoria, '7').map((linha) => linha.nome), ['Pote 500']);
+    igualJson(estoqueFiltrarPorCategoria(comCategoria, 'sem').map((linha) => linha.nome), ['Vela']);
+    igual(estoqueFiltrarPorCategoria(comCategoria, '').length, 2);
     // Preço na busca: redondo procura de 10% abaixo a 20% acima, exato primeiro; com centavos, exato.
     igualJson(estoqueFiltrar(linhas, '10').map((linha) => linha.nome), ['Copo · Azul', 'Copo · Rosa']);
     igualJson(estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(linhas, 'copo 11'), { criterio: 'nome', crescente: true }), 'copo 11').map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul']);
@@ -7828,7 +7921,7 @@ function executarTestes() {
     igual(estoqueTotalComDesconto(11, 11.5), null);
     igualJson(estoqueProdutosDoEspelho([
       { produto_id: 1, produto_nome: 'Sabão', sku: 'S', variacao_id: 10, variacao_nome: 'Sabão', preco: '5', preco_promocional: null, quantidade: '3', controla_estoque: true, codigo_barras: null },
-    ]), [{ id: 1, nome: 'Sabão', sku: 'S', variacoes: [{ id: 10, nome: 'Sabão', preco: 5, preco_promocional: null, quantidade: 3, controla_estoque: true, codigo_barras: null }] }]);
+    ]), [{ id: 1, nome: 'Sabão', sku: 'S', categoria: '', categoriaIds: [], variacoes: [{ id: 10, nome: 'Sabão', preco: 5, preco_promocional: null, quantidade: 3, controla_estoque: true, codigo_barras: null }] }]);
     igualJson(vendasDeFora([
       { id: '1', data_hora: '2026-12-12T21:10:34Z', valor: '16.3', tipo: 'pix', status: 'complete', origem: 'banking' },
       { id: '2', data_hora: '2026-12-12T21:11:00Z', valor: '16.3', tipo: 'pix', status: 'complete', origem: 'banking' },

@@ -23,7 +23,8 @@
 // (sugestões de nome no Fiado).
 // A ação 'produtos' mantém o espelho ip_produtos do catálogo da InfinitePay (relê no máximo a cada 2 h
 // ou com forcar), que a tela Vendas lê.
-// A ação 'baixar_estoque' é a única que grava na InfinitePay: regrava os produtos das vendas pagas
+// A ação 'trocar_categoria' grava na InfinitePay só as categorias de um produto (mesmo PUT da baixa).
+// A ação 'baixar_estoque' grava na InfinitePay: regrava os produtos das vendas pagas
 // do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas) e devolve a quantidade das
 // vendas canceladas depois de baixadas (ver devolverEstoqueDasVendas).
 //
@@ -35,6 +36,7 @@
 //   { acao: 'vendas_cartao' }  resposta: { estado, vendas?: [{ id, valor, data_hora }] }  (maquininha, ontem e hoje)
 //   { acao: 'baixar_estoque' }  resposta: { estado, baixados?: [{ produto_id, variacao_id, quantidade }], falha? }
 //   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
+//   { acao: 'trocar_categoria', produto_id, categoria_ids: [ids] }  resposta: { estado }  (PUT do produto na InfinitePay)
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
 //
@@ -102,6 +104,9 @@ const TABELA_CLIENTES = 'fiado_clientes';
 // 12/12/2026), que pagina de 20 em 20 por offset. Preços em centavos; quantity da variação vem como texto.
 const PRODUTOS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/products';
 const PRODUTOS_POR_PAGINA = 20;
+// Lista de categorias (mesmo host e JWT; vista no HAR de 12/12, formato da resposta ainda não visto).
+const CATEGORIAS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/categories';
+const TABELA_CATEGORIAS = 'ip_categorias';
 const PRODUTOS_POR_PAGINA_TENTATIVA = 100;
 // Lista de vendas aprovadas (cURL do Victor, 12/12/2026): [{ id, order_id, datetime (UTC), type, amount
 // e net_amount em centavos, method, origin ... }]. Dinheiro lançado no PDV vem com type 'money'.
@@ -1022,6 +1027,11 @@ function produtoResumido(produto: any) {
     nome: String(produto?.name ?? '').trim(),
     sku: produto?.sku || null,
     categoria: produto?.categories?.[0]?.name ?? null,
+    categoria_ids: idsDasCategorias(produto),
+    // Categorias com nome (vêm como objetos na lista com includes=categories; no PUT vêm só os ids).
+    categorias: (Array.isArray(produto?.categories) ? produto.categories : [])
+      .filter((categoria: any) => typeof categoria === 'object' && categoria !== null && Number.isInteger(Number(categoria.id)) && categoria.name)
+      .map((categoria: any) => ({ id: Number(categoria.id), nome: String(categoria.name).trim() })),
     variacoes: (Array.isArray(produto?.variations) ? produto.variations : []).map((variacao: any) => ({
       id: variacao?.id ?? null,
       nome: String(variacao?.variation ?? '').trim(),
@@ -1047,6 +1057,7 @@ function linhasDoEspelho(produto: ReturnType<typeof produtoResumido>) {
     variacao_nome: variacao?.nome || null,
     sku: produto.sku,
     categoria: produto.categoria,
+    categoria_ids: produto.categoria_ids,
     preco: variacao?.preco ?? null,
     preco_promocional: variacao?.preco_promocional ?? null,
     quantidade: variacao?.quantidade ?? null,
@@ -1061,6 +1072,11 @@ function linhasDoEspelho(produto: ReturnType<typeof produtoResumido>) {
 async function espelharProduto(produto: any) {
   const resumido = produtoResumido(produto);
   if (resumido.id == null) return;
+  // Resposta do PUT traz as categorias só como ids: o nome vem do espelho ip_categorias.
+  if (!resumido.categoria && resumido.categoria_ids.length) {
+    const { data } = await admin.from(TABELA_CATEGORIAS).select('nome').eq('id', resumido.categoria_ids[0]).maybeSingle();
+    resumido.categoria = data?.nome ?? null;
+  }
   const linhas = linhasDoEspelho(resumido);
   await admin.from(TABELA_PRODUTOS).upsert(linhas);
   await admin.from(TABELA_PRODUTOS).delete().eq('produto_id', resumido.id).not('chave', 'in', `(${linhas.map((linha) => `"${linha.chave}"`).join(',')})`);
@@ -1084,10 +1100,47 @@ async function sincronizarProdutos(forcar: boolean) {
   }
   const inicioDaLeitura = linhas[0]?.atualizado_em;
   if (inicioDaLeitura) await admin.from(TABELA_PRODUTOS).delete().lt('atualizado_em', inicioDaLeitura);
+  await espelharCategorias(leitura.produtos.flatMap((produto: any) => produto.categorias ?? []));
   const agora = new Date().toISOString();
   await admin.from(TABELA).update({ produtos_sincronizados_em: agora }).eq('id', 1);
   console.log('produtos espelhados', linhas.length);
   return { estado: 'ok', sincronizado_em: agora, releu: true };
+}
+
+// Espelha as categorias em ip_categorias: as que vieram nos produtos e, se der, a lista /v1/categories
+// (uma chamada a mais a cada releitura do catálogo, ~2 h; traz também as categorias vazias). Só apaga
+// do espelho o que sumiu quando a lista veio inteira.
+async function espelharCategorias(dosProdutos: { id: number; nome: string }[]) {
+  const nomes = new Map(dosProdutos.map((categoria) => [categoria.id, categoria.nome]));
+  const { corpo } = await buscarComSessao(CATEGORIAS_URL);
+  // SUPOSIÇÃO: lista, { data: [...] } ou { categories: [...] } com { id, name }; formato ainda não visto.
+  const itens = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo?.categories) ? corpo.categories : null;
+  if (corpo && !itens) console.log('categories formato', JSON.stringify(estrutura(corpo)));
+  (itens ?? []).forEach((categoria: any) => {
+    const id = Number(categoria?.id);
+    const nome = String(categoria?.name ?? '').trim();
+    if (Number.isInteger(id) && nome) nomes.set(id, nome);
+  });
+  if (!nomes.size) return;
+  const agora = new Date().toISOString();
+  const { error } = await admin.from(TABELA_CATEGORIAS).upsert([...nomes].map(([id, nome]) => ({ id, nome, atualizado_em: agora })));
+  if (!error && itens?.length) await admin.from(TABELA_CATEGORIAS).delete().lt('atualizado_em', agora);
+  console.log('categorias espelhadas', nomes.size, 'lista', itens?.length ?? 'sem');
+}
+
+// Troca as categorias de um produto na InfinitePay: relê o produto, pede o write-token e regrava o
+// produto inteiro igual, só com category_ids novos (a quantidade fica como está). O espelho é
+// regravado pela resposta do PUT.
+async function trocarCategoria(produtoId: unknown, categoriaIds: unknown) {
+  const id = Number(produtoId);
+  const ids = Array.isArray(categoriaIds) ? categoriaIds.map(Number) : null;
+  if (!Number.isInteger(id) || !ids || ids.some((cada) => !Number.isInteger(cada))) return { estado: 'erro' };
+  const obterWrite = async (): Promise<WriteToken | string> => {
+    const pedido = await pedirWriteToken();
+    return 'token' in pedido ? pedido as WriteToken : pedido.estado ?? 'erro';
+  };
+  const motivo = await baixarProduto(id, {}, obterWrite, ids);
+  return { estado: motivo ?? 'ok' };
 }
 
 // Converte centavos (número ou texto) em reais; vazio ou inválido vira null.
@@ -1193,11 +1246,12 @@ function idsDasCategorias(produto: any): number[] {
 
 // Monta o corpo do PUT no mesmo formato do painel, a partir do produto lido agora, trocando só a
 // quantidade das variações vendidas ({ id da variação: unidades vendidas }). Nunca fica abaixo de zero.
-function corpoDoProdutoComBaixa(produto: any, vendidas: Record<string, number>) {
+// categoriaIds, quando vem, troca as categorias do produto (ação trocar_categoria).
+function corpoDoProdutoComBaixa(produto: any, vendidas: Record<string, number>, categoriaIds?: number[]) {
   return {
     sales_channels: produto.sales_channels,
     product_type: produto.product_type,
-    category_ids: idsDasCategorias(produto),
+    category_ids: categoriaIds ?? idsDasCategorias(produto),
     name: produto.name,
     sku: produto.sku,
     variations: (produto.variations ?? []).map((variacao: any) => {
@@ -1229,7 +1283,7 @@ type WriteToken = { token: string; cabecalhos: Record<string, string> };
 
 // Baixa um produto: relê (o que também renova o JWT, se preciso), pede o write-token se ainda não
 // houver e grava. Devolve null se deu certo, ou o motivo.
-async function baixarProduto(produtoId: number, vendidas: Record<string, number>, obterWrite: () => Promise<WriteToken | string>) {
+async function baixarProduto(produtoId: number, vendidas: Record<string, number>, obterWrite: () => Promise<WriteToken | string>, categoriaIds?: number[]) {
   const { corpo, ...falha } = await buscarComSessao(`${PRODUTOS_URL}/${produtoId}`);
   if (!corpo) return falha.estado ?? 'erro';
   // SUPOSIÇÃO: o GET de um produto devolve o produto ou { data: produto }; o formato ainda não foi visto.
@@ -1250,7 +1304,7 @@ async function baixarProduto(produtoId: number, vendidas: Record<string, number>
       referer: `https://${INFINITEPAY_HOST}/`,
       authorization: `Bearer ${write.token}`,
     },
-    body: JSON.stringify(corpoDoProdutoComBaixa(produto, vendidas)),
+    body: JSON.stringify(corpoDoProdutoComBaixa(produto, vendidas, categoriaIds)),
   });
   const recusa = estadoDaRecusa(resposta);
   if (recusa) {
@@ -1495,6 +1549,7 @@ Deno.serve(async (requisicao) => {
     if (corpo.acao === 'produtos') return responder(await sincronizarProdutos(corpo.forcar === true));
     if (corpo.acao === 'vendas_cartao') return responder(await buscarVendasCartao());
     if (corpo.acao === 'baixar_estoque') return responder(await baixarEstoqueDasVendas());
+    if (corpo.acao === 'trocar_categoria') return responder(await trocarCategoria(corpo.produto_id, corpo.categoria_ids));
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
       : await buscarSaldo();
