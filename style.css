@@ -4718,6 +4718,28 @@ textarea {
   color: var(--texto);
 }
 
+/* Nome à esquerda (ocupa o resto) e Preço à direita, na mesma linha */
+.estoque-busca-linha {
+  display: flex;
+  gap: 8px;
+}
+
+.estoque-busca-linha .estoque-busca-campo {
+  flex: 1;
+  min-width: 0;
+}
+
+#view-estoque .estoque-busca-linha .estoque-busca-preco {
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: var(--fundo-bloco);
+  font-size: var(--fonte-base);
+  flex: 0 0 120px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .estoque-busca-campo:focus {
   outline: none;
   border-color: var(--cor-modulo, var(--primaria));

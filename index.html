@@ -798,7 +798,11 @@
 
       <!-- Lista: busca por nome, SKU ou código de barras e os produtos em ordem alfabética -->
       <div class="lista-grupo estoque-lista-grupo">
-        <input type="search" id="estoque-busca-campo" class="estoque-busca-campo" placeholder="Buscar Produto, Preço Ou Código" autocomplete="off">
+        <!-- Busca: nome, SKU ou código à esquerda; preço à direita (redondo = faixa em volta, com centavos = exato) -->
+        <div class="estoque-busca-linha">
+          <input type="search" id="estoque-busca-campo" class="estoque-busca-campo" placeholder="Buscar Produto Ou Código" autocomplete="off">
+          <input type="text" id="estoque-busca-preco" class="estoque-busca-campo estoque-busca-preco" inputmode="decimal" placeholder="Preço" autocomplete="off" aria-label="Buscar Por Preço">
+        </div>
         <!-- Ordem da lista: tocar de novo no mesmo inverte (↑ crescente, ↓ decrescente); fica salva no aparelho -->
         <div id="estoque-ordem" class="estoque-ordem" role="group" aria-label="Ordenar">
           <button type="button" data-ordem="nome">Nome</button>
