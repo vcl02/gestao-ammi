@@ -5196,7 +5196,10 @@ async function carregarEstoque(forcar = false) {
     // Pede ao backend .NET (ou, se a Edge Function ainda for a dona do espelho, a ela) para atualizar o
     // espelho: só relê a InfinitePay se passou de 2 h ou com forcar.
     const podeConsultar = Date.now() >= infinitepayPausaAteMs && (forcar || infinitepayPodeConsultar(estoqueUltimaLeituraMs, Date.now()));
-    if (!podeConsultar) return;
+    if (!podeConsultar) {
+      if (forcar) mostrarAvisoErro('InfinitePay Em Pausa, Tente Mais Tarde');
+      return;
+    }
     estoqueUltimaLeituraMs = Date.now();
     const resposta = await sincronizarProdutosInfinitepay(forcar);
     if (resposta?.sincronizado_em) estoqueSincronizadoEm = resposta.sincronizado_em;
@@ -5205,7 +5208,10 @@ async function carregarEstoque(forcar = false) {
     if (resposta?.estado !== 'ok' && !estoqueLinhas.length) {
       estoqueListaProdutosElemento.innerHTML = `<li class="estado-vazio">${ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Erro Ao Carregar Produtos'}</li>`;
     } else if (resposta?.estado !== 'ok' && forcar) {
-      mostrarAvisoErro(ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Não Foi Possível Atualizar Os Produtos');
+      // Sem tradução conhecida, mostra o motivo cru (ajuda a achar o erro sem abrir o console).
+      mostrarAvisoErro(ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? `Produtos: ${resposta?.detalhe ?? resposta?.estado ?? 'Sem Resposta'}`);
+    } else if (forcar) {
+      mostrarAviso('Produtos Atualizados');
     }
   } finally {
     estoqueCarregando = false;
@@ -5223,7 +5229,7 @@ async function sincronizarProdutosInfinitepay(forcar) {
     if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
   } catch (erro) {
     console.warn('Backend não sincronizou os produtos', erro);
-    return { estado: 'erro' };
+    return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
   }
   return chamarInfinitepay({ acao: 'produtos', forcar });
 }
