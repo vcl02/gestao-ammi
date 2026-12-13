@@ -4942,6 +4942,7 @@ bloquearDuranteSubmit(fiadoPagamentoFormularioElemento, async (e) => {
 
 const estoqueListaProdutosElemento = document.getElementById('estoque-lista-produtos');
 const estoqueBuscaCampo = document.getElementById('estoque-busca-campo');
+const estoqueBuscaPrecoCampo = document.getElementById('estoque-busca-preco');
 const estoqueTotalProdutosElemento = document.getElementById('estoque-total-produtos');
 const estoqueSemEstoqueElemento = document.getElementById('estoque-sem-estoque');
 let estoqueLinhas = [];
@@ -5007,8 +5008,11 @@ function estoquePrecoBate(linha, preco) {
 // Filtra pela busca: cada palavra precisa aparecer no nome, no SKU ou no código de barras (sem acento).
 // Número vale também como preço: com vírgula ou ponto ("5,00") é só preço; inteiro ("5", "789") vale
 // pelo preço ou pelo texto (SKU, código de barras).
-function estoqueFiltrar(linhas, busca) {
+function estoqueFiltrar(linhas, busca, precoDigitado = '') {
   const termos = textoDeBusca(busca).split(' ').filter(Boolean);
+  // Campo Preço (ao lado da busca): só preço, combinado com o que estiver no campo do nome.
+  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, ''));
+  if (preco) linhas = linhas.filter((linha) => estoquePrecoBate(linha, preco));
   if (!termos.length) return linhas;
   return linhas.filter((linha) => {
     const chave = textoDeBusca(`${linha.nome} ${linha.sku} ${linha.codigoBarras}`);
@@ -5022,8 +5026,9 @@ function estoqueFiltrar(linhas, busca) {
 
 // Com preço na busca, quem tem o preço exato vem primeiro, depois os mais perto dele; quem só bateu
 // pelo texto vai para o fim. Empate mantém a ordem escolhida (Nome, Estoque, Preço).
-function estoqueOrdenarPelaBusca(linhas, busca) {
-  const preco = textoDeBusca(busca).split(' ').map(estoquePrecoDaBusca).filter(Boolean).at(-1);
+function estoqueOrdenarPelaBusca(linhas, busca, precoDigitado = '') {
+  const preco = estoquePrecoDaBusca(precoDigitado.trim().replace(/^r\$\s*/i, ''))
+    ?? textoDeBusca(busca).split(' ').map(estoquePrecoDaBusca).filter(Boolean).at(-1);
   if (!preco) return linhas;
   const distancia = (linha) => (estoquePrecoBate(linha, preco) ? Math.abs(linha.preco - preco.valor) : Infinity);
   return [...linhas].sort((a, b) => distancia(a) - distancia(b));
@@ -5079,7 +5084,7 @@ function exibirEstoque() {
     estoqueListaProdutosElemento.innerHTML = estadoVazio('estoque');
     return;
   }
-  const linhas = estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value), estoqueOrdem), estoqueBuscaCampo.value);
+  const linhas = estoqueOrdenarPelaBusca(estoqueOrdenar(estoqueFiltrar(estoqueLinhas, estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value), estoqueOrdem), estoqueBuscaCampo.value, estoqueBuscaPrecoCampo.value);
   if (!linhas.length) {
     estoqueListaProdutosElemento.innerHTML = '<li class="estado-vazio">Nada Encontrado</li>';
     return;
@@ -5172,6 +5177,7 @@ function exibirEstoqueAtualizado() {
 }
 
 estoqueBuscaCampo.addEventListener('input', exibirEstoque);
+estoqueBuscaPrecoCampo.addEventListener('input', exibirEstoque);
 
 // ----- Carrinho da venda no balcão -----
 // Tocar num produto põe 1 no carrinho; − e + mudam a quantidade (zero tira). O carrinho fica salvo
@@ -7750,6 +7756,10 @@ function executarTestes() {
     igual(estoquePrecoDaBusca('5').maximo, 6);
     igual(estoquePrecoDaBusca('5').minimo, 4.5);
     igual(estoquePrecoDaBusca('6,20').redondo, false);
+    // Campo Preço separado, combinado com o nome.
+    igualJson(estoqueFiltrar(linhas, 'copo', '11').map((linha) => linha.nome), ['Copo · Azul', 'Copo · Rosa']);
+    igualJson(estoqueFiltrar(linhas, '', 'R$ 5').map((linha) => linha.nome), ['Sabão']);
+    igualJson(estoqueOrdenarPelaBusca(linhas.slice(0, 2), 'copo', '11').map((linha) => linha.nome), ['Copo · Rosa', 'Copo · Azul']);
     igual(escaparHtml('<b>&"'), '&lt;b&gt;&amp;&quot;');
     // Ordem: estoque e preço com os sem valor no fim; tocar de novo inverte.
     igualJson(estoqueOrdenar(linhas, { criterio: 'estoque', crescente: true }).map((linha) => linha.nome), ['Sabão', 'Copo · Azul', 'Copo · Rosa']);
