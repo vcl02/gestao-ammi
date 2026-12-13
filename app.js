@@ -5651,7 +5651,7 @@ estoqueCarrinhoLimparBotao.addEventListener('click', () => {
 // O leitor USB funciona como teclado: "digita" o código muito rápido e (quase sempre) aperta Enter.
 // Em qualquer tela, com o app aberto, uma rajada de LEITOR_MINIMO+ teclas com no máximo
 // LEITOR_INTERVALO_MS entre elas vira leitura: o produto com esse código de barras (ou SKU) entra no
-// carrinho (+1), sem trocar de tela. Sem Enter, a leitura acaba numa pausa de LEITOR_PAUSA_MS.
+// carrinho (+1) e, se estiver em outra tela, o app vai para Vendas. Sem Enter, a leitura acaba numa pausa de LEITOR_PAUSA_MS.
 // Digitação de gente é bem mais lenta e não é tocada; se a leitura cair num campo, o campo volta ao
 // que tinha antes e o Enter do leitor não envia o formulário.
 // Ajuste: se o leitor não for reconhecido, aumente LEITOR_INTERVALO_MS (ex.: 80); se digitar rápido
@@ -5731,6 +5731,9 @@ async function leitorCodigoLido(codigo) {
   }
   estoqueTrocarCarrinho(estoqueCarrinhoAdicionar(estoqueCarrinho, linha));
   leitorBipe(true);
+  // Em outra tela, vai para Vendas (pedido do Victor, 13/12), já no modo Vender.
+  if (telaAtual !== 'estoque') navegarPara('estoque');
+  document.querySelector('#estoque-modos [data-modo="vender"]')?.click();
   const noCarrinho = estoqueCarrinho.find((item) => item.chave === linha.chave)?.quantidade ?? 1;
   mostrarAviso(`${linha.nome} · ${noCarrinho} No Carrinho${estoqueZerado(linha) ? ' · Sem Estoque' : ''}`);
 }
@@ -5820,20 +5823,25 @@ async function carregarVendasBalcao() {
     .select('id, criada_em, forma, total, desconto, acrescimo, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
     .order('criada_em', { ascending: false }).limit(ESTOQUE_HISTORICO_LIMITE);
   // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
-  let consultaFora = supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens')
+  let consultaFora = supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens, comprador:dados->buyer->>name')
     .order('data_hora', { ascending: false }).limit(ESTOQUE_HISTORICO_LIMITE);
   if (inicio) {
     consultaApp = consultaApp.gte('criada_em', `${inicio}T00:00:00-03:00`);
     consultaFora = consultaFora.gte('data_hora', `${inicio}T00:00:00-03:00`);
   }
   const periodoPedido = estoqueHistoricoPeriodo;
-  const [{ data, error }, { data: daMaquininha }] = await Promise.all([consultaApp, consultaFora]);
+  const [{ data, error }, { data: daMaquininha }, { data: pagadores }] = await Promise.all([
+    consultaApp, consultaFora, supabase.from('vendas_pagadores').select('nome, venda, descricao'),
+  ]);
   if (periodoPedido !== estoqueHistoricoPeriodo) return;
   if (error) {
     estoqueListaVendasElemento.innerHTML = '<li class="estado-vazio">Erro Ao Carregar Vendas</li>';
     return;
   }
-  const externas = vendasDeFora(daMaquininha ?? [], data);
+  const pagadoresFora = (pagadores ?? []).filter((linha) => !linha.venda).map((linha) => linha.nome);
+  const comDescricao = (pagadores ?? []).filter((linha) => linha.venda && linha.descricao);
+  const externas = vendasDeFora(daMaquininha ?? [], data, pagadoresFora)
+    .map((venda) => ({ ...venda, descricao: descricaoDoPagador(venda.comprador, comDescricao) }));
   const vendas = [
     ...data.map((venda) => ({ quando: venda.criada_em, valor: venda.total, cancelada: venda.situacao === 'cancelada', html: htmlDaVendaBalcao(venda) })),
     ...externas.map((venda) => ({ quando: venda.data_hora, valor: venda.valor, cancelada: false, html: htmlDaVendaDeFora(venda) })),
@@ -5902,13 +5910,30 @@ const VENDA_FORA_JANELA_PIX_MS = 3 * 60 * 1000;
 // Vendas do espelho ip_vendas que não são do app: tira as do cartão já casadas (cartao:<id>) e, no Pix
 // (o id da lista não é o do extrato), um Pix de mesmo valor até 3 min da hora em que a venda Pix do app
 // ficou paga. Cada venda do app tira uma só. Recusadas/canceladas ficam de fora.
-function vendasDeFora(daMaquininha, doApp) {
+// Diz se o comprador (nome que a InfinitePay manda na venda Pix) é um dos nomes de vendas_pagadores:
+// mesmo nome, com sufixo (" LTDA ME"), sem o "LTDA" ou com CNPJ antes.
+function compradorForaDasVendas(comprador, nomes) {
+  const pagador = textoDeBusca(String(comprador ?? '')).replace(/\s+/g, ' ').trim().replace(/^[\d./-]+\s+/, '');
+  if (!pagador) return false;
+  return nomes.some((nome) => {
+    const inicio = textoDeBusca(nome.replace(/\s+ltda$/i, '')).replace(/\s+/g, ' ').trim();
+    return pagador === inicio || pagador.startsWith(`${inicio} `);
+  });
+}
+
+// Descrição do De/Para (vendas_pagadores com venda = true) para o comprador, ou null.
+function descricaoDoPagador(comprador, pagadores) {
+  return pagadores.find((linha) => compradorForaDasVendas(comprador, [linha.nome]))?.descricao ?? null;
+}
+
+function vendasDeFora(daMaquininha, doApp, pagadoresFora = []) {
   const casadasCartao = new Set(doApp.map((venda) => venda.infinitepay_venda_id).filter((id) => id?.startsWith('cartao:')));
   const pixDoApp = doApp.filter((venda) => venda.forma === 'pix' && venda.paga_em && venda.situacao !== 'aguardando');
   const usados = new Set();
   const casadasDinheiro = casarDinheiroDoBalcao(doApp, daMaquininha).casadas;
   return daMaquininha.filter((venda) => {
     if (!['approved', 'complete'].includes(venda.status) || !(Number(venda.valor) > 0)) return false;
+    if (compradorForaDasVendas(venda.comprador, pagadoresFora)) return false;
     if (casadasCartao.has(`cartao:${venda.id}`) || casadasDinheiro.has(venda.id)) return false;
     if (venda.tipo !== 'pix') return true;
     const doApp = pixDoApp.find((cada) => !usados.has(cada.id)
@@ -5925,7 +5950,7 @@ function htmlDaVendaDeFora(venda) {
   const hora = new Date(venda.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const origem = venda.tipo === 'pix' && venda.origem !== 'pdv' ? 'Pix' : VENDA_FORA_ORIGENS[venda.origem] ?? 'InfinitePay';
   const tipo = VENDA_FORA_TIPOS[venda.tipo] ?? venda.tipo ?? '';
-  const titulo = origem === tipo || !tipo ? origem : `${origem} · ${tipo}`;
+  const titulo = venda.descricao || (origem === tipo || !tipo ? origem : `${origem} · ${tipo}`);
   // Itens das vendas do PDV deles (lidos uma vez do detalhe da venda pela Edge Function). Sem preço:
   // não se sabe se o preço que a InfinitePay manda é da unidade ou da linha.
   const produtos = venda.pedido_itens ?? [];
@@ -8187,6 +8212,25 @@ function executarTestes() {
     let estado = { texto: '', ultimaMs: 0 };
     [['a', 0], ['b', 300], ['7', 600], ['8', 608], ['9', 616], ['0', 624], ['1', 632], ['2', 640]].forEach(([tecla, ms]) => { estado = leitorTecla(estado, tecla, ms).estado; });
     igual(leitorTecla(estado, 'Enter', 648).codigo, '789012');
+  });
+
+  teste('Vendas — De/Para de pagadores: fora das vendas some, com descrição ganha o nome', () => {
+    const nomes = ['AMMI PLASTICOS LTDA', 'AMMI STORE EMBALAGENS'];
+    igual(compradorForaDasVendas('AMMI STORE EMBALAGENS', nomes), true);
+    igual(compradorForaDasVendas('Ammi Store Embalagens Ltda', nomes), true);
+    igual(compradorForaDasVendas('AMMI PLASTICOS', nomes), true);
+    igual(compradorForaDasVendas('12.345.678 AMMI STORE EMBALAGENS', nomes), true);
+    igual(compradorForaDasVendas('AMMI STOREX', nomes), false);
+    igual(compradorForaDasVendas('Rafael Evangelista Ramos', nomes), false);
+    igual(compradorForaDasVendas(null, nomes), false);
+    const daMaquininha = [
+      { id: 'p1', tipo: 'pix', status: 'complete', valor: '50', data_hora: '2026-12-13T15:00:00Z', comprador: 'AMMI STORE EMBALAGENS' },
+      { id: 'p2', tipo: 'pix', status: 'complete', valor: '10', data_hora: '2026-12-13T15:00:00Z', comprador: 'Rafael' },
+    ];
+    igualJson(vendasDeFora(daMaquininha, [], nomes).map((venda) => venda.id), ['p2']);
+    const comDescricao = [{ nome: 'AMMI STORE EMBALAGENS', venda: true, descricao: 'Boleto CONDOMINIO PACO IMPERIAL - Sacos de lixo' }];
+    igual(descricaoDoPagador('Ammi Store Embalagens Ltda', comDescricao), 'Boleto CONDOMINIO PACO IMPERIAL - Sacos de lixo');
+    igual(descricaoDoPagador('Rafael', comDescricao), null);
   });
 
   teste('Leitor — acha o produto pelo código de barras, sem zeros à esquerda ou pelo SKU', () => {
