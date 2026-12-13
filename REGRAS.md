@@ -177,7 +177,7 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   o ícone na cor do módulo, o resumo com os números grandes alinhados à
   esquerda, a lista à esquerda (linhas separadas por traço, sem card em cada
   item) e o formulário, sempre aberto, à direita, acompanhando a rolagem. No
-  desktop, o seletor do formulário (Venda/Pagamento, Repetir/Dividir/Mensal)
+  desktop, o seletor do formulário (Repetir/Dividir/Mensal)
   fica largo no topo do formulário, acima do Valor; no celular segue pequeno
   no canto.
 
@@ -1676,13 +1676,14 @@ positivo para o sinal vir somente do tipo.
 
 ### Pagamentos
 
-O formulário possui as abas **Venda** e **Pagamento**, escolhidas no seletor
-pequeno ao lado do Valor. Ao registrar um
+O formulário do Fiado é **só de Pagamento** (a aba Venda saiu em 13/12, pedido
+do Victor): venda fiado é feita só pelo carrinho da tela Vendas, forma Fiado.
+Ao registrar um
 pagamento, é obrigatório escolher um dos nomes já existentes, devendo ou não:
 quem está zerado ou com crédito também aparece, para permitir pagamento
 adiantado.
 O pagamento não cria nome novo: uma pessoa passa a existir no Fiado pela sua
-primeira venda.
+primeira venda fiado no carrinho.
 
 Pagamentos podem ser parciais e ficam misturados às vendas no histórico da
 pessoa, ordenados por data. O valor do pagamento deve ser positivo e **pode
@@ -1788,7 +1789,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   Dinheiro já nasce **Paga**; Pix e Cartão nascem **Aguardando**.
   Com **Dinheiro**, o campo Recebido mostra o **Troco** (recebido − total;
   "Falta" em vermelho se for menos). Só conta na tela, nada é gravado.
-  **Fiado** pede a cliente (mesmas sugestões do Fiado, carregadas também ao abrir a tela Vendas), nasce Paga (baixa o
+  **Fiado** pede a cliente (lista própria embaixo do campo, ao tocar ou digitar, com os mesmos nomes do Fiado, carregados também ao abrir a tela Vendas; até 8, sem acento), nasce Paga (baixa o
   estoque) e lança no Fiado uma venda de hoje com o total, descrição com os
   itens ("2x Moranguete, Papel") e origem `balcao:<id da venda>`, reaproveitando
   a grafia do nome já usado. O recebimento segue o Fiado de sempre (Pix exato
