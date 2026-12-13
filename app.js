@@ -5434,6 +5434,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   mostrarAviso('Salvo');
   await carregarVendasBalcao();
   if (estoqueFormaEscolhida === 'pix' && !paga) abrirPixDaVenda({ id: venda.id, total });
+  if (estoqueFormaEscolhida === 'cartao' && !paga) vigiarCartaoDaVenda(venda.id);
   if (paga) baixarEstoqueDoBalcao();
 });
 
@@ -5947,6 +5948,41 @@ function vigiarPixDaVenda(inicioMs = PIX_VIGIA_INICIO_MS) {
     estoquePixVigia = setTimeout(rodada, PIX_VIGIA_INTERVALO_MS);
   };
   estoquePixVigia = setTimeout(rodada, inicioMs);
+}
+
+// Vigia do cartão: depois de finalizar no cartão, confere a maquininha no mesmo ritmo do Pix (1ª
+// leitura 5 s depois, depois a cada 7 s, até 5 vezes; uma chamada por vez, nunca na pausa por 429)
+// para a venda virar Paga logo que o valor passa. Sem janela: avisa "Cartão Recebido" com confete.
+// Se não casar nesse tempo, fica para a rodada de ~5 min (ou o Recebi no Histórico).
+let estoqueCartaoVigia = null;
+let estoqueCartaoConferindo = false;
+
+function vigiarCartaoDaVenda(vendaId) {
+  clearTimeout(estoqueCartaoVigia);
+  let vezes = 0;
+  const rodada = async () => {
+    vezes += 1;
+    if (vezes > PIX_VIGIA_MAXIMO) return;
+    if (!estoqueCartaoConferindo && Date.now() >= infinitepayPausaAteMs) {
+      estoqueCartaoConferindo = true;
+      try {
+        if (await conferirCartaoDoBalcao() > 0) {
+          const { data } = await supabase.from(VENDAS_BALCAO_TABELA).select('situacao').eq('id', vendaId).single();
+          carregarVendasBalcao();
+          baixarEstoqueDoBalcao();
+          if (data?.situacao === 'paga') {
+            mostrarAviso('Cartão Recebido');
+            soltarConfete('--sucesso');
+            return;
+          }
+        }
+      } finally {
+        estoqueCartaoConferindo = false;
+      }
+    }
+    estoqueCartaoVigia = setTimeout(rodada, PIX_VIGIA_INTERVALO_MS);
+  };
+  estoqueCartaoVigia = setTimeout(rodada, PIX_VIGIA_INICIO_MS);
 }
 
 // Cancelar na janela do QR: o cliente desistiu da venda aberta.

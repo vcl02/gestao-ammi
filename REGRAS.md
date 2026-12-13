@@ -1912,6 +1912,11 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   InfinitePay com os produtos escolhidos lá, que já baixou o estoque, então
   casar com um carrinho do app daria baixa dupla. Só a venda digitada na
   maquininha (sem pedido) casa.
+- Ao finalizar no cartão, o app confere a maquininha no **mesmo ritmo do Pix**
+  (1ª leitura 5 s depois, depois a cada 7 s, até 5 vezes, ~35 s; uma chamada por
+  vez, nunca na pausa por 429). Casou: a venda vira Paga, baixa o estoque e
+  aparece "Cartão Recebido" com confete. Não casou nesse tempo: fica para a
+  rodada de ~5 min.
 - Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.
 
 - Um Pix de cliente do Fiado que casar com uma venda do balcão também aparece
