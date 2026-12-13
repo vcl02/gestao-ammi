@@ -5148,11 +5148,40 @@ function estoqueTotalComDesconto(subtotal, desconto) {
   return total >= 0 ? total : null;
 }
 
+// Total com acréscimo: soma o valor digitado (vazio ou inválido = sem acréscimo).
+function estoqueTotalComAcrescimo(subtotal, acrescimo) {
+  return round2(subtotal + (Number.isFinite(acrescimo) && acrescimo > 0 ? acrescimo : 0));
+}
+
+// O seletor + / − do ajuste está em acréscimo (+)? Começa em desconto (−).
+function estoqueAjusteEhAcrescimo() {
+  return estoqueAjusteTipoBotao.dataset.tipo === 'entrada';
+}
+
 // Total a cobrar do carrinho: De Graça é sempre zero (venda que só baixa o estoque).
 function estoqueTotalDoCarrinho() {
   if (estoqueFormaEscolhida === 'gratis') return 0;
-  return estoqueTotalComDesconto(estoqueCarrinhoTotal(estoqueCarrinho), estoqueDescontoDigitado());
+  const subtotal = estoqueCarrinhoTotal(estoqueCarrinho);
+  return estoqueAjusteEhAcrescimo()
+    ? estoqueTotalComAcrescimo(subtotal, estoqueDescontoDigitado())
+    : estoqueTotalComDesconto(subtotal, estoqueDescontoDigitado());
 }
+
+// Troca o ajuste entre desconto (− vermelho) e acréscimo (+ verde), como o seletor do Caixa Casa.
+const estoqueAjusteTipoBotao = document.getElementById('estoque-ajuste-tipo-botao');
+function estoqueMudarTipoAjuste(acrescimo) {
+  estoqueAjusteTipoBotao.dataset.tipo = acrescimo ? 'entrada' : 'saida';
+  estoqueAjusteTipoBotao.textContent = acrescimo ? '+' : '−';
+  estoqueAjusteTipoBotao.title = acrescimo ? 'Acréscimo' : 'Desconto';
+  estoqueAjusteTipoBotao.setAttribute('aria-label', acrescimo
+    ? 'Acréscimo (toque para mudar para desconto)'
+    : 'Desconto (toque para mudar para acréscimo)');
+  document.getElementById('estoque-ajuste-rotulo').textContent = acrescimo ? 'Acréscimo' : 'Desconto';
+}
+estoqueAjusteTipoBotao.addEventListener('click', () => {
+  estoqueMudarTipoAjuste(!estoqueAjusteEhAcrescimo());
+  exibirCarrinho();
+});
 
 // Desconto digitado no carrinho, em reais (0 se vazio).
 function estoqueDescontoDigitado() {
@@ -5327,7 +5356,8 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   const { data: venda, error } = await supabase.from(VENDAS_BALCAO_TABELA).insert({
     forma: estoqueFormaEscolhida,
     total,
-    desconto: round2(subtotal - total),
+    desconto: total < subtotal ? round2(subtotal - total) : 0,
+    acrescimo: total > subtotal ? round2(total - subtotal) : 0,
     situacao: paga ? 'paga' : 'aguardando',
     paga_em: paga ? new Date().toISOString() : null,
   }).select('id').single();
@@ -5346,6 +5376,7 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
     return;
   }
   estoqueCarrinhoDescontoCampo.value = '';
+  estoqueMudarTipoAjuste(false);
   estoqueFiadoPessoaCampo.value = '';
   estoqueRecebidoCampo.value = '';
   estoqueTrocarCarrinho([]);
@@ -5405,7 +5436,7 @@ async function carregarVendasBalcao() {
   if (modoTestes) return;
   const inicio = estoqueInicioDoPeriodo(estoqueHistoricoPeriodo, hojeISO());
   let consultaApp = supabase.from(VENDAS_BALCAO_TABELA)
-    .select('id, criada_em, forma, total, desconto, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
+    .select('id, criada_em, forma, total, desconto, acrescimo, situacao, paga_em, infinitepay_venda_id, estoque_baixado_em, estoque_devolvido_em, estoque_erro, vendas_balcao_itens(produto_id, variacao_id, nome, preco, quantidade)')
     .order('criada_em', { ascending: false }).limit(ESTOQUE_HISTORICO_LIMITE);
   // Vendas que entraram direto na maquininha ou no PDV (espelho ip_vendas), sem as que já são do app.
   let consultaFora = supabase.from('ip_vendas').select('id, data_hora, valor, tipo, status, origem, pedido_itens')
@@ -5457,8 +5488,10 @@ function htmlDaVendaBalcao(venda) {
   const unidades = venda.vendas_balcao_itens.reduce((soma, item) => soma + item.quantidade, 0);
   const aguardando = venda.situacao === 'aguardando';
   const itens = venda.vendas_balcao_itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}× ` : ''}${item.nome}`).join(', ');
-  const desconto = Number(venda.desconto) > 0
-    ? `<li class="estoque-venda-desconto"><span>Desconto</span><span>−${formatMoney(Number(venda.desconto))}</span></li>` : '';
+  const desconto = [
+    Number(venda.desconto) > 0 ? `<li class="estoque-venda-desconto"><span>Desconto</span><span>−${formatMoney(Number(venda.desconto))}</span></li>` : '',
+    Number(venda.acrescimo) > 0 ? `<li class="estoque-venda-desconto"><span>Acréscimo</span><span>+${formatMoney(Number(venda.acrescimo))}</span></li>` : '',
+  ].join('');
   const botoes = [
     aguardando && venda.forma === 'pix' ? '<button type="button" class="estoque-venda-qr">Mostrar QR</button>' : '',
     venda.estoque_erro ? '<button type="button" class="estoque-venda-tentar">Tentar De Novo</button>' : '',
@@ -7667,6 +7700,10 @@ function executarTestes() {
     igual(estoqueTroco(0, 37.5), null);
     igual(estoqueDescricaoDoFiado([{ nome: 'Moranguete', quantidade: 2 }, { nome: 'Papel', quantidade: 1 }]), '2x Moranguete, Papel');
     igual(estoqueTotalComDesconto(11, Number.NaN), 11);
+    // Acréscimo soma ao total; vazio ou inválido não muda.
+    igual(estoqueTotalComAcrescimo(10.1, 2.2), 12.3);
+    igual(estoqueTotalComAcrescimo(11, Number.NaN), 11);
+    igual(document.getElementById('estoque-ajuste-tipo-botao').dataset.tipo, 'saida');
   });
   teste('Vendas — Histórico por período e agrupado por dia, sem canceladas no total do dia', () => {
     igual(estoqueInicioDoPeriodo('hoje', '2026-12-13'), '2026-12-13');

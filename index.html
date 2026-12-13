@@ -749,9 +749,11 @@
       <form id="estoque-carrinho-formulario" class="bloco estoque-carrinho">
         <h3 class="estoque-carrinho-titulo">Carrinho</h3>
         <ul id="estoque-carrinho-itens" class="estoque-carrinho-itens"></ul>
-        <!-- Desconto em reais: o total com desconto é o que o QR cobra e o que se espera da maquininha -->
+        <!-- Ajuste em reais: − desconto, + acréscimo (o mesmo seletor do Caixa Casa). O total ajustado é o
+             que o QR cobra e o que se espera da maquininha -->
         <div class="estoque-carrinho-desconto-linha">
-          <label for="estoque-carrinho-desconto">Desconto</label>
+          <button type="button" id="estoque-ajuste-tipo-botao" class="caixa-casa-tipo-botao estoque-ajuste-tipo-botao" data-tipo="saida" aria-label="Desconto (toque para mudar para acréscimo)" title="Desconto">−</button>
+          <label for="estoque-carrinho-desconto" id="estoque-ajuste-rotulo">Desconto</label>
           <input type="text" id="estoque-carrinho-desconto" inputmode="decimal" placeholder="0,00" autocomplete="off">
         </div>
         <div class="estoque-carrinho-total-linha">
