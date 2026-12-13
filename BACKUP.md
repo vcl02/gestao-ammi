@@ -16,14 +16,15 @@ Run workflow**.
 | Onde (repo → Settings → Secrets and variables → Actions) | Nome | Valor |
 |---|---|---|
 | aba **Secrets** | `SUPABASE_DB_URL` | URI do **Session pooler** (Supabase → Connect), com a senha do banco |
-| aba **Variables** | `BACKUP_AGE_PUBLIC_KEY` | chave pública `age1...` |
 
 Use o Session pooler porque os runners do GitHub só falam IPv4 e a conexão direta
 do Supabase é IPv6.
 
-A chave **privada** (`ammi-backup.key`, gerada com `age-keygen`) fica só com o
-Victor, fora do repositório. Sem ela nenhum backup abre. Se ela vazar, gere outra
-e troque a variável.
+A chave **pública** fica em [`.github/backup-age.pub`](.github/backup-age.pub)
+(não é segredo). É pós-quântica (`age1pq1...`), então pede **age 1.3 ou mais
+novo** para abrir. A chave **privada** (`ammi-backup.key`) fica só com o Victor,
+fora do repositório. Sem ela nenhum backup abre. Se ela vazar, gere outra e troque
+o arquivo `.pub`.
 
 ## Restaurar
 
