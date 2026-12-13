@@ -13,6 +13,7 @@ código, documentação e commits).
 - `migrations/` — SQL do banco, numerado em sequência
 - `manifest.webmanifest`, `sw.js`, `pwa-icon-*.png` — PWA e logo (os ícones também são a logo da tela de login)
 - `extensao-chrome/` — extensão do Chrome que manda a sessão da InfinitePay ao app (não é servida pelo app)
+- `BACKUP.md` e `.github/workflows/backup-banco.yml` — backup diário criptografado do banco e como restaurar
 
 ## Leia isto antes de mexer em qualquer lógica
 

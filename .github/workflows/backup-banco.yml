@@ -1,0 +1,114 @@
+# Backup diário do banco de PROD (Supabase Free não tem backup automático).
+#
+# 1. supabase db dump: roles, schema e dados (snapshot consistente do pg_dump)
+# 2. Teste de restauração: sobe um Postgres local do Supabase no runner e
+#    restaura os 3 arquivos com ON_ERROR_STOP; qualquer erro deixa o job vermelho
+#    (e o GitHub manda e-mail de falha).
+# 3. Criptografa com age usando a chave PÚBLICA do Victor (variável do repo
+#    BACKUP_AGE_PUBLIC_KEY). A chave privada nunca entra no GitHub.
+# 4. Guarda só o arquivo criptografado como artefato por 30 dias.
+#
+# Como restaurar: veja BACKUP.md.
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # 03:17 em São Paulo (06:17 UTC)
+  workflow_dispatch:
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      AGE_PUBLIC_KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+    steps:
+      - name: Conferir configuração
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Falta o secret SUPABASE_DB_URL (Session pooler)."; exit 1
+          fi
+          if [[ "$AGE_PUBLIC_KEY" != age1* ]]; then
+            echo "::error::Falta a variável BACKUP_AGE_PUBLIC_KEY (chave pública age1...)."; exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Instalar age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Dump do banco de PROD
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir dump && cd dump
+          supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          # As duas tabelas de vetores do storage falham ao restaurar (doc do Supabase).
+          supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --data-only --use-copy \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          ls -la
+
+      - name: Teste de restauração num Postgres descartável
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir restauracao && cd restauracao
+          supabase init --yes >/dev/null
+          supabase db start
+          CONTAINER=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -1)
+          IMAGEM=$(docker inspect --format '{{.Config.Image}}' "$CONTAINER")
+          # psql da mesma imagem do Postgres (mesma versão do pg_dump do CLI).
+          psql_local() {
+            docker run --rm -i --network host -v "$RUNNER_TEMP/dump:/dump:ro" "$IMAGEM" \
+              psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" "$@"
+          }
+          psql_local --single-transaction --variable ON_ERROR_STOP=1 \
+            --file /dump/roles.sql \
+            --file /dump/schema.sql \
+            --command 'SET session_replication_role = replica' \
+            --file /dump/data.sql
+          # Contagem de linhas por tabela do schema public (sem dados, só números).
+          psql_local -At -F ' ' -c "
+            select tablename,
+              (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', tablename), false, true, '')))[1]::text
+            from pg_tables where schemaname = 'public' order by tablename" > "$RUNNER_TEMP/contagens.txt"
+          TOTAL=$(awk '{s+=$2} END {print s+0}' "$RUNNER_TEMP/contagens.txt")
+          {
+            echo "### Restauração de teste OK"
+            echo "Linhas restauradas no schema public: **$TOTAL**"
+            echo '```'; cat "$RUNNER_TEMP/contagens.txt"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::error::A restauração não trouxe nenhuma linha no schema public."; exit 1
+          fi
+          supabase stop --no-backup
+
+      - name: Compactar e criptografar
+        working-directory: ${{ runner.temp }}
+        run: |
+          NOME="backup-$(TZ=America/Sao_Paulo date +%Y-%m-%d_%H%M)"
+          echo "NOME=$NOME" >> "$GITHUB_ENV"
+          mkdir saida
+          tar -C dump -czf - roles.sql schema.sql data.sql \
+            | age -r "$AGE_PUBLIC_KEY" -o "saida/$NOME.tar.gz.age"
+          # Apaga o texto puro do runner antes do upload (a VM é descartada de qualquer jeito).
+          rm -rf dump
+          ls -la saida
+          echo "Arquivo: \`$NOME.tar.gz.age\` ($(du -h saida/$NOME.tar.gz.age | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOME }}
+          path: ${{ runner.temp }}/saida/${{ env.NOME }}.tar.gz.age
+          retention-days: 30
+          compression-level: 0 # já está comprimido e criptografado
+          if-no-files-found: error
