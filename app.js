@@ -5897,7 +5897,7 @@ function htmlDaVendaBalcao(venda) {
           <span class="estoque-venda-forma">${ESTOQUE_FORMAS[venda.forma] ?? venda.forma} · ${unidades} ${unidades === 1 ? 'Item' : 'Itens'}</span>
           <span class="estoque-venda-total">${formatMoney(venda.total)}</span>
           <span class="estoque-venda-hora">${hora}${estoqueTextoDaBaixa(venda)}</span>
-          <span class="estoque-venda-situacao">${ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
+          <span class="estoque-venda-situacao">${aguardando && estoqueCartoesEmDuvida.has(String(venda.id)) ? 'Confira: Valor Repetido' : ESTOQUE_SITUACOES[venda.situacao] ?? venda.situacao}</span>
           ${itens ? `<span class="estoque-venda-itens">${escaparHtml(itens)}</span>` : ''}
         </summary>
         <ul class="estoque-venda-produtos">${estoqueHtmlDosProdutos(venda.vendas_balcao_itens, true)}${desconto}</ul>
@@ -6074,11 +6074,19 @@ async function cancelarVendaBalcao(id) {
   });
 }
 
-// Marca na mão como paga uma venda que aguarda (sem pagamento da InfinitePay ligado a ela).
+// Marca na mão como paga uma venda que aguarda. Carrinho no cartão em dúvida liga o pagamento sugerido
+// (mesmo valor), para a venda da maquininha não aparecer de novo como venda de fora.
 async function marcarVendaBalcaoPaga(id) {
+  const sugerido = estoqueCartoesEmDuvida.get(String(id));
   const { error } = await supabase.from(VENDAS_BALCAO_TABELA)
-    .update({ situacao: 'paga', paga_em: new Date().toISOString() })
+    .update(sugerido
+      ? { situacao: 'paga', paga_em: sugerido.pagaEm, infinitepay_venda_id: sugerido.origem }
+      : { situacao: 'paga', paga_em: new Date().toISOString() })
     .eq('id', id).eq('situacao', 'aguardando');
+  if (!error && sugerido) {
+    estoqueCartoesEmDuvida.delete(String(id));
+    // Os outros carrinhos do mesmo valor seguem em dúvida até a próxima conferência.
+  }
   if (error) {
     mostrarAvisoErro('Não Foi Possível Salvar');
     return false;
@@ -6175,6 +6183,39 @@ function casarVendasDoBalcao(vendas, recebidos, usados, prefixo) {
   });
 }
 
+// Cartão (decisão do Victor, 13/12): só casa sozinho quando não há dúvida de QUAL carrinho foi pago.
+// Para cada valor, se há mais carrinhos aguardando do que pagamentos livres que servem a eles, nenhum
+// desses carrinhos casa sozinho: ficam como dúvida, e o Recebi do carrinho certo liga o pagamento.
+// Devolve { claras, duvidas: Map(vendaId → { origem, pagaEm }) } (o pagamento sugerido para o Recebi).
+function separarCartoesEmDuvida(vendas, recebidos, usados, prefixo) {
+  const tomados = new Set(usados);
+  const serve = (venda, pagamento) => !tomados.has(`${prefixo}:${pagamento.id}`)
+    && Math.round(pagamento.valor * 100) === Math.round(Number(venda.total) * 100)
+    && Date.parse(pagamento.data_hora) >= Date.parse(venda.criada_em) - PIX_BALCAO_ANTES_MS
+    && Date.parse(pagamento.data_hora) <= Date.parse(venda.criada_em) + PIX_BALCAO_DEPOIS_MS;
+  const porValor = new Map();
+  vendas.forEach((venda) => {
+    const candidatos = recebidos.filter((pagamento) => serve(venda, pagamento));
+    if (!candidatos.length) return;
+    const centavos = Math.round(Number(venda.total) * 100);
+    const grupo = porValor.get(centavos) ?? { vendas: [], pagamentos: new Map() };
+    grupo.vendas.push({ venda, candidatos });
+    candidatos.forEach((pagamento) => grupo.pagamentos.set(pagamento.id, pagamento));
+    porValor.set(centavos, grupo);
+  });
+  const duvidas = new Map();
+  porValor.forEach((grupo) => {
+    if (grupo.vendas.length <= grupo.pagamentos.size) return;
+    grupo.vendas.forEach(({ venda, candidatos }) => {
+      const sugerido = [...candidatos].sort((a, b) => Date.parse(a.data_hora) - Date.parse(b.data_hora))[0];
+      duvidas.set(String(venda.id), { origem: `${prefixo}:${sugerido.id}`, pagaEm: sugerido.data_hora });
+    });
+  });
+  return { claras: vendas.filter((venda) => !duvidas.has(String(venda.id))), duvidas };
+}
+// Carrinhos no cartão em dúvida na última conferência (o Histórico mostra "Confira" e o Recebi liga o pagamento).
+let estoqueCartoesEmDuvida = new Map();
+
 // Vendas do balcão de uma forma ('pix' ou 'cartao') aguardando nas últimas 25 h, e os pagamentos dessa
 // forma já usados no mesmo período.
 async function vendasDoBalcaoAguardando(forma) {
@@ -6193,7 +6234,18 @@ async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
   const lidas = aguardando ?? await vendasDoBalcaoAguardando(forma);
   if (!lidas?.vendas.length) return 0;
   let pagas = 0;
-  for (const par of casarVendasDoBalcao(lidas.vendas, recebidos, lidas.usados, forma)) {
+  let vendas = lidas.vendas;
+  if (forma === 'cartao') {
+    const { claras, duvidas } = separarCartoesEmDuvida(lidas.vendas, recebidos, lidas.usados, forma);
+    const novas = [...duvidas.keys()].some((id) => !estoqueCartoesEmDuvida.has(id));
+    estoqueCartoesEmDuvida = duvidas;
+    if (novas) {
+      mostrarAvisoErro('Cartão De Mesmo Valor: Confira No Histórico');
+      carregarVendasBalcao();
+    }
+    vendas = claras;
+  }
+  for (const par of casarVendasDoBalcao(vendas, recebidos, lidas.usados, forma)) {
     const { error: erroPagar } = await supabase.from(VENDAS_BALCAO_TABELA)
       .update({ situacao: 'paga', paga_em: par.pagaEm, infinitepay_venda_id: par.origem })
       .eq('id', par.vendaId).eq('situacao', 'aguardando');
@@ -8237,6 +8289,25 @@ function executarTestes() {
     const comDescricao = [{ nome: 'AMMI STORE EMBALAGENS', venda: true, descricao: 'Boleto CONDOMINIO PACO IMPERIAL - Sacos de lixo' }];
     igual(descricaoDoPagador('Ammi Store Embalagens Ltda', comDescricao), 'Boleto CONDOMINIO PACO IMPERIAL - Sacos de lixo');
     igual(descricaoDoPagador('Rafael', comDescricao), null);
+  });
+
+  teste('Vendas — cartão só casa sozinho sem dúvida de qual carrinho foi pago', () => {
+    const vendas = [
+      { id: 'a', criada_em: '2026-12-13T15:00:00Z', total: '10.00' },
+      { id: 'b', criada_em: '2026-12-13T15:05:00Z', total: '10.00' },
+      { id: 'c', criada_em: '2026-12-13T15:10:00Z', total: '7.00' },
+    ];
+    // Um cartão de 10 e dois carrinhos de 10: os dois ficam em dúvida; o de 7 casa
+    let resultado = separarCartoesEmDuvida(vendas, [{ id: 1, valor: 10, data_hora: '2026-12-13T15:06:00Z' }, { id: 2, valor: 7, data_hora: '2026-12-13T15:11:00Z' }], [], 'cartao');
+    igualJson(resultado.claras.map((venda) => venda.id), ['c']);
+    igualJson([...resultado.duvidas.keys()], ['a', 'b']);
+    igual(resultado.duvidas.get('a').origem, 'cartao:1');
+    // Dois cartões de 10: cada carrinho tem o seu, casa sozinho
+    resultado = separarCartoesEmDuvida(vendas, [{ id: 1, valor: 10, data_hora: '2026-12-13T15:06:00Z' }, { id: 3, valor: 10, data_hora: '2026-12-13T15:07:00Z' }], [], 'cartao');
+    igual(resultado.duvidas.size, 0);
+    // Pagamento já usado não conta
+    resultado = separarCartoesEmDuvida(vendas, [{ id: 1, valor: 10, data_hora: '2026-12-13T15:06:00Z' }, { id: 3, valor: 10, data_hora: '2026-12-13T15:07:00Z' }], ['cartao:3'], 'cartao');
+    igual(resultado.duvidas.size, 2);
   });
 
   teste('Leitor — acha o produto pelo código de barras, sem zeros à esquerda ou pelo SKU', () => {
