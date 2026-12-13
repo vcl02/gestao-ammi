@@ -5171,6 +5171,63 @@ summary.estoque-venda-resumo .estoque-venda-forma::before {
   font-size: var(--fonte-base);
 }
 
+/* Desconto e Recebido: campo inteiro como uma pílula (rótulo à esquerda, valor grande à direita), sem a
+   caixinha solta; acende na cor do módulo quando está digitando. O campo da cliente do Fiado segue igual. */
+#view-estoque .estoque-carrinho-desconto-linha {
+  min-height: 56px;
+  padding: 4px 6px 4px 18px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--neutro-fundo);
+  cursor: text;
+  transition: border-color var(--duracao-padrao) ease, box-shadow var(--duracao-padrao) ease;
+}
+
+#view-estoque .estoque-carrinho-desconto-linha label {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--fonte-base);
+  font-weight: 600;
+  cursor: text;
+}
+
+#view-estoque .estoque-carrinho-desconto-linha input,
+#view-estoque .estoque-fiado-pessoa {
+  border: none;
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--fonte-destaque);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  outline: none;
+}
+
+#view-estoque .estoque-carrinho-desconto-linha input {
+  max-width: 180px;
+  padding: 8px 12px;
+}
+
+#view-estoque .estoque-carrinho-desconto-linha input::placeholder,
+#view-estoque .estoque-fiado-pessoa::placeholder {
+  color: color-mix(in srgb, var(--texto-suave) 60%, transparent);
+  font-weight: 600;
+}
+
+#view-estoque .estoque-fiado-pessoa {
+  min-height: 56px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--neutro-fundo);
+  font-size: var(--fonte-subtitulo);
+}
+
+#view-estoque :is(.estoque-carrinho-desconto-linha:focus-within, .estoque-fiado-pessoa:focus) {
+  border-color: var(--cor-modulo, var(--sucesso));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-modulo, var(--sucesso)) 20%, transparent);
+}
+
 #estoque-carrinho-finalizar {
   min-height: 56px;
   font-size: var(--fonte-subtitulo);
