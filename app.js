@@ -5162,7 +5162,9 @@ async function lerEspelhoDeProdutos() {
   }
   if (!linhas.length) return;
   const { data: categorias } = await supabase.from('ip_categorias').select('id, nome').order('nome');
-  estoqueCategorias = (categorias ?? []).map((categoria) => ({ id: Number(categoria.id), nome: categoria.nome }));
+  estoqueCategorias = categorias?.length
+    ? categorias.map((categoria) => ({ id: Number(categoria.id), nome: categoria.nome }))
+    : estoqueCategoriasDosProdutos(linhas);
   exibirFiltroDeCategorias();
   const vendidos = await carregarVendidosPorProduto();
   estoqueLinhas = estoqueLinhasDosProdutos(estoqueProdutosDoEspelho(linhas)).map((linha) => ({ ...linha, vendidos: vendidos.get(linha.chave) ?? 0 }));
@@ -5226,6 +5228,17 @@ const estoqueCategoriaListaElemento = document.getElementById('estoque-categoria
 const estoqueCategoriaBuscaCampo = document.getElementById('estoque-categoria-busca');
 const estoqueCategoriaErroElemento = document.getElementById('estoque-categoria-erro');
 let estoqueCategoriaProdutoId = null;
+
+// Reserva quando ip_categorias está vazia: as categorias que os produtos do espelho já trazem
+// (id da 1ª categoria + nome), sem repetir, em ordem de nome.
+function estoqueCategoriasDosProdutos(linhas) {
+  const porId = new Map();
+  linhas.forEach((linha) => {
+    const id = Number(linha.categoria_ids?.[0]);
+    if (Number.isInteger(id) && linha.categoria && !porId.has(id)) porId.set(id, String(linha.categoria));
+  });
+  return [...porId].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
 
 // Preenche o filtro de categoria, mantendo a escolha atual.
 function exibirFiltroDeCategorias() {
@@ -5406,6 +5419,7 @@ function estoqueTrocarCarrinho(carrinho) {
 // Desenha os itens do carrinho, o total, o contador do botão do celular e liga/desliga o Finalizar.
 function exibirCarrinho() {
   const unidades = estoqueCarrinho.reduce((soma, item) => soma + item.quantidade, 0);
+  document.getElementById('estoque-carrinho-limpar').hidden = !estoqueCarrinho.length;
   estoqueCarrinhoContadorElemento.hidden = !unidades;
   estoqueCarrinhoContadorElemento.textContent = String(unidades);
   const total = estoqueTotalDoCarrinho();
@@ -5592,6 +5606,34 @@ estoqueCarrinhoFormulario.addEventListener('submit', async (evento) => {
   if (estoqueFormaEscolhida === 'pix' && !paga) abrirPixDaVenda({ id: venda.id, total });
   if (estoqueFormaEscolhida === 'cartao' && !paga) vigiarCartaoDaVenda(venda.id);
   if (paga) baixarEstoqueDoBalcao();
+});
+
+// Limpar: esvazia o carrinho em montagem (itens, desconto/acréscimo, Recebido e Cliente) sem pergunta,
+// com Desfazer por 6 s. Vendas já registradas não mudam.
+const estoqueCarrinhoLimparBotao = document.getElementById('estoque-carrinho-limpar');
+estoqueCarrinhoLimparBotao.addEventListener('click', () => {
+  if (!estoqueCarrinho.length) return;
+  const antes = {
+    carrinho: estoqueCarrinho,
+    ajuste: estoqueCarrinhoDescontoCampo.value,
+    acrescimo: estoqueAjusteEhAcrescimo(),
+    cliente: estoqueFiadoPessoaCampo.value,
+    recebido: estoqueRecebidoCampo.value,
+  };
+  estoqueCarrinhoDescontoCampo.value = '';
+  estoqueMudarTipoAjuste(false);
+  estoqueFiadoPessoaCampo.value = '';
+  estoqueRecebidoCampo.value = '';
+  estoqueTrocarCarrinho([]);
+  mostrarAviso('Carrinho Limpo', {
+    desfazer: () => {
+      estoqueCarrinhoDescontoCampo.value = antes.ajuste;
+      estoqueMudarTipoAjuste(antes.acrescimo);
+      estoqueFiadoPessoaCampo.value = antes.cliente;
+      estoqueRecebidoCampo.value = antes.recebido;
+      estoqueTrocarCarrinho(antes.carrinho);
+    },
+  });
 });
 
 // ----- Histórico de vendas -----
@@ -7991,6 +8033,17 @@ function executarTestes() {
     igualJson([...casarDinheiroDoBalcao(doApp, daMaquininha).casadas], ['m1']);
     igualJson(vendasDeFora(daMaquininha, doApp).map((venda) => venda.id), ['m2']);
   });
+  teste('Vendas — categorias tiradas dos produtos quando ip_categorias está vazia', () => {
+    const linhas = [
+      { categoria: 'Vela', categoria_ids: [7, 9] },
+      { categoria: 'Vela', categoria_ids: [7] },
+      { categoria: 'Doce', categoria_ids: [3] },
+      { categoria: null, categoria_ids: [] },
+      { categoria: 'Natal', categoria_ids: [] },
+    ];
+    igual(JSON.stringify(estoqueCategoriasDosProdutos(linhas)), JSON.stringify([{ id: 3, nome: 'Doce' }, { id: 7, nome: 'Vela' }]));
+  });
+
   teste('Vendas — Histórico por período e agrupado por dia, sem canceladas no total do dia', () => {
     igual(estoqueInicioDoPeriodo('hoje', '2026-12-13'), '2026-12-13');
     igual(estoqueInicioDoPeriodo('semana', '2026-12-13'), '2026-12-07');

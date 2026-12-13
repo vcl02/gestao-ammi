@@ -747,7 +747,10 @@
 
       <!-- Carrinho: itens com − e +, total, forma de pagamento e Finalizar (à direita no desktop, mais largo) -->
       <form id="estoque-carrinho-formulario" class="bloco estoque-carrinho">
-        <h3 class="estoque-carrinho-titulo">Carrinho</h3>
+        <div class="estoque-carrinho-cabeca">
+          <h3 class="estoque-carrinho-titulo">Carrinho</h3>
+          <button type="button" id="estoque-carrinho-limpar" class="estoque-carrinho-limpar" hidden>Limpar</button>
+        </div>
         <ul id="estoque-carrinho-itens" class="estoque-carrinho-itens"></ul>
         <!-- Ajuste em reais: − desconto, + acréscimo (o mesmo seletor do Caixa Casa). O total ajustado é o
              que o QR cobra e o que se espera da maquininha -->
@@ -865,7 +868,7 @@
     <h2 id="estoque-categoria-titulo">Categoria</h2>
     <p id="estoque-categoria-produto" class="estoque-categoria-produto"></p>
     <form id="estoque-categoria-formulario" class="modal-venda-form">
-      <input type="search" id="estoque-categoria-busca" placeholder="Buscar Categoria" autocomplete="off" aria-label="Buscar Categoria">
+      <input type="search" id="estoque-categoria-busca" class="estoque-busca-campo estoque-categoria-busca" placeholder="Buscar Categoria" autocomplete="off" aria-label="Buscar Categoria">
       <ul id="estoque-categoria-lista" class="estoque-categoria-lista"></ul>
       <button type="submit" id="estoque-categoria-salvar">Salvar</button>
       <p id="estoque-categoria-erro" class="erro" hidden></p>
