@@ -1770,8 +1770,13 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   procura o preço exato. Usa o preço mostrado (o promocional quando vale). Com
   preço na busca, o preço exato vem primeiro e depois os mais perto dele. Número
   sem vírgula também vale como texto (SKU, código de barras: "copo 789").
-- Ordem (pílulas Nome, Estoque, Preço; salva no aparelho em `estoqueOrdem`):
-  começa em Nome A–Z. Critério novo começa crescente (menos estoque, menor
+- Ordem (pílulas Mais Vendidos, Nome, Estoque, Preço; salva no aparelho em
+  `estoqueOrdem`): começa em **Mais Vendidos** (13/12, pedido do Victor), do
+  mais vendido para o menos, empate pelo nome. A contagem **concilia** as duas
+  fontes sem contar duas vezes: itens das vendas do carrinho (não canceladas;
+  dados desde 12/12) e itens das vendas do PDV da InfinitePay (`ip_vendas.pedido_itens`;
+  só as últimas 24 h lidas desde 12/12). Venda só digitada na maquininha, sem
+  carrinho, não tem produto e não conta. Critério novo começa crescente (menos estoque, menor
   preço); tocar de novo no mesmo inverte (seta ↑/↓). Sem controle de estoque ou
   sem preço vai sempre para o fim; empate desempata pelo nome. A lista mostra 30 por vez e carrega mais ao rolar.
 - **Categorias** (13/12, pedido do Victor): espelho `ip_categorias` (migration
