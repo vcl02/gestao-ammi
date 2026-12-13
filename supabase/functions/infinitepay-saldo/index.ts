@@ -188,10 +188,131 @@ function chamarApi(url: string, opcoes: RequestInit = {}): Promise<Response> {
     const espera = ultimaChamadaMs + INTERVALO_ENTRE_CHAMADAS_MS - Date.now();
     if (espera > 0) await new Promise((resolver) => setTimeout(resolver, espera));
     ultimaChamadaMs = Date.now();
-    return fetch(url, { ...opcoes, signal: AbortSignal.timeout(TEMPO_MAXIMO_CHAMADA_MS) });
+    const inicio = Date.now();
+    try {
+      const resposta = await fetch(url, { ...opcoes, signal: AbortSignal.timeout(TEMPO_MAXIMO_CHAMADA_MS) });
+      emSegundoPlano(rastrearChamada(url, opcoes.method ?? 'GET', inicio, resposta.clone()));
+      return resposta;
+    } catch (erro) {
+      emSegundoPlano(rastrearChamada(url, opcoes.method ?? 'GET', inicio, null));
+      throw erro;
+    }
   });
   filaDeChamadas = vez.catch(() => null);
   return vez;
+}
+
+// ===== Rastreio (painel de rastreabilidade do backend, migration 058) =====
+// Cada chamada à InfinitePay vira uma linha em rastreio_chamadas (só metadados: caminho sem query e com
+// ids trocados por :id, status, duração, resultado) e o formato da resposta (campos caminho:tipo, sem
+// valores) vai para rastreio_formatos. O mesmo algoritmo existe no backend .NET (Rastreio/Formato.cs):
+// mudar um exige mudar o outro, senão o painel acusa "Formato Novo" sem ter mudado nada.
+// Falha aqui nunca derruba a chamada: só vai para o log.
+const RASTREIO_PROFUNDIDADE_MAXIMA = 8;
+const RASTREIO_ITENS_POR_LISTA = 200;
+const RASTREIO_CAMPOS_MAXIMOS = 3000;
+// Pausa das automáticas depois de um 429, igual à do app: 10 min, dobrando até 1 h.
+const PAUSA_INICIAL_MS = 10 * 60 * 1000;
+const PAUSA_MAXIMA_MS = 60 * 60 * 1000;
+
+// Deixa o rastreio terminar depois da resposta ao app, sem atrasá-la.
+function emSegundoPlano(tarefa: Promise<unknown>) {
+  const segura = tarefa.catch((erro) => console.error('rastreio', (erro as Error)?.message ?? erro));
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(segura);
+}
+
+// Caminho com ids trocados por :id (só números, uuid ou código longo com dígitos).
+function caminhoModelo(caminho: string) {
+  return caminho.split('/').map((parte) => (
+    /^\d+$/.test(parte) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parte)
+      || (parte.length >= 16 && /\d/.test(parte) && /^[A-Za-z0-9_-]+$/.test(parte)) ? ':id' : parte
+  )).join('/');
+}
+
+// Lista ordenada dos campos de um JSON, como caminho:tipo ($.data[].price:number). Nulos não entram,
+// listas juntam os campos de todos os itens (até RASTREIO_ITENS_POR_LISTA).
+function camposDoFormato(valor: unknown, caminho = '$', profundidade = 0, saida = new Set<string>()) {
+  if (saida.size >= RASTREIO_CAMPOS_MAXIMOS || valor === null || valor === undefined) return saida;
+  if (Array.isArray(valor)) {
+    saida.add(`${caminho}:array`);
+    if (profundidade < RASTREIO_PROFUNDIDADE_MAXIMA) {
+      valor.slice(0, RASTREIO_ITENS_POR_LISTA).forEach((item) => camposDoFormato(item, `${caminho}[]`, profundidade + 1, saida));
+    }
+  } else if (typeof valor === 'object') {
+    saida.add(`${caminho}:object`);
+    if (profundidade < RASTREIO_PROFUNDIDADE_MAXIMA) {
+      Object.entries(valor as Record<string, unknown>).forEach(([chave, item]) => camposDoFormato(item, `${caminho}.${chave}`, profundidade + 1, saida));
+    }
+  } else if (['string', 'number', 'boolean'].includes(typeof valor)) {
+    saida.add(`${caminho}:${typeof valor}`);
+  }
+  return saida;
+}
+
+// Ordena como o backend (ordinal, por código UTF-16) para a assinatura bater.
+function ordenarOrdinal(lista: string[]) {
+  return lista.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+async function assinaturaDosCampos(campos: string[]) {
+  const bytes = new TextEncoder().encode(campos.join('\n'));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash.slice(0, 8)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function resultadoDaResposta(resposta: Response | null) {
+  if (!resposta) return 'falha_rede';
+  if (bloqueioCloudflare(resposta)) return 'bloqueado_cloudflare';
+  if (resposta.status === 429) return 'limite';
+  if (resposta.status === 401 || resposta.status === 403) return 'sessao_expirada';
+  return resposta.ok ? 'ok' : 'erro';
+}
+
+async function rastrearChamada(url: string, metodo: string, inicioMs: number, resposta: Response | null) {
+  const endereco = new URL(url);
+  const caminho = caminhoModelo(endereco.pathname);
+  const resultado = resultadoDaResposta(resposta);
+  let formato: string | null = null;
+  let bytes: number | null = null;
+  if (resposta) {
+    const texto = await resposta.text().catch(() => '');
+    bytes = new TextEncoder().encode(texto).length;
+    if ((resposta.headers.get('content-type') ?? '').includes('json') && texto) {
+      try {
+        const campos = ordenarOrdinal([...camposDoFormato(JSON.parse(texto))]);
+        formato = await assinaturaDosCampos(campos);
+        const endpoint = `${metodo.toUpperCase()} ${endereco.host}${caminho}`;
+        const { error } = await admin.rpc('rastreio_registrar_formato', { p_endpoint: endpoint, p_assinatura: formato, p_campos: campos });
+        if (error) console.error('rastreio formato', error.message);
+      } catch {
+        formato = null;
+      }
+    }
+  }
+  const { error } = await admin.from('rastreio_chamadas').insert({
+    origem: 'edge', servico: 'infinitepay', metodo: metodo.toUpperCase(), host: endereco.host, caminho,
+    status: resposta?.status ?? null, duracao_ms: Date.now() - inicioMs, resultado, formato, bytes,
+  });
+  if (error) console.error('rastreio chamada', error.message);
+  if (resultado === 'limite') await pausarPorLimite();
+}
+
+// 429: grava a pausa no banco, que o backend respeita (o app segue com a pausa dele no navegador).
+async function pausarPorLimite() {
+  const { data } = await admin.from('ip_controle').select('pausa_ms').eq('id', 1).maybeSingle();
+  const pausa = data?.pausa_ms ? Math.min(data.pausa_ms * 2, PAUSA_MAXIMA_MS) : PAUSA_INICIAL_MS;
+  const agora = Date.now();
+  await admin.from('ip_controle').update({
+    pausado_ate: new Date(agora + pausa).toISOString(), pausa_ms: pausa, motivo: 'limite (edge)', atualizado_em: new Date(agora).toISOString(),
+  }).eq('id', 1);
+}
+
+// Quem faz a sincronização de um espelho (ip_sincronizacao, migration 058). Sem a tabela, vale 'edge'.
+async function donoDoEspelho(tabela: string): Promise<{ dono: string; sincronizado_em: string | null }> {
+  const { data } = await admin.from('ip_sincronizacao').select('dono, sincronizado_em').eq('tabela', tabela).maybeSingle();
+  return { dono: data?.dono ?? 'edge', sincronizado_em: data?.sincronizado_em ?? null };
 }
 
 // Cabeçalhos do navegador do Victor (user-agent etc.), tirados do cURL do read-token ou do balance.
@@ -1138,6 +1259,9 @@ async function espelharProduto(produto: any) {
 const TABELA_PRODUTOS = 'ip_produtos';
 const PRODUTOS_ESPELHO_MS = 2 * 60 * 60 * 1000;
 async function sincronizarProdutos(forcar: boolean) {
+  // Com o backend como dono do catálogo, a Edge Function não chama a InfinitePay nem grava o espelho.
+  const espelho = await donoDoEspelho(TABELA_PRODUTOS);
+  if (espelho.dono === 'backend') return { estado: 'ok', sincronizado_em: espelho.sincronizado_em, releu: false };
   const { data: sessao } = await admin.from(TABELA).select('produtos_sincronizados_em').eq('id', 1).maybeSingle();
   const ultima = sessao?.produtos_sincronizados_em ? Date.parse(sessao.produtos_sincronizados_em) : 0;
   if (!forcar && Date.now() - ultima < PRODUTOS_ESPELHO_MS) return { estado: 'ok', sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
