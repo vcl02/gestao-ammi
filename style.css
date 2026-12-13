@@ -3657,6 +3657,7 @@ input[readonly] {
   .grade-desktop #view-estoque > .estoque-modos {
     grid-area: modos;
     max-width: 420px;
+    margin-bottom: 24px;
   }
 
   .grade-desktop #view-estoque > .estoque-historico {
