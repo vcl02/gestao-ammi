@@ -1793,7 +1793,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   As Categorias, Sem Categoria ou uma). Se `ip_categorias` estiver vazia, a
   lista sai das categorias que os produtos do espelho já trazem (id da primeira
   + nome). Formato de `/v1/categories` (HAR 12/12): lista simples de
-  `{ id, name, sort_position, color, … }`.
+  `{ id, name, sort_position, color, … }`. Na janela só a lista rola (busca e
+  Salvar sempre à vista); barras de rolagem do app todo finas, sem setas.
 - O olhinho não esconde nada nesta tela (preço de catálogo não é dinheiro da
   loja).
 ### Carrinho e vendas do balcão
