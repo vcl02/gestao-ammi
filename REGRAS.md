@@ -1761,7 +1761,12 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   riscado acima); senão o cheio.
 - Resumo: total de linhas (Produtos) e quantas estão Sem Estoque.
 - Busca por nome, SKU ou código de barras, sem acento; cada palavra precisa
-  aparecer.
+  aparecer. **Busca por preço** (13/12, pedido do Victor), sozinha ou junto do
+  nome ("copo 5"): valor redondo, sem centavos ("5" ou "5,00"), procura de 10%
+  abaixo a 20% acima (5 → R$ 4,50 a R$ 6,00); com centavos ("6,20", "4,45")
+  procura o preço exato. Usa o preço mostrado (o promocional quando vale). Com
+  preço na busca, o preço exato vem primeiro e depois os mais perto dele. Número
+  sem vírgula também vale como texto (SKU, código de barras: "copo 789").
 - Ordem (pílulas Nome, Estoque, Preço; salva no aparelho em `estoqueOrdem`):
   começa em Nome A–Z. Critério novo começa crescente (menos estoque, menor
   preço); tocar de novo no mesmo inverte (seta ↑/↓). Sem controle de estoque ou
