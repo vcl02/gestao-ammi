@@ -2589,7 +2589,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       exibirVendasHojeNoTopo();
     }
     const [pix, lidos, { data: pixNaoVenda }] = await Promise.all([
-      falhaDoSaldo ?? chamarInfinitepay({ acao: 'pagamentos_pix' }),
+      falhaDoSaldo ?? lerExtratoInfinitepay(),
       carregarLancamentosSalario(),
       supabase.from(FIADO_PIX_PENDENTES_TABELA).select('data, valor').eq('situacao', 'nao_venda'),
     ]);
@@ -5250,6 +5250,22 @@ async function sincronizarVendasInfinitepay(forcar = false) {
   return chamarInfinitepay({ acao: 'vendas_cartao' });
 }
 
+// Extrato (Salário, Fiado, Empréstimo, Aluguel, Contas e Pix do balcão): o backend .NET responde no mesmo
+// formato de 'pagamentos_pix' da Edge Function; 'ignorado_dono_edge' (a dona ainda é a Edge) manda o app pedir a ela.
+async function lerExtratoInfinitepay() {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/extrato/sincronizar', { method: 'POST' })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+  } catch (erro) {
+    console.warn('Backend não leu o extrato', erro);
+    return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
+  }
+  return chamarInfinitepay({ acao: 'pagamentos_pix' });
+}
+
 // Quem sincroniza o espelho ip_produtos é decidido no banco (ip_sincronizacao.dono). O backend responde
 // 'ignorado_dono_edge' quando a dona ainda é a Edge Function; aí o app pede a ela, como antes.
 async function sincronizarProdutosInfinitepay(forcar) {
@@ -6429,7 +6445,7 @@ async function conferirPixAgora() {
   if (estoquePixConferindo || Date.now() < infinitepayPausaAteMs) return;
   estoquePixConferindo = true;
   try {
-    const resposta = await chamarInfinitepay({ acao: 'pagamentos_pix' });
+    const resposta = await lerExtratoInfinitepay();
     if (resposta?.estado === 'ok' && await conferirVendasDoBalcao('pix', resposta.pix_recebidos) > 0) carregarVendasBalcao();
   } finally {
     estoquePixConferindo = false;
