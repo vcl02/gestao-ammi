@@ -2623,7 +2623,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       carregarCaixaCasa();
     }
     // E os Pix recebidos, que pagam as vendas Pix do balcão que estão aguardando.
-    if (pix?.estado === 'ok' && await conferirVendasDoBalcao('pix', pix.pix_recebidos) > 0) carregarVendasBalcao();
+    if (pix?.estado === 'ok' && await conferirVendasDoBalcao('pix', pix.pix_recebidos, null, pix.balcao?.pagas) > 0) carregarVendasBalcao();
     // E o espelho das vendas da maquininha, que paga as vendas no cartão do balcão que aguardam.
     if (pix?.estado === 'ok' && await conferirCartaoDoBalcao() > 0) carregarVendasBalcao();
     // E dá baixa no estoque da InfinitePay das vendas do balcão já pagas.
@@ -6367,11 +6367,20 @@ async function vendasDoBalcaoAguardando(forma) {
   return { vendas, usados: usados.map((linha) => linha.infinitepay_venda_id) };
 }
 
+// Vendas que o backend já marcou como pagas (dono da conferência): avisa o Pix da janela aberta e pede a baixa.
+function avisarPagasDoBalcao(ids) {
+  if (ids.includes(estoquePixVendaAberta)) avisarPixRecebido();
+  if (ids.length) baixarEstoqueDoBalcao();
+  return ids.length;
+}
+
 // Marca como pagas as vendas do balcão da forma que casaram com os pagamentos recebidos. Devolve quantas mudaram.
-async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
-  if (!recebidos?.length) return 0;
+// Com pagasPeloBackend (o backend é o dono da conferência, ammi-db 20261214181432), o app não marca nada: só
+// mostra as dúvidas do cartão e avisa as que o backend marcou (um escritor só).
+async function conferirVendasDoBalcao(forma, recebidos, aguardando = null, pagasPeloBackend = null) {
+  if (!recebidos?.length) return pagasPeloBackend ? avisarPagasDoBalcao(pagasPeloBackend) : 0;
   const lidas = aguardando ?? await vendasDoBalcaoAguardando(forma);
-  if (!lidas?.vendas.length) return 0;
+  if (!lidas?.vendas.length) return pagasPeloBackend ? avisarPagasDoBalcao(pagasPeloBackend) : 0;
   let pagas = 0;
   let vendas = lidas.vendas;
   if (forma === 'cartao') {
@@ -6384,6 +6393,7 @@ async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
     }
     vendas = claras;
   }
+  if (pagasPeloBackend) return avisarPagasDoBalcao(pagasPeloBackend);
   for (const par of casarVendasDoBalcao(vendas, recebidos, lidas.usados, forma)) {
     const { error: erroPagar } = await supabase.from(VENDAS_BALCAO_TABELA)
       .update({ situacao: 'paga', paga_em: par.pagaEm, infinitepay_venda_id: par.origem })
@@ -6405,15 +6415,16 @@ async function conferirCartaoDoBalcao() {
   // O Histórico também mostra as vendas de fora do app, que acabaram de ser espelhadas.
   carregarVendasBalcao();
   const aguardando = await vendasDoBalcaoAguardando('cartao');
-  if (!aguardando?.vendas.length) return 0;
+  const pagasPeloBackend = resposta.balcao_pagas ?? null;
+  if (!aguardando?.vendas.length) return pagasPeloBackend ? avisarPagasDoBalcao(pagasPeloBackend) : 0;
   const desde = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase.from('ip_vendas').select('id, valor, data_hora, tipo, status, pedido:dados->>order_id').gte('data_hora', desde);
-  if (error) return 0;
+  if (error) return pagasPeloBackend ? avisarPagasDoBalcao(pagasPeloBackend) : 0;
   // Venda com pedido (order_id) foi feita no PDV da InfinitePay com os produtos escolhidos lá, que já
   // baixou o estoque: nunca paga um carrinho do app (seria baixa dupla). Só a digitada na maquininha casa.
   const doCartao = data.filter((venda) => !venda.pedido && venda.tipo !== 'money' && venda.status === 'approved' && Number(venda.valor) > 0)
     .map((venda) => ({ id: venda.id, valor: Number(venda.valor), data_hora: venda.data_hora }));
-  return conferirVendasDoBalcao('cartao', doCartao, aguardando);
+  return conferirVendasDoBalcao('cartao', doCartao, aguardando, pagasPeloBackend);
 }
 
 // Fecha a janela do QR e comemora: o Pix da venda aberta caiu.
@@ -6466,7 +6477,7 @@ async function conferirPixAgora() {
   estoquePixConferindo = true;
   try {
     const resposta = await lerExtratoInfinitepay();
-    if (resposta?.estado === 'ok' && await conferirVendasDoBalcao('pix', resposta.pix_recebidos) > 0) carregarVendasBalcao();
+    if (resposta?.estado === 'ok' && await conferirVendasDoBalcao('pix', resposta.pix_recebidos, null, resposta.balcao?.pagas) > 0) carregarVendasBalcao();
   } finally {
     estoquePixConferindo = false;
   }

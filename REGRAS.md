@@ -2016,6 +2016,18 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   rodada de ~5 min.
 - Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.
 
+**Quem casa (Pix e cartão do balcão):** a linha `vendas_balcao_conferencia` de
+`ip_sincronizacao` (migration 20261214181432 do vcl02/ammi-db) decide, um
+escritor só. Com `dono = 'edge'` o **app** casa como descrito acima, e o backend
+.NET só guarda em `vendas_balcao_sombra` o que ele ligaria a cada venda, logo
+antes de responder (efeito `balcao` na sombra do `/painel`). Com `dono =
+'backend'` o **backend** casa com as mesmas regras na leitura do extrato (Pix,
+também no job de 10 min) e depois do espelho das vendas (cartão, também no job
+de 10 min) e manda as marcadas (`balcao.pagas` / `balcao_pagas`); o app não
+marca nada, só mostra as dúvidas do cartão, avisa "Pix Recebido"/"Cartão
+Recebido" e pede a baixa de estoque. O **Recebi** continua sendo do app.
+Voltar = o mesmo update com `'edge'`.
+
 - Um Pix de cliente do Fiado que casar com uma venda do balcão também aparece
   no Fiado para conferir, como antes.
 
