@@ -117,7 +117,11 @@ Contas a Pagar não cria lançamentos no Salário.
 Todos os usuários autenticados veem e editam **os mesmos dados**. Não há
 separação por usuário, nem papéis/permissões diferentes. Quem tem login vê
 tudo. O cadastro público de novos usuários fica desativado no Supabase, e
-os logins são criados manualmente — essa é a única barreira de acesso.
+os logins são criados manualmente. Desde 14/12 há uma segunda barreira: só os
+e-mails do Victor e da Isabella passam. Isso vale em dois lugares que precisam
+ficar iguais: a função `public.usuario_permitido()` no banco (usada por todas as
+policies de `authenticated`; mudar = migration nova no `ammi-db`) e a variável
+`AUTH_EMAILS_PERMITIDOS` do backend no Railway (e-mail confirmado e na lista).
 
 A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 *Authentication → Sessions → Time-box user sessions*). Sem esse ajuste, o
@@ -373,7 +377,7 @@ embalagens...", que fica ilegível em tamanho de ícone.
 
 A chave usada no frontend é a pública (*anon* / *publishable*) e pode ficar
 exposta no código — a proteção real vem das políticas de RLS, que exigem
-usuário autenticado para qualquer leitura ou escrita.
+usuário autenticado com e-mail permitido (`usuario_permitido()`) para qualquer leitura ou escrita.
 
 ### Cards do topo dos módulos
 
