@@ -5414,8 +5414,22 @@ async function carregarVendidosPorProduto() {
 
 // ----- Categorias dos produtos -----
 // Lista de ip_categorias (espelho da InfinitePay), o filtro ao lado da ordem e a janela que troca as
-// categorias de um produto (ação trocar_categoria: PUT do produto na InfinitePay, que regrava o espelho).
+// categorias de um produto (PUT do produto na InfinitePay pelo backend .NET, que regrava o espelho).
 let estoqueCategorias = [];
+
+// Troca as categorias do produto na InfinitePay pelo backend; resposta { estado } como a ação 'trocar_categoria' da Edge.
+async function trocarCategoriaInfinitepay(produtoId, categoriaIds) {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/produtos/categoria', { method: 'POST', body: JSON.stringify({ produto_id: produtoId, categoria_ids: categoriaIds }) })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    return resposta;
+  } catch (erro) {
+    console.warn('Backend não trocou a categoria', erro);
+    return { estado: 'erro' };
+  }
+}
 const estoqueCategoriaFiltroCampo = document.getElementById('estoque-categoria-filtro');
 const estoqueCategoriaJanela = document.getElementById('estoque-categoria-janela');
 const estoqueCategoriaListaElemento = document.getElementById('estoque-categoria-lista');
@@ -5479,7 +5493,7 @@ document.getElementById('estoque-categoria-formulario').addEventListener('submit
   const botao = document.getElementById('estoque-categoria-salvar');
   botao.disabled = true;
   estoqueCategoriaErroElemento.hidden = true;
-  const resposta = await chamarInfinitepay({ acao: 'trocar_categoria', produto_id: estoqueCategoriaProdutoId, categoria_ids: categoriasMarcadasNaJanela() });
+  const resposta = await trocarCategoriaInfinitepay(estoqueCategoriaProdutoId, categoriasMarcadasNaJanela());
   botao.disabled = false;
   if (resposta?.estado !== 'ok') {
     estoqueCategoriaErroElemento.textContent = ESTOQUE_MENSAGENS_ERRO[resposta?.estado] ?? 'Não Foi Possível Salvar Na InfinitePay';
@@ -6213,11 +6227,27 @@ function estoqueDescontarBaixados(linhas, baixados) {
   });
 }
 
+// Baixa de estoque na InfinitePay: o backend .NET faz (mesma resposta da ação 'baixar_estoque' da Edge);
+// 'ignorado_dono_edge' (dono trocado no banco) manda o app pedir à Edge Function.
+async function baixarEstoqueInfinitepay() {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/estoque/baixar', { method: 'POST', body: '{}' })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+  } catch (erro) {
+    console.warn('Backend não baixou o estoque', erro);
+    return { estado: 'erro' };
+  }
+  return chamarInfinitepay({ acao: 'baixar_estoque' });
+}
+
 // Pede a baixa das vendas pagas pendentes (uma chamada por vez nesta aba).
 async function baixarEstoqueDoBalcao() {
   if (estoqueBaixando || modoTestes || Date.now() < infinitepayPausaAteMs) return;
   estoqueBaixando = true;
-  const resposta = await chamarInfinitepay({ acao: 'baixar_estoque' }).finally(() => { estoqueBaixando = false; });
+  const resposta = await baixarEstoqueInfinitepay().finally(() => { estoqueBaixando = false; });
   if (resposta?.baixados?.length) {
     estoqueLinhas = estoqueDescontarBaixados(estoqueLinhas, resposta.baixados);
     if (estoqueLinhas.length) exibirEstoque();
