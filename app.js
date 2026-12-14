@@ -1807,9 +1807,38 @@ let fiadoClientesSincronizadosEm = null;
 
 // No primeiro acesso do dia, pede à Edge Function a cópia dos clientes da InfinitePay para o Fiado.
 // Não chama se o saldo já mostrou sessão caída, bloqueio ou limite.
+// Clientes da InfinitePay: o backend .NET copia 1x por dia; 'ignorado_dono_edge' (dono trocado no banco) manda o app pedir à Edge.
+async function sincronizarClientesInfinitepay() {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/clientes/sincronizar', { method: 'POST', body: '{}' })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+  } catch (erro) {
+    console.warn('Backend não copiou os clientes', erro);
+    return { estado: 'erro' };
+  }
+  return chamarInfinitepay({ acao: 'clientes' });
+}
+
+// Líquido de um dia (sales-index): pelo backend .NET, mesma resposta que a ação 'vendas' da Edge tinha.
+async function lerVendasDoDiaInfinitepay(data) {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/vendas/dia', { method: 'POST', body: JSON.stringify({ data }) })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    return resposta;
+  } catch (erro) {
+    console.warn('Backend não leu as vendas do dia', erro);
+    return { estado: 'erro' };
+  }
+}
+
 async function sincronizarClientesFiadoSePrecisar(saldo) {
   if (fiadoClientesSincronizadosEm === hojeISO() || infinitepayDeveParar(saldo?.estado)) return;
-  const resposta = await chamarInfinitepay({ acao: 'clientes' });
+  const resposta = await sincronizarClientesInfinitepay();
   if (resposta?.estado !== 'ok') return;
   fiadoClientesSincronizadosEm = hojeISO();
   if (resposta.sincronizados > 0) carregarFiado();
@@ -2654,7 +2683,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     // Dinheiro do carrinho que não está na InfinitePay soma às vendas do dia (e ao Salário).
     if (diasParaSincronizar.length) salarioDinheiroDoBalcao = await carregarDinheiroDoBalcao(dataAnteriorISO(diasParaSincronizar[0]));
     for (const data of diasParaSincronizar) {
-      const lida = await chamarInfinitepay({ acao: 'vendas', data });
+      const lida = await lerVendasDoDiaInfinitepay(data);
       const resposta = lida?.estado === 'ok'
         ? { ...lida, liquido: round2(liquidoContadoDoDia(lida.liquido, salarioForaDasVendas, data, salarioExtrasDasVendas) + (salarioDinheiroDoBalcao[data] || 0)) }
         : lida;
@@ -2768,7 +2797,7 @@ async function buscarVendasDoDiaEsquecido() {
   salarioAvisoDiasSemVendaSalvarElemento.disabled = true;
   salarioAvisoDiasSemVendaSalvarElemento.textContent = 'Buscando Vendas…';
 
-  const resposta = await chamarInfinitepay({ acao: 'vendas', data });
+  const resposta = await lerVendasDoDiaInfinitepay(data);
   if (diasSemVendaPendentes[0] !== data) return;
   salarioAvisoDiasSemVendaSalvarElemento.disabled = false;
   if (resposta?.estado !== 'ok') {
