@@ -1989,6 +1989,20 @@ bloquearDuranteSubmit(loginFormulario, async (e) => {
   abrirTelaInicialAposLogin();
 });
 
+// Login com Google (Supabase Auth). Só entra quem tem e-mail na lista permitida; a volta do Google
+// cai de novo no app e o supabase-js troca o código pela sessão sozinho.
+document.getElementById('login-google').addEventListener('click', async () => {
+  loginErroElemento.hidden = true;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname },
+  });
+  if (error) {
+    loginErroElemento.textContent = 'Não Foi Possível Entrar Com Google.';
+    loginErroElemento.hidden = false;
+  }
+});
+
 document.getElementById('botao-sair').addEventListener('click', async () => {
   await supabase.auth.signOut();
   showView('login');

@@ -123,6 +123,9 @@ ficar iguais: a função `public.usuario_permitido()` no banco (usada por todas 
 policies de `authenticated`; mudar = migration nova no `ammi-db`) e a variável
 `AUTH_EMAILS_PERMITIDOS` do backend no Railway (e-mail confirmado e na lista).
 
+A tela de login tem também "Entrar Com Google" (Supabase Auth, provedor Google ligado no painel do
+Supabase). Vale a mesma lista de e-mails: conta Google de fora entra no Supabase mas não vê nenhum dado.
+
 A sessão é limitada a **9 horas** (configurado no painel do Supabase, em
 *Authentication → Sessions → Time-box user sessions*). Sem esse ajuste, o
 Supabase renovaria o token indefinidamente e a sessão nunca expiraria.
