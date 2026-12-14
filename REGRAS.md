@@ -412,7 +412,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   boletos das Contas), vendas da maquininha (`ip_vendas`), clientes (1x por dia)
   e produtos/categorias (na tela Vendas, na hora; nas outras, só se a última
   releitura tiver mais de 2 h). Fora disso, só chamam a
-  InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
+  InfinitePay ações do próprio usuário: renovar a sessão pela extensão e o aviso de
   pagamentos não registrados. Não há consulta por tempo nem cron.
 - **Proteção contra bloqueio:**
   - **Uma chamada por vez:** o app pede o saldo e só depois os Pix e as vendas.
