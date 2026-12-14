@@ -282,6 +282,14 @@ function podeAlternarTroca(lancamento, hoje) {
   return lancamento.data >= limite;
 }
 
+// Venda do dia que o backend já gravou (resposta do /extrato/sincronizar com vendas_do_dia): { estado, liquido?, status? }
+// no formato da ação 'vendas', ou null quando quem grava é o app (sem o campo, ou resposta da Edge).
+function vendasDoDiaPeloBackend(resposta) {
+  const vendas = resposta?.vendas_do_dia;
+  if (!vendas || typeof vendas !== 'object') return null;
+  return vendas.estado === 'ok' ? { estado: 'ok', liquido: Number(vendas.liquido) || 0 } : { estado: vendas.estado || 'erro', status: vendas.status };
+}
+
 // Venda automática de um dia: uma linha só por data (origem 'vendas:AAAA-MM-DD'), com o líquido
 // da InfinitePay menos o que já foi lançado à mão nesse dia. Null quando não há nada a gravar.
 // Dia passado sem venda nenhuma vira "Loja fechada"; hoje sem venda ainda espera.
@@ -2589,7 +2597,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       exibirVendasHojeNoTopo();
     }
     const [pix, lidos, { data: pixNaoVenda }] = await Promise.all([
-      falhaDoSaldo ?? lerExtratoInfinitepay(),
+      falhaDoSaldo ?? lerExtratoInfinitepay(true),
       carregarLancamentosSalario(),
       supabase.from(FIADO_PIX_PENDENTES_TABELA).select('data, valor').eq('situacao', 'nao_venda'),
     ]);
@@ -2625,9 +2633,19 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
       exibirVendasHojeNoTopo();
     }
 
+    // Backend dono da venda do dia: ele já gravou e mandou o líquido de hoje; o app não grava (um escritor só).
+    const peloBackend = parar ? null : vendasDoDiaPeloBackend(pix);
+    if (peloBackend) {
+      salarioVendasHoje = peloBackend;
+      exibirVendasHojeNoTopo();
+      if (peloBackend.estado !== 'ok') {
+        falha ||= { estado: peloBackend.estado, status: peloBackend.status };
+        avisos.push(textoErroVendasInfinitepay(peloBackend));
+      }
+    }
     const vendas = lidos.data.filter((lancamento) => lancamento.tipo === 'venda');
     const comissaoPorMes = somarComissoesPorMes(vendas);
-    const diasParaSincronizar = parar ? [] : diasParaSincronizarVendas(vendas, hoje);
+    const diasParaSincronizar = parar || peloBackend ? [] : diasParaSincronizarVendas(vendas, hoje);
     // Dinheiro do carrinho que não está na InfinitePay soma às vendas do dia (e ao Salário).
     if (diasParaSincronizar.length) salarioDinheiroDoBalcao = await carregarDinheiroDoBalcao(dataAnteriorISO(diasParaSincronizar[0]));
     for (const data of diasParaSincronizar) {
@@ -5252,10 +5270,11 @@ async function sincronizarVendasInfinitepay(forcar = false) {
 
 // Extrato (Salário, Fiado, Empréstimo, Aluguel, Contas e Pix do balcão): o backend .NET responde no mesmo
 // formato de 'pagamentos_pix' da Edge Function; 'ignorado_dono_edge' (a dona ainda é a Edge) manda o app pedir a ela.
-async function lerExtratoInfinitepay() {
+// Com vendas (Atualizar do Salário, não a vigia do Pix), o backend também grava a venda do dia quando é o dono dela.
+async function lerExtratoInfinitepay(vendas = false) {
   try {
     marcarConsultaInfinitepay(1);
-    const resposta = await chamarBackend('/extrato/sincronizar', { method: 'POST' })
+    const resposta = await chamarBackend('/extrato/sincronizar', { method: 'POST', body: JSON.stringify({ vendas }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
     if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
@@ -7730,6 +7749,9 @@ function executarTestes() {
     igual(totalAtrasadasNoResumoSemanal(pendencias, '2026-11-28'), 200);
   });
   teste('Salário — venda automática do dia grava uma linha só e atualiza quando vende mais', () => {
+    igual(vendasDoDiaPeloBackend({ estado: 'ok' }), null);
+    igualJson(vendasDoDiaPeloBackend({ estado: 'ok', vendas_do_dia: { estado: 'ok', liquido: 412.5 } }), { estado: 'ok', liquido: 412.5 });
+    igualJson(vendasDoDiaPeloBackend({ estado: 'ok', vendas_do_dia: { estado: 'limite', status: 429 } }), { estado: 'limite', status: 429 });
     igual(liquidoContadoDoDia(407.23, { '2026-11-28': 209 }, '2026-11-28'), 198.23);
     igual(liquidoContadoDoDia(407.23, { '2026-11-28': 209 }, '2026-11-29'), 407.23);
     igual(liquidoContadoDoDia(100, { '2026-11-28': 209 }, '2026-11-28'), 0);

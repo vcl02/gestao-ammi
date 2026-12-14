@@ -769,6 +769,13 @@ Salário com a InfinitePay (uma sincronização por vez):
   com venda automática (refeito, pode ter vendido mais) ou do dia seguinte à
   última venda manual até hoje, no máximo os últimos 14 dias. Dia passado sem
   venda vira `Loja fechada` (R$ 0,00); hoje sem venda ainda não grava nada.
+  **Quem grava** (migration 066): a linha `salario_vendas_dia` de
+  `ip_sincronizacao`. Com `dono = 'edge'`, o app grava, como sempre. Com
+  `dono = 'backend'` (só faz sentido com o backend também dono do
+  `ip_extrato`), o backend .NET grava as mesmas linhas com as mesmas contas
+  (no Atualizar, pedido `{ vendas: true }`, e no job de 10 min) e devolve
+  `vendas_do_dia` (`{ estado, liquido }` de hoje) para o bloco Vendas; o app
+  não grava. O backend só pode atualizar linhas `vendas:%` (policy).
 - **Pix que não são venda:** Pix recebidos dos nomes da tabela
   **`vendas_pagadores`** com `venda = false` (migration 055: **AMMI PLASTICOS
   LTDA**) e da gerente (título *Pix <nome>* no extrato, `direction = in`;
