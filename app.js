@@ -5,8 +5,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // A chave abaixo é pública (anon/publishable) e fica exposta de propósito: o
 // repositório é público e a proteção real é o RLS no Supabase. Não é vazamento
 // e não deve ir para variável de ambiente (não há build para injetá-la).
-const SUPABASE_URL ='https://odjryakghivbwyftfjar.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_SHyvOxJ8tz2BMFDJ1nZL0w_hUQbIGUc';
+const SUPABASE_URL ='https://inqxxororzwpbkncjalr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_bt_AzD3qJe4K8mP4bv-BsQ_VE_Cv8PU';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
