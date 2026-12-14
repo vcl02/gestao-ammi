@@ -914,6 +914,17 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
+// Início: cada [data-espelho-texto] copia o texto do elemento do módulo e some junto com ele (hidden).
+document.querySelectorAll('[data-espelho-texto]').forEach((copia) => {
+  const original = document.getElementById(copia.dataset.espelhoTexto);
+  const copiar = () => {
+    copia.textContent = original.textContent;
+    copia.hidden = original.hidden;
+  };
+  copiar();
+  new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+});
+
 // Números que contam: quando um valor dos cards do Início/Home ou dos blocos da InfinitePay muda, ele
 // sobe ou desce até o novo número (~0,6 s) e pisca verde (subiu) ou vermelho (desceu). Só nesses
 // elementos de exibição: ninguém lê o texto deles, então os números intermediários não afetam contas.
@@ -2366,6 +2377,7 @@ aplicarMascaraMoney(salarioAvisoDiasSemVendaValorCampo);
 const salarioHojeValorElemento = document.getElementById('salario-hoje-valor');
 const salarioHojeAvisoElemento = document.getElementById('salario-hoje-aviso');
 const salarioHojeDevolvidoElemento = document.getElementById('salario-hoje-devolvido');
+const salarioHojeAdiantadoElemento = document.getElementById('salario-hoje-adiantado');
 const salarioListaLancamentosElemento = document.getElementById('salario-lista-lancamentos');
 
 const salarioPagamentoFormularioElemento = document.getElementById('salario-pagamento-formulario');
@@ -2657,6 +2669,10 @@ function exibirSalarioHoje() {
   salarioHojeValorElemento.classList.toggle('valor-coberto', quitadoHoje);
   // Sem vermelho: zero ou negativo (pago adiantado) é bom, como nos outros cards.
   salarioHojeValorElemento.classList.remove('negativo');
+  // Saldo negativo = pagamos mais do que as comissões: mostra quanto ela já tem adiantado.
+  const adiantado = salarioSaldoAtual < -0.005 ? Math.abs(salarioSaldoAtual) : 0;
+  salarioHojeAdiantadoElemento.textContent = `Adiantado ${formatMoney(adiantado)}`;
+  salarioHojeAdiantadoElemento.hidden = !(adiantado > 0);
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
   salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
@@ -8658,6 +8674,21 @@ function executarTestes() {
     igual(Boolean(document.getElementById('salario-hoje-valor') && document.getElementById('salario-hoje-aviso')), true);
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
+  });
+  teste('Interface — Salário pago a mais mostra "Adiantado" no painel e no card do Início', () => {
+    const anterior = salarioSaldoAtual;
+    try {
+      salarioSaldoAtual = -10.56;
+      exibirSalarioHoje();
+      igual(salarioHojeAdiantadoElemento.hidden, false);
+      igual(salarioHojeAdiantadoElemento.textContent.startsWith('Adiantado'), true);
+      salarioSaldoAtual = 25;
+      exibirSalarioHoje();
+      igual(salarioHojeAdiantadoElemento.hidden, true);
+    } finally {
+      salarioSaldoAtual = anterior;
+      exibirSalarioHoje();
+    }
   });
   teste('Interface — Fiado só tem o formulário de Pagamento (venda fiado sai pelo carrinho)', () => {
     igual(document.getElementById('fiado-venda-formulario'), null);
