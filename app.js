@@ -1944,13 +1944,26 @@ document.getElementById('botao-sair-desktop').addEventListener('click', async ()
 
 // ===================== AUTENTICAÇÃO =====================
 
+// Primeiro nome do e-mail do login ("isabella.251200@..." vira "Isabella"), usado na saudação do Início.
+let saudacaoNome = '';
+function primeiroNomeDoEmail(email) {
+  const nome = (email ?? '').split('@')[0].split(/[^\p{L}]/u)[0];
+  return nome ? nome[0].toUpperCase() + nome.slice(1).toLowerCase() : '';
+}
+function definirNomeDaSaudacao(session) {
+  saudacaoNome = primeiroNomeDoEmail(session?.user?.email);
+  if (typeof atualizarSaudacao === 'function') atualizarSaudacao();
+}
+
 async function checkSession() {
   const { data: { session } } = await supabase.auth.getSession();
+  definirNomeDaSaudacao(session);
   if (session) abrirTelaInicialAposLogin();
   else showView('login');
 }
 
 supabase.auth.onAuthStateChange((_event, session) => {
+  definirNomeDaSaudacao(session);
   if (!session && !modoTestes) showView('login');
 });
 
@@ -7105,9 +7118,9 @@ const SELETOR_APAGAR_LANCAMENTO = '.fiado-remover-lancamento-botao, .salario-exc
   document.addEventListener('touchcancel', () => { const atual = soltar(false); atual?.classList.remove('deslizar-pronto'); });
 }());
 
-// Saudação no topo (Home do celular e Início do desktop): Bom Dia / Boa Tarde / Boa Noite, Isabella, e a
-// data de hoje no horário de São Paulo. Atualiza a cada minuto (vira sozinha à meia-noite e ao meio-dia).
-const SAUDACAO_NOME = 'Isabella';
+// Saudação no topo (Home do celular e Início do desktop): Bom Dia / Boa Tarde / Boa Noite, <primeiro nome
+// do e-mail do login>, e a data de hoje no horário de São Paulo. Atualiza a cada minuto (vira sozinha à
+// meia-noite e ao meio-dia).
 function textoSaudacao(hora) {
   if (hora >= 5 && hora < 12) return 'Bom Dia';
   if (hora >= 12 && hora < 18) return 'Boa Tarde';
@@ -7120,7 +7133,7 @@ function atualizarSaudacao() {
   const agora = new Date();
   const hora = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(agora));
   const data = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(agora);
-  document.querySelectorAll('.saudacao-texto').forEach((elemento) => { elemento.textContent = `${textoSaudacao(hora)}, ${SAUDACAO_NOME}`; });
+  document.querySelectorAll('.saudacao-texto').forEach((elemento) => { elemento.textContent = saudacaoNome ? `${textoSaudacao(hora)}, ${saudacaoNome}` : textoSaudacao(hora); });
   document.querySelectorAll('.saudacao-data').forEach((elemento) => { elemento.textContent = emTitleCase(data.replace('-feira', '')); });
 }
 atualizarSaudacao();
@@ -7578,6 +7591,11 @@ function executarTestes() {
   teste('Dinheiro — lê valor brasileiro sem milhar', () => igual(parseMoney('1234,56'), 1234.56));
   teste('Dinheiro — lê ponto com duas casas como decimal', () => igual(parseMoney('77.62'), 77.62));
   teste('Dinheiro — mantém ponto com três casas como milhar', () => igual(parseMoney('1.234'), 1234));
+  teste('Saudação — usa o primeiro nome do e-mail', () => {
+    igual(primeiroNomeDoEmail('isabella.251200@gmail.com'), 'Isabella');
+    igual(primeiroNomeDoEmail('VICTOR.cabrera0209@gmail.com'), 'Victor');
+    igual(primeiroNomeDoEmail(undefined), '');
+  });
   teste('Dinheiro — entrada vazia é inválida', () => igual(Number.isNaN(parseMoney('')), true));
   teste('Dinheiro — arredonda para dois centavos', () => igual(round2(10.005), 10.01));
   teste('Caixa — entradas somam e saídas subtraem', () => {

@@ -138,8 +138,9 @@ Caixa Casa, Contas a Pagar (na tela, só **Contas**) e Salário.
   uma prévia com o resumo do módulo (o mesmo bloco do topo dele) e o botão Abrir;
   tocar fora fecha. Toque normal continua abrindo o módulo.
 - **Saudação:** acima dos cards, à esquerda do seletor (celular e desktop):
-  "Bom Dia / Boa Tarde / Boa Noite, Isabella" (5h–12h, 12h–18h, resto; horário de
-  São Paulo) e a data ("Quinta, 10 De Dezembro"). Atualiza a cada minuto.
+  "Bom Dia / Boa Tarde / Boa Noite, <Nome>" (5h–12h, 12h–18h, resto; horário de
+  São Paulo), onde <Nome> é o primeiro nome do e-mail do login (isabella.251200@… vira Isabella;
+  sem nome, só o cumprimento), e a data ("Quinta, 10 De Dezembro"). Atualiza a cada minuto.
 - **Barrinha nos cards** (Início/Home): linha fina na cor do
   módulo, sem texto. Contas = quanto da semana em destaque já está coberto
   (cheia com Tudo Coberto); Salário = pago hoje ÷ (pago hoje + falta pagar).
