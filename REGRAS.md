@@ -1188,10 +1188,8 @@ mão.
 
 **Quem paga (Aluguel e contas pelo extrato):** a linha `contas_extrato` de
 `ip_sincronizacao` (migration 20261214170917 do vcl02/ammi-db) decide, um escritor só. Com `dono = 'edge'`
-o **app** paga ao receber a leitura do extrato (listas `aluguel` e `saidas`), e
-o backend .NET só guarda em `contas_extrato_sombra` o que ele faria, logo antes
-de o app agir; a seção "Sombra Do Extrato" do `/painel` compara (efeito
-`contas`). Com `dono = 'backend'` o **backend** paga com as mesmas regras (numa
+o **app** paga ao receber a leitura do extrato (listas `aluguel` e `saidas`) e
+o backend não grava nada. Com `dono = 'backend'` o **backend** paga com as mesmas regras (numa
 transação: marca, novo valor e pagamento), também pelo job do extrato com o app
 fechado, e manda as listas vazias com `contas` = quantas pagou; o app só
 recarrega Contas e Caixa Casa. Voltar = o mesmo update com `'edge'`.
@@ -2015,9 +2013,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 **Quem casa (Pix e cartão do balcão):** a linha `vendas_balcao_conferencia` de
 `ip_sincronizacao` (migration 20261214181432 do vcl02/ammi-db) decide, um
-escritor só. Com `dono = 'edge'` o **app** casa como descrito acima, e o backend
-.NET só guarda em `vendas_balcao_sombra` o que ele ligaria a cada venda, logo
-antes de responder (efeito `balcao` na sombra do `/painel`). Com `dono =
+escritor só. Com `dono = 'edge'` o **app** casa como descrito acima e o backend
+.NET não marca nada. Com `dono =
 'backend'` o **backend** casa com as mesmas regras na leitura do extrato (Pix,
 também no job de 10 min) e depois do espelho das vendas (cartão, também no job
 de 10 min) e manda as marcadas (`balcao.pagas` / `balcao_pagas`); o app não
