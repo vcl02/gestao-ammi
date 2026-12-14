@@ -1827,7 +1827,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   guarda todas as do produto; `categoria` segue com o nome da primeira. Cada
   produto mostra a pílula da categoria (ou "Sem Categoria", tracejada) embaixo
   do nome; tocar abre a janela com busca e caixinhas para marcar as categorias,
-  e Salvar grava **na InfinitePay** (ação `trocar_categoria`: relê o produto e
+  e Salvar grava **na InfinitePay** (backend .NET, `POST /infinitepay/produtos/categoria`; antes a ação `trocar_categoria` da Edge: relê o produto e
   regrava o produto inteiro igual, só com `category_ids` novos, pelo mesmo PUT e
   write-token da baixa) e relê o espelho. Só troca as categorias do produto:
   não cria, renomeia nem apaga categorias. A busca de texto também procura no
@@ -1945,8 +1945,10 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   e Recebi (marca paga na mão, sem Pix ligado).
 ### Baixa de estoque na InfinitePay
 
-- É uma das duas gravações do app no catálogo da InfinitePay (ação `baixar_estoque`,
-  que também faz a devolução; a outra é a troca de categoria).
+- É uma das duas gravações do app no catálogo da InfinitePay (backend .NET,
+  `POST /infinitepay/estoque/baixar`, que também faz a devolução; antes a ação
+  `baixar_estoque` da Edge, que só responde com `ip_sincronizacao.dono` de
+  `vendas_balcao_estoque` = `edge`; a outra gravação é a troca de categoria).
 - Toda venda do balcão **paga** criada a partir de 12/12/2026 17:30 baixa
   estoque: dinheiro ao finalizar, Recebi, Pix ou cartão casados. Também roda na
   rodada do extrato (~5 min), para pegar o que ficou para trás.

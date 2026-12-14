@@ -1190,7 +1190,8 @@ Deno.serve(async (requisicao) => {
     // para o backend .NET (14/12/2026); estas ações não fazem mais nada aqui.
     if (ACOES_NO_BACKEND.has(corpo.acao)) return responder({ estado: 'no_backend' });
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
-    if (corpo.acao === 'baixar_estoque') return responder(await baixarEstoqueDasVendas());
+    // Com dono 'backend' em vendas_balcao_estoque quem baixa é o backend .NET (um escritor só).
+    if (corpo.acao === 'baixar_estoque') return responder((await donoDoEspelho('vendas_balcao_estoque')).dono === 'backend' ? { estado: 'ignorado_dono_backend' } : await baixarEstoqueDasVendas());
     if (corpo.acao === 'trocar_categoria') return responder(await trocarCategoria(corpo.produto_id, corpo.categoria_ids));
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)
       : corpo.acao === 'salvar_cookie' ? await salvarCookie(corpo)
