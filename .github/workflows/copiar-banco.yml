@@ -1,0 +1,157 @@
+# Copia o banco de PROD (Canadá) para o projeto novo em São Paulo e confere a cópia.
+#
+# PROD só é LIDO (supabase db dump). Só o projeto novo recebe escrita.
+#
+# modo "completo": destino vazio (nenhuma tabela no public). Restaura papéis, schema
+#   e dados (logins do auth incluídos), do mesmo jeito do BACKUP.md. Usado no ensaio.
+# modo "so_dados": destino já com o schema (depois do ensaio). Confere que o schema é
+#   igual ao de PROD, esvazia as tabelas de public/audit_private e copia só os dados
+#   delas. Os logins do auth ficam como o ensaio deixou. Usado no dia da troca.
+#
+# Segurança: o destino precisa ser o secret NOVO_DB_URL, o input destino_ref precisa
+# aparecer nele, e ele não pode apontar para o mesmo projeto do SUPABASE_DB_URL.
+name: Copiar banco para o projeto novo
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'completo (destino vazio) ou so_dados (dia da troca)'
+        required: true
+        type: choice
+        options: [completo, so_dados]
+      destino_ref:
+        description: 'Ref do projeto NOVO (confirmação; tem que estar no NOVO_DB_URL)'
+        required: true
+        type: string
+
+concurrency:
+  group: copiar-banco
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ORIGEM: ${{ secrets.SUPABASE_DB_URL }}
+      DESTINO: ${{ secrets.NOVO_DB_URL }}
+      DESTINO_REF: ${{ inputs.destino_ref }}
+      MODO: ${{ inputs.modo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Conferir configuração
+        run: |
+          [ -n "$ORIGEM" ] || { echo "::error::Falta o secret SUPABASE_DB_URL."; exit 1; }
+          [ -n "$DESTINO" ] || { echo "::error::Falta o secret NOVO_DB_URL (Session pooler do projeto novo)."; exit 1; }
+          [[ "$DESTINO_REF" =~ ^[a-z0-9]{20}$ ]] || { echo "::error::destino_ref inválido."; exit 1; }
+          [[ "$DESTINO" == *"$DESTINO_REF"* ]] || { echo "::error::NOVO_DB_URL não é do projeto $DESTINO_REF."; exit 1; }
+          [[ "$ORIGEM" != *"$DESTINO_REF"* ]] || { echo "::error::O destino é o próprio PROD. Parando."; exit 1; }
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Preparar psql 17
+        run: |
+          docker pull -q postgres:17 >/dev/null
+          cat > "$RUNNER_TEMP/psql" <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm -i --network host -v "$RUNNER_TEMP:/w" -w /w postgres:17 psql "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/psql"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          cp .github/scripts/*.sql "$RUNNER_TEMP/"
+
+      - name: Estado do destino
+        working-directory: ${{ runner.temp }}
+        run: |
+          TABELAS=$(psql "$DESTINO" -At -c "select count(*) from pg_tables where schemaname = 'public'")
+          echo "Tabelas no public do destino: $TABELAS"
+          if [ "$MODO" = completo ] && [ "$TABELAS" -ne 0 ]; then
+            echo "::error::Modo completo só em destino vazio (há $TABELAS tabelas no public). Use so_dados."; exit 1
+          fi
+          if [ "$MODO" = so_dados ] && [ "$TABELAS" -eq 0 ]; then
+            echo "::error::Destino vazio: rode primeiro o modo completo."; exit 1
+          fi
+
+      - name: Dump de PROD (só leitura)
+        working-directory: ${{ runner.temp }}
+        run: |
+          INICIO=$(date +%s)
+          if [ "$MODO" = completo ]; then
+            supabase db dump --remote="$ORIGEM" -f roles.sql --role-only
+            supabase db dump --remote="$ORIGEM" -f schema.sql
+            supabase db dump --remote="$ORIGEM" -f data.sql --data-only --use-copy \
+              -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          else
+            supabase db dump --remote="$ORIGEM" -f data.sql --data-only --use-copy -s public,audit_private
+          fi
+          ls -la *.sql
+          echo "DUMP_S=$(( $(date +%s) - INICIO ))" >> "$GITHUB_ENV"
+
+      - name: Schema igual antes de copiar os dados (so_dados)
+        if: inputs.modo == 'so_dados'
+        working-directory: ${{ runner.temp }}
+        run: |
+          psql "$ORIGEM" -At -f impressao-digital.sql | grep -v '^ext ' > fp_origem.txt
+          psql "$DESTINO" -At -f impressao-digital.sql | grep -v '^ext ' > fp_destino.txt
+          if ! diff fp_origem.txt fp_destino.txt; then
+            echo "::error::O schema do destino difere de PROD (alguma migration nova depois do ensaio?). Rode o modo completo num projeto vazio ou aplique a migration no destino."; exit 1
+          fi
+
+      - name: Restaurar no destino
+        working-directory: ${{ runner.temp }}
+        run: |
+          INICIO=$(date +%s)
+          if [ "$MODO" = completo ]; then
+            # Projeto novo pode nascer com o RLS automático; o schema.sql o recria igual ao de PROD.
+            psql "$DESTINO" -v ON_ERROR_STOP=1 -q \
+              -c "drop event trigger if exists ensure_rls" \
+              -c "drop function if exists public.rls_auto_enable()"
+            psql "$DESTINO" --single-transaction -v ON_ERROR_STOP=1 -q \
+              --file roles.sql \
+              --file schema.sql \
+              --command 'SET session_replication_role = replica' \
+              --file data.sql
+          else
+            psql "$DESTINO" --single-transaction -v ON_ERROR_STOP=1 -q \
+              --command 'SET session_replication_role = replica' \
+              --command "do \$\$ declare t text; begin
+                  select string_agg(format('%I.%I', schemaname, tablename), ', ') into t
+                  from pg_tables where schemaname in ('public', 'audit_private');
+                  if t is not null then execute 'truncate ' || t || ' restart identity'; end if;
+                end \$\$" \
+              --file data.sql
+          fi
+          echo "RESTAURAR_S=$(( $(date +%s) - INICIO ))" >> "$GITHUB_ENV"
+
+      - name: Conferir cópia
+        working-directory: ${{ runner.temp }}
+        run: |
+          psql "$ORIGEM" -At -f impressao-digital.sql | grep -v '^ext ' > fp_origem.txt
+          psql "$DESTINO" -At -f impressao-digital.sql | grep -v '^ext ' > fp_destino.txt
+          psql "$ORIGEM" -At -F ' ' -f contagens.sql | LC_ALL=C sort > cont_origem.txt
+          psql "$DESTINO" -At -F ' ' -f contagens.sql | LC_ALL=C sort > cont_destino.txt
+          {
+            echo "### Cópia ($MODO) para $DESTINO_REF"
+            echo "Dump: ${DUMP_S}s · Restauração: ${RESTAURAR_S}s"
+            echo
+            echo "**Schema:** $(diff -q fp_origem.txt fp_destino.txt >/dev/null && echo 'igual a PROD' || echo 'DIFERENTE (veja o log)')"
+            echo
+            echo "**Linhas (PROD → novo)** — diferenças pequenas em tabelas de log são normais se o app/backend não estava pausado:"
+            echo '```'
+            LC_ALL=C join -a1 -a2 -e '-' -o 0,1.2,2.2 cont_origem.txt cont_destino.txt \
+              | awk '{m = ($2 == $3) ? "" : "  <-- diferente"; print $1, $2, "→", $3 m}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! diff fp_origem.txt fp_destino.txt; then
+            echo "::error::Schema do destino difere de PROD."; exit 1
+          fi
+          rm -f roles.sql schema.sql data.sql
