@@ -813,7 +813,8 @@ Salário com a InfinitePay (uma sincronização por vez):
 ### Vendas da InfinitePay
 
 - Vem da requisição `sales-index/v1/sales/counted` do painel, com o mesmo
-  token do saldo (Edge Function `infinitepay-saldo`, ação `vendas`). O dia vai
+  token do saldo (backend .NET, `POST /infinitepay/vendas/dia`; antes era a ação
+  `vendas` da Edge Function, mesma resposta). O dia vai
   de 00:00 a 23:59:59,999 de São Paulo, convertido para UTC
   (28/11 → `2026-11-28T03:00:00.000Z` a `2026-11-29T02:59:59.999Z`).
 - Líquido = soma de `statuses[].net_amount` (centavos) dos status `paid` e
@@ -1674,13 +1675,16 @@ só o nome: não dependem de cadastro nenhum.
 
 #### Clientes da InfinitePay
 
-No primeiro acesso do dia, depois do saldo, o app pede à Edge Function
-`infinitepay-saldo` (ação `clientes`) a cópia dos clientes cadastrados na
+No primeiro acesso do dia, depois do saldo, o app pede ao backend .NET
+(`POST /infinitepay/clientes/sincronizar`; a Edge `infinitepay-saldo`, ação
+`clientes`, só responde enquanto `ip_sincronizacao.dono` de `fiado_clientes` for
+`edge`, e o app cai nela com `ignorado_dono_edge`) a cópia dos clientes cadastrados na
 InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
 `fiado_clientes` (id da InfinitePay, nome, telefone, ativo). Regras:
 
 - **Uma vez por dia:** o dia da última cópia boa fica em
-  `infinitepay_sessao.clientes_sincronizados_em`, então vale para todos os
+  `infinitepay_sessao.clientes_sincronizados_em` (Edge) ou em
+  `ip_sincronizacao.sincronizado_em` da linha `fiado_clientes` (backend), então vale para todos os
   aparelhos; nas outras aberturas do dia a função responde sem chamar a
   InfinitePay. Se o saldo já mostrou sessão caída, bloqueio ou limite (429), a
   cópia nem é pedida. As páginas saem uma por vez e qualquer recusa encerra a
