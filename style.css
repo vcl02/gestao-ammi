@@ -658,6 +658,14 @@ button[type="submit"]:disabled {
   margin: 0;
 }
 
+#login-formulario .login-google {
+  margin-top: var(--espaco-linha);
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+}
+
 #login-formulario input[type="password"] {
   margin-top: var(--espaco-linha);
 }
