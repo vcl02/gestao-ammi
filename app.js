@@ -5220,10 +5220,10 @@ async function carregarEstoque(forcar = false) {
 
 // Quem sincroniza o espelho ip_vendas também é decidido no banco (ip_sincronizacao.dono): o backend .NET
 // responde 'ignorado_dono_edge' enquanto a dona for a Edge Function, e aí o app pede a ela, como antes.
-async function sincronizarVendasInfinitepay() {
+async function sincronizarVendasInfinitepay(forcar = false) {
   try {
     marcarConsultaInfinitepay(1);
-    const resposta = await chamarBackend('/infinitepay/vendas/sincronizar', { method: 'POST', body: JSON.stringify({ forcar: false }) })
+    const resposta = await chamarBackend('/infinitepay/vendas/sincronizar', { method: 'POST', body: JSON.stringify({ forcar }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
     if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
@@ -7352,6 +7352,12 @@ document.querySelectorAll('.infinitepay-atualizar-botao').forEach((botao) => {
       // Produtos e categorias: na tela Vendas relê na hora; nas outras só se a última releitura tiver
       // mais de 2 h (sem isso, nenhuma chamada à InfinitePay).
       await carregarEstoque(telaAtual === 'estoque');
+      // Na tela Vendas, o Atualizar também força a leitura das vendas (e avisa o resultado).
+      if (telaAtual === 'estoque' && Date.now() >= infinitepayPausaAteMs) {
+        const vendas = await sincronizarVendasInfinitepay(true);
+        if (vendas?.estado === 'ok') carregarVendasBalcao();
+        else mostrarAvisoErro(`Vendas: ${vendas?.detalhe ?? vendas?.estado ?? 'Sem Resposta'}`);
+      }
     } finally {
       document.querySelectorAll('.infinitepay-atualizar-botao').forEach((cada) => { cada.disabled = false; });
     }
