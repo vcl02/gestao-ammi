@@ -1194,6 +1194,16 @@ pagamento depois não faz a saída voltar. Uma saída que não casou porque falt
 o De/Para não é repaga sozinha depois de preenchê-lo; a ocorrência é marcada à
 mão.
 
+**Quem paga (Aluguel e contas pelo extrato):** a linha `contas_extrato` de
+`ip_sincronizacao` (migration 20261214170917 do vcl02/ammi-db) decide, um escritor só. Com `dono = 'edge'`
+o **app** paga ao receber a leitura do extrato (listas `aluguel` e `saidas`), e
+o backend .NET só guarda em `contas_extrato_sombra` o que ele faria, logo antes
+de o app agir; a seção "Sombra Do Extrato" do `/painel` compara (efeito
+`contas`). Com `dono = 'backend'` o **backend** paga com as mesmas regras (numa
+transação: marca, novo valor e pagamento), também pelo job do extrato com o app
+fechado, e manda as listas vazias com `contas` = quantas pagou; o app só
+recarrega Contas e Caixa Casa. Voltar = o mesmo update com `'edge'`.
+
 Ocorrências pagas ficam misturadas no mesmo bloco de semana das não pagas,
 ordenadas por data como as demais — não há seção separada. A única
 diferença visual é o checkbox já vir marcado, e os botões de editar valor
