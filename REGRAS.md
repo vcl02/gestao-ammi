@@ -720,16 +720,13 @@ Em cada consulta à InfinitePay (veja *Quando a InfinitePay é
 consultada* em [Saldo da InfinitePay](#saldo-da-infinitepay)), o app sincroniza o
 Salário com a InfinitePay (uma sincronização por vez):
 
-- **Quem lê o extrato:** um escritor só, decidido em `ip_sincronizacao.dono`
-  da linha `ip_extrato` (migration 064). Com `dono = 'edge'`, a Edge Function
-  (ação `pagamentos_pix`) lê e grava, como descrito abaixo. Com
-  `dono = 'backend'`, o backend .NET (`POST /extrato/sincronizar` e um job a
-  cada 10 min) faz a mesma leitura com as mesmas regras, grava só as linhas
-  automáticas (origem `pix:`/`extrato:`) e devolve ao app o mesmo formato; a
-  Edge responde `ignorado_dono_backend` sem ler nem gravar. O app chama o
-  backend primeiro e só vai à Edge quando ele responde `ignorado_dono_edge`.
-  Voltar à Edge é o mesmo `update` com `dono = 'edge'`.
-- **Pix para a gerente:** a Edge Function (ação `pagamentos_pix`) lê a 1ª página
+- **Quem lê o extrato:** o backend .NET (`POST /extrato/sincronizar` e um job a
+  cada 10 min), desde 14/12/2026 (migration 064, `ip_sincronizacao.dono =
+  'backend'` na linha `ip_extrato`). Ele grava só as linhas automáticas (origem
+  `pix:`/`extrato:`) e devolve ao app o formato da antiga ação `pagamentos_pix`
+  da Edge Function, que foi removida (passo 6 da migração). Voltar à Edge exige
+  reverter esse PR.
+- **Pix para a gerente:** o backend lê a 1ª página
   do extrato (`cloudwalk-statement-api …/api/statements?limit=100`, os 100
   movimentos mais recentes) e grava como **pagamento** cada Pix com
   `direction = out`, `type = Pix` e título *Pix Isabella Rodrigues de Barros*
@@ -1528,8 +1525,8 @@ feita direto no banco, com um movimento de `origem` nula (vira a nova âncora).
 
 #### Movimentos lidos do extrato da InfinitePay
 
-Na mesma leitura do extrato que traz os Pix da gerente (ação
-`pagamentos_pix`, sem chamada extra à InfinitePay), a Edge Function grava um
+Na mesma leitura do extrato que traz os Pix da gerente (o mesmo
+extrato, sem chamada extra à InfinitePay), o backend grava um
 movimento para cada item com `type = Empréstimo Inteligente` (sem diferenciar
 acento ou maiúsculas) e sem `striked`, com valor `rawAmount / 100` e a data em
 São Paulo:
@@ -1691,7 +1688,7 @@ InfinitePay (`/v1/customers`, 100 por página, todas as páginas) para a tabela
 
 #### Pagamentos pelo Pix do extrato
 
-A mesma leitura do extrato que alimenta o Salário (ação `pagamentos_pix`, sem
+A mesma leitura do extrato que alimenta o Salário (pelo backend, sem
 chamada extra à InfinitePay) olha os Pix **recebidos** cujo pagador é o
 `pix_nome` de uma cliente, feitos a partir de 29/11/2026 11:00 (os anteriores
 foram lançados à mão). Em ordem de data, pelo saldo da cliente antes do Pix
@@ -1985,9 +1982,8 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 
 - Venda no cartão nasce Aguardando; o valor total é digitado na maquininha.
 - Na mesma rodada da leitura do extrato (~5 min, só com o app aberto), o app
-  pede a lista de vendas aprovadas da maquininha de ontem e hoje (ação
-  `vendas_cartao`, `/v1/orders/reports/sales`, até 100, uma chamada), que a Edge
-  Function grava no **espelho `ip_vendas`** (migration 048; todas, dinheiro
+  pede a lista de vendas aprovadas da maquininha de ontem e hoje
+  (`/v1/orders/reports/sales`, até 100, uma chamada), que o backend grava no **espelho `ip_vendas`** (migration 048; todas, dinheiro
   incluído, com a venda inteira em `dados`). O app lê só a tabela e casa as
   vendas no cartão Aguardando pela mesma regra do Pix: valor bruto igual, entre
   2 min antes e 60 min depois, uma venda da maquininha para cada venda do
