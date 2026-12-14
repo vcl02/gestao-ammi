@@ -12,17 +12,13 @@
 // cartão de crédito (credit/summary). A última fatura lida com sucesso fica em
 // cache na tabela, para o app continuar mostrando o cartão se a sessão cair.
 // A ação 'vendas' usa o mesmo JWT para buscar o total vendido em um dia
-// (sales-index), que o Salário usa para registrar a comissão do dia. A ação
-// 'pagamentos_pix' lê o extrato e grava os Pix enviados à gerente como pagamento; a mesma leitura
-// grava como desconto no Salário as saídas do De/Para salario_descontos_extrato (ex.: PRODATA → Metrô); a mesma leitura
-// lança no Empréstimo os movimentos "Empréstimo Inteligente" (pagamentos e créditos) feitos depois do último ajuste manual.
-// A mesma leitura devolve os Pix enviados ao dono do imóvel, que o app usa para pagar o Aluguel,
-// e as outras saídas (boletos pagos), que o app casa com as Contas a Pagar pelo nome.
-// A mesma leitura também lança no Fiado os Pix recebidos das clientes que devem (ou deixa para confirmar).
+// (sales-index): o Atualizar do Salário quando o backend não é o dono da venda do dia, e o aviso de dias
+// sem venda.
+// Desde 14/12/2026 o backend .NET (vcl02/ammi-backend) faz o extrato (Salário, Fiado, Empréstimo, Contas,
+// Aluguel, Pix do balcão), as vendas da maquininha (ip_vendas) e o catálogo (ip_produtos): as ações
+// 'pagamentos_pix', 'vendas_cartao' e 'produtos' só respondem { estado: 'no_backend' }.
 // A ação 'clientes' copia, uma vez por dia, os clientes cadastrados na InfinitePay para fiado_clientes
 // (sugestões de nome no Fiado).
-// A ação 'produtos' mantém o espelho ip_produtos do catálogo da InfinitePay (relê no máximo a cada 2 h
-// ou com forcar), que a tela Vendas lê.
 // A ação 'trocar_categoria' grava na InfinitePay só as categorias de um produto (mesmo PUT da baixa).
 // A ação 'baixar_estoque' grava na InfinitePay: regrava os produtos das vendas pagas
 // do balcão com a quantidade menos a vendida (ver baixarEstoqueDasVendas) e devolve a quantidade das
@@ -31,11 +27,8 @@
 // Corpo aceito (POST):
 //   { acao: 'saldo', manual? }  (manual: Atualizar do app; relê a fatura do cartão se tiver mais de 10 min)
 //   { acao: 'vendas', data: 'AAAA-MM-DD' }  resposta: { estado, data, liquido?, bruto?, quantidade?, status_ignorados? }
-//   { acao: 'pagamentos_pix' }  resposta: { estado, encontrados?, emprestimo?, fora_das_vendas?, extras_das_vendas?, fiado?, aluguel?, saidas?, pix_recebidos? }
 //   { acao: 'clientes' }  resposta: { estado, sincronizados?, ja_sincronizado? }
-//   { acao: 'vendas_cartao' }  resposta: { estado, vendas?: [{ id, valor, data_hora }] }  (maquininha, ontem e hoje)
 //   { acao: 'baixar_estoque' }  resposta: { estado, baixados?: [{ produto_id, variacao_id, quantidade }], falha? }
-//   { acao: 'produtos' }  resposta: { estado, produtos?: [{ id, nome, sku, categoria, variacoes: [...] }] }
 //   { acao: 'trocar_categoria', produto_id, categoria_ids: [ids] }  resposta: { estado }  (PUT do produto na InfinitePay)
 //   { acao: 'salvar', curl }  um ou os dois cURLs no mesmo texto (bash ou cmd)
 //   { acao: 'salvar_cookie', cookie }  só o cookie novo, mandado pela extensão do Chrome (extensao-chrome/)
@@ -60,76 +53,8 @@ const RECEBIVEIS_DIAS = 4;
 const VENDAS_URL = 'https://infinitepay-sales-indexer.services.production.infinitepay.io/sales-index/v1/sales/counted';
 // Status somados no líquido. paid + approved = R$ 407,23, o "Valor líquido" do painel em 28/11/2026.
 const VENDAS_STATUS_SOMADOS = new Set(['paid', 'approved']);
-// Extrato da conta (o mesmo do painel); a 1ª página traz os 100 movimentos mais recentes.
-// SUPOSIÇÃO: aceita o mesmo JWT do read-token, como o sales-index.
-const EXTRATO_URL = 'https://cloudwalk-statement-api.services.production.infinitepay.io/api/statements?limit=100';
-// Pix enviados a este nome viram pagamento do Salário. Só a partir de PIX_GERENTE_DESDE: o que veio
-// antes já foi lançado à mão (o último lançamento manual é de 29/11/2026 às 11:57).
-const PIX_GERENTE_NOME = 'Isabella Rodrigues de Barros';
-const PIX_GERENTE_DESDE = '2026-11-29T11:58:00-03:00';
-// Pix recebidos da gerente a partir daqui são devolução (sobe o devido de volta). Os de antes
-// continuam ignorados (decisão do Victor, 29/11/2026).
-const PIX_DEVOLUCAO_DESDE = '2026-11-29T14:45:00-03:00';
-// De/Para das saídas do extrato que viram desconto no Salário (ex.: PRODATA → Metrô).
-const TABELA_SALARIO_DESCONTOS = 'salario_descontos_extrato';
-// Pix recebidos destes pagadores não são venda da loja: o app tira o valor do líquido do dia
-// antes de calcular o salário. A lista fica no banco (vendas_pagadores com venda = false, migration
-// 055: AMMI PLASTICOS LTDA desde 29/11) mais a própria gerente, cujo Pix é devolução ou troca, nunca
-// venda (08/12/2026). Se a tabela não puder ser lida, vale a reserva.
-const TABELA_PAGADORES = 'vendas_pagadores';
-const PIX_FORA_DAS_VENDAS_RESERVA = ['AMMI PLASTICOS LTDA'];
 
-// Pix destes pagadores (vendas_pagadores com venda = true) SÃO venda, mas a InfinitePay não os
-// conta (13/12: os 2 Pix da AMMI SHADAY EMBALAGENS não vieram na lista de vendas nem no total do
-// dia). Somados por dia em extras_das_vendas; o app soma ao líquido. Se algum vier também na lista de
-// vendas (ip_vendas, Pix de mesmo valor a até 3 min), não entra, para não contar duas vezes.
-async function pixExtrasDasVendasPorDia(itens: any[]) {
-  const { data: pagadores } = await admin.from(TABELA_PAGADORES).select('nome').eq('venda', true);
-  const nomes = (pagadores ?? []).map((linha: any) => String(linha.nome));
-  if (!nomes.length) return {};
-  const candidatos = itens.filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
-    && tituloDePagadorFora(item?.title, nomes) && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0);
-  if (!candidatos.length) return {};
-  const desde = new Date(Math.min(...candidatos.map((item: any) => Date.parse(item.dateTime))) - 5 * 60 * 1000).toISOString();
-  const { data: listadas } = await admin.from('ip_vendas').select('valor, data_hora').eq('tipo', 'pix').gte('data_hora', desde);
-  const porDia: Record<string, number> = {};
-  for (const item of candidatos) {
-    const centavos = Math.round(Number(item.rawAmount));
-    const jaNaLista = (listadas ?? []).some((venda: any) => Math.round(Number(venda.valor) * 100) === centavos
-      && Math.abs(Date.parse(venda.data_hora) - Date.parse(item.dateTime)) <= 3 * 60 * 1000);
-    if (jaNaLista) continue;
-    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
-    porDia[dia] = Math.round(((porDia[dia] ?? 0) + centavos / 100) * 100) / 100;
-  }
-  return porDia;
-}
 
-// Nomes cujo Pix recebido nunca é venda: os do banco e a gerente.
-async function pagadoresForaDasVendas() {
-  const { data, error } = await admin.from(TABELA_PAGADORES).select('nome').eq('venda', false);
-  const doBanco = error || !data ? PIX_FORA_DAS_VENDAS_RESERVA : data.map((linha: any) => String(linha.nome));
-  return [...doBanco, PIX_GERENTE_NOME];
-}
-// Pix enviados a este nome são pagamento do Aluguel com o Saldo (decisão do Victor, 29/11/2026).
-// O título pode trazer o sobrenome completo, então basta começar com "Pix Fernando Silva".
-// Conta desde o começo de 29/11/2026, para pegar o Pix do aluguel daquela manhã (teste do Victor).
-const PIX_ALUGUEL_NOME = 'Fernando Silva';
-const PIX_ALUGUEL_DESDE = '2026-11-29T00:00:00-03:00';
-// Saídas do extrato (boletos pagos etc.) a partir daqui pagam sozinhas as Contas a Pagar
-// (pedido do Victor, 08/12/2026, começando pelo boleto da Junco daquele dia).
-const SAIDAS_CONTAS_DESDE = '2026-12-08T00:00:00-03:00';
-// Pix recebidos de clientes do Fiado (fiado_clientes.pix_nome) feitos a partir daqui abatem a dívida
-// (decisão do Victor, 29/11/2026); os de antes já foram lançados à mão.
-const FIADO_PIX_DESDE = '2026-11-29T11:00:00-03:00';
-// Pix de quem não deve só vai para conferir a partir daqui (10/12/2026), para não trazer de
-// volta os Pix antigos que já passaram como compra.
-const FIADO_PIX_SEM_DIVIDA_DESDE = '2026-12-10T15:45:00-03:00';
-const TABELA_FIADO = 'fiado_lancamentos';
-const TABELA_FIADO_PENDENTES = 'fiado_pix_pendentes';
-const TABELA_SALARIO = 'salario_lancamentos';
-// Pagamentos do empréstimo da InfinitePay aparecem no extrato com este tipo, saindo da conta.
-const EMPRESTIMO_TIPO_EXTRATO = 'Emprestimo Inteligente';
-const TABELA_EMPRESTIMO = 'emprestimo_lancamentos';
 // Clientes cadastrados na InfinitePay (mesmo JWT), 100 por página; resposta { data[], pagination.total_pages }
 // conferida em 2026-11-29.
 const CLIENTES_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/customers';
@@ -137,16 +62,7 @@ const TABELA_CLIENTES = 'fiado_clientes';
 // Catálogo de produtos (mesmo host e JWT dos clientes). Mesmos parâmetros do painel (cURL do Victor,
 // 12/12/2026), que pagina de 20 em 20 por offset. Preços em centavos; quantity da variação vem como texto.
 const PRODUTOS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/products';
-const PRODUTOS_POR_PAGINA = 20;
-// Lista de categorias (mesmo host e JWT; vista no HAR de 12/12, formato da resposta ainda não visto).
-const CATEGORIAS_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/categories';
 const TABELA_CATEGORIAS = 'ip_categorias';
-const PRODUTOS_POR_PAGINA_TENTATIVA = 100;
-// Lista de vendas aprovadas (cURL do Victor, 12/12/2026): [{ id, order_id, datetime (UTC), type, amount
-// e net_amount em centavos, method, origin ... }]. Dinheiro lançado no PDV vem com type 'money'.
-const VENDAS_LISTA_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders/reports/sales';
-// Trava contra laço infinito se a API ignorar o offset: 100 páginas = 2.000 produtos.
-const PRODUTOS_PAGINAS_MAXIMAS = 100;
 const FUSO = 'America/Sao_Paulo';
 const TABELA = 'infinitepay_sessao';
 const TAMANHO_MAXIMO_CURL = 100_000;
@@ -762,318 +678,19 @@ async function buscarVendasDoDia(data: unknown) {
   return { estado: 'ok', data, ...vendas };
 }
 
-// Nome sem acento, em minúsculas e com espaços simples, para comparar o título do extrato.
-function normalizarNome(texto: unknown) {
-  return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-}
 
-// Pix da gerente no extrato: { id, tipo, valor, data }. Enviados a ela a partir de PIX_GERENTE_DESDE
-// viram pagamento; recebidos dela a partir de PIX_DEVOLUCAO_DESDE viram devolução.
-// O extrato devolve data[] com rawAmount em centavos e dateTime com fuso (-03:00), conferido
-// na resposta real de 2026-11-29. SUPOSIÇÃO: striked = movimento cancelado/estornado; fica de fora.
-function extrairPixDaGerente(corpo: Record<string, any>) {
-  if (!Array.isArray(corpo?.data)) return null;
-  const titulo = normalizarNome(`Pix ${PIX_GERENTE_NOME}`);
-  const desde = { out: Date.parse(PIX_GERENTE_DESDE), in: Date.parse(PIX_DEVOLUCAO_DESDE) } as Record<string, number>;
-  return corpo.data
-    .filter((item: any) => (item?.direction === 'out' || item?.direction === 'in') && item?.type === 'Pix' && !item?.striked
-      && normalizarNome(item?.title) === titulo && Date.parse(item?.dateTime) >= desde[item.direction]
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .map((item: any) => ({
-      id: String(item.id),
-      tipo: item.direction === 'out' ? 'pagamento' : 'devolucao',
-      valor: Math.round(Number(item.rawAmount)) / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-    }));
-}
 
-// Diz se o título do extrato ("Pix <pagador>") é de um dos nomes: aceita sufixo (" LTDA ME"), o nome
-// sem o "LTDA" e um CNPJ/CPF antes do nome (como "Pix 58.042.620 NOME" das MEI).
-function tituloDePagadorFora(titulo: unknown, nomes: string[]) {
-  const normalizado = normalizarNome(titulo);
-  if (!normalizado.startsWith('pix ')) return false;
-  const pagador = normalizado.slice(4).replace(/^[\d./-]+\s+/, '');
-  return nomes.some((nome) => {
-    const inicio = normalizarNome(nome.replace(/\s+ltda$/i, ''));
-    return pagador === inicio || pagador.startsWith(`${inicio} `);
-  });
-}
 
-// Pix recebidos dos pagadores fora das vendas (pagadoresForaDasVendas), somados por dia: { 'AAAA-MM-DD': valor }.
-// Aceita o nome com sufixo (ex.: "AMMI PLASTICOS LTDA ME") e sem o "LTDA", caso o extrato varie.
-// Só cobre os dias da 1ª página do extrato (os 100 movimentos mais recentes).
-// Também entram os Pix de vendas_pix_data (venda de outro dia): saem do dia em que caíram.
-function pixForaDasVendasPorDia(itens: any[], foraDasVendas: string[], deOutroDia: Set<string> = new Set()) {
-  const porDia: Record<string, number> = {};
-  for (const item of itens) {
-    if (item?.direction !== 'in' || item?.type !== 'Pix' || item?.striked) continue;
-    if (!tituloDePagadorFora(item?.title, foraDasVendas) && !deOutroDia.has(String(item?.id))) continue;
-    const centavos = Number(item?.rawAmount);
-    if (!Number.isFinite(centavos) || centavos <= 0) continue;
-    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime));
-    porDia[dia] = Math.round(((porDia[dia] ?? 0) + centavos / 100) * 100) / 100;
-  }
-  return porDia;
-}
 
-// Pix enviados ao dono do imóvel a partir de PIX_ALUGUEL_DESDE, do mais antigo ao mais novo:
-// [{ id, valor, data }]. O app é quem paga o Aluguel com eles (sabe qual ocorrência está em aberto).
-function pixDoAluguel(itens: any[]) {
-  const titulo = normalizarNome(`Pix ${PIX_ALUGUEL_NOME}`);
-  const desde = Date.parse(PIX_ALUGUEL_DESDE);
-  return itens
-    .filter((item: any) => item?.direction === 'out' && item?.type === 'Pix' && !item?.striked
-      && (normalizarNome(item?.title) === titulo || normalizarNome(item?.title).startsWith(`${titulo} `))
-      && Date.parse(item?.dateTime) >= desde
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
-    .map((item: any) => ({
-      id: String(item.id),
-      valor: Math.round(Number(item.rawAmount)) / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-    }));
-}
 
-// Pix recebidos recentes, com uma linha no log (só a quantidade) para conferir o casamento do balcão.
-function pixRecebidosDoExtrato(itens: any[], foraDasVendas: string[]) {
-  const recebidos = pixRecebidosRecentes(itens, foraDasVendas);
-  console.log('pix recebidos 24h', recebidos.length);
-  return recebidos;
-}
 
-// Pix recebidos nas últimas 24 h, para o app casar com as vendas Pix do balcão: [{ id, valor, data_hora }].
-// Ficam de fora os pagadores fora das vendas (gerente, AMMI PLASTICOS), que nunca são venda.
-function pixRecebidosRecentes(itens: any[], foraDasVendas: string[]) {
-  const desde = Date.now() - 24 * 60 * 60 * 1000;
-  return itens
-    .filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
-      && Date.parse(item?.dateTime) >= desde
-      && !tituloDePagadorFora(item?.title, foraDasVendas)
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .map((item: any) => ({ id: String(item.id), valor: Math.round(Number(item.rawAmount)) / 100, data_hora: new Date(item.dateTime).toISOString() }));
-}
 
-// Saídas do extrato a partir de SAIDAS_CONTAS_DESDE, do mais antigo ao mais novo: [{ id, titulo, valor, data }].
-// Não filtra pelo tipo (o tipo do boleto no extrato não foi conferido); o app só usa as que trazem
-// no título o nome de uma conta. Pagamentos do Empréstimo ficam de fora (já abatem o Empréstimo).
-function saidasDoExtrato(itens: any[]) {
-  const desde = Date.parse(SAIDAS_CONTAS_DESDE);
-  return itens
-    .filter((item: any) => item?.direction === 'out' && !item?.striked
-      && normalizarNome(item?.type) !== normalizarNome(EMPRESTIMO_TIPO_EXTRATO)
-      && Date.parse(item?.dateTime) >= desde
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime))
-    .map((item: any) => ({
-      id: String(item.id),
-      titulo: String(item.title ?? ''),
-      valor: Math.round(Number(item.rawAmount)) / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-    }));
-}
 
-// Linhas do Salário (pagamento com a descrição do De/Para, origem 'extrato:<id>') para as saídas
-// cujo título está em salario_descontos_extrato, feitas a partir do 'desde' de cada linha.
-async function linhasDeDescontos(itens: any[]) {
-  const { data: descontos, error } = await admin.from(TABELA_SALARIO_DESCONTOS).select('titulo, descricao, desde');
-  if (error) {
-    console.error('salario descontos', error.message);
-    return [];
-  }
-  const linhas = [];
-  for (const item of itens) {
-    if (item?.direction !== 'out' || item?.striked) continue;
-    const centavos = Number(item?.rawAmount);
-    if (!Number.isFinite(centavos) || centavos <= 0) continue;
-    const titulo = normalizarNome(item?.title);
-    const desconto = (descontos ?? []).find((linha: any) => {
-      const nome = normalizarNome(linha.titulo);
-      return (titulo === nome || titulo.startsWith(`${nome} `)) && Date.parse(item?.dateTime) >= Date.parse(linha.desde);
-    });
-    if (!desconto) continue;
-    linhas.push({
-      tipo: 'pagamento',
-      valor: Math.round(centavos) / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-      descricao: desconto.descricao,
-      origem: `extrato:${item.id}`,
-    });
-  }
-  return linhas;
-}
 
-// Lê a 1ª página do extrato e grava como pagamento do Salário os Pix enviados à gerente.
-// O índice único em origem ('pix:<id>') faz o mesmo Pix nunca entrar duas vezes.
-// Espelho ip_extrato: grava pelo id todos os movimentos lidos (valor em reais, sinal pela direção
-// fica em `direcao`). Uma falha aqui só vai para o log e não derruba o resto da leitura.
-async function espelharExtrato(itens: any[]) {
-  const agora = new Date().toISOString();
-  const linhas = itens.filter((item: any) => item?.id != null && item?.dateTime).map((item: any) => ({
-    id: String(item.id), data_hora: new Date(item.dateTime).toISOString(), direcao: item.direction ?? null, tipo: item.type ?? null,
-    titulo: item.title ?? null, valor: Number.isFinite(Number(item.rawAmount)) ? Math.round(Number(item.rawAmount)) / 100 : null,
-    riscado: Boolean(item.striked), dados: item, atualizado_em: agora,
-  }));
-  if (!linhas.length) return;
-  const { error } = await admin.from('ip_extrato').upsert(linhas);
-  if (error) console.error('ip_extrato', error.message);
-}
 
-async function sincronizarPixDaGerente() {
-  // Um escritor só: com o backend .NET dono do ip_extrato, a Edge não lê nem grava (o app chama o backend).
-  if ((await donoDoEspelho('ip_extrato')).dono === 'backend') return { estado: 'ignorado_dono_backend' };
-  const { corpo, ...falha } = await buscarComSessao(EXTRATO_URL);
-  if (!corpo) return falha;
-  const pix = extrairPixDaGerente(corpo);
-  if (!pix) {
-    const formato = estrutura(corpo);
-    console.log('statements formato', JSON.stringify(formato));
-    return { estado: 'formato_desconhecido', formato };
-  }
-  await espelharExtrato(corpo.data);
-  const emprestimo = await abaterEmprestimoPeloExtrato(corpo.data);
-  const fiado = await lancarPixDoFiado(corpo.data);
-  const linhas = [
-    ...pix.map((item: { id: string; tipo: string; valor: number; data: string }) => ({
-      tipo: item.tipo,
-      valor: item.valor,
-      data: item.data,
-      descricao: item.tipo === 'pagamento' ? 'Pagamento' : 'Devolução',
-      origem: `pix:${item.id}`,
-    })),
-    ...await linhasDeDescontos(corpo.data),
-  ];
-  if (linhas.length) {
-    const { error } = await admin.from(TABELA_SALARIO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
-    if (error) {
-      console.error('salario pix', error.message);
-      return { estado: 'erro' };
-    }
-  }
-  const foraDasVendas = await pagadoresForaDasVendas();
-  const { data: deOutroDia } = await admin.from('vendas_pix_data').select('pix_id');
-  const idsDeOutroDia = new Set((deOutroDia ?? []).map((linha: any) => String(linha.pix_id)));
-  return { estado: 'ok', encontrados: pix.length, emprestimo, fiado, fora_das_vendas: pixForaDasVendasPorDia(corpo.data, foraDasVendas, idsDeOutroDia), extras_das_vendas: await pixExtrasDasVendasPorDia(corpo.data), aluguel: pixDoAluguel(corpo.data), saidas: saidasDoExtrato(corpo.data), pix_recebidos: pixRecebidosDoExtrato(corpo.data, foraDasVendas) };
-}
 
-// O que fazer com um Pix de cliente do Fiado, pelo saldo devido antes dele (regra do Victor):
-// quitou exato abate sozinho; qualquer outro valor (redondo ou com centavos) espera o Victor
-// confirmar ou ignorar (09/12: valor quebrado deixou de abater sozinho). Quem não deve também
-// vai conferir, qualquer valor, para poder virar Não É Venda (ex.: a metade da Internet da Bruna; 10/12).
-function destinoPixDoFiado(centavos: number, saldo: number, semDividaConfere = true) {
-  const saldoCentavos = Math.round(saldo * 100);
-  if (saldoCentavos <= 0) return semDividaConfere ? 'confirmar' : null;
-  if (centavos === saldoCentavos) return 'abater';
-  return 'confirmar';
-}
 
-// Lê os Pix recebidos de clientes do Fiado (por pix_nome) feitos a partir de FIADO_PIX_DESDE, em
-// ordem de data: grava o pagamento (origem 'pix:<id>') ou o pendente para o Victor confirmar.
-// Pix já vistos (em fiado_pix_pendentes, em qualquer situação) nunca são tratados de novo.
-// Devolve quantos Pix novos foram tratados; uma falha aqui não derruba os Pix do Salário.
-async function lancarPixDoFiado(itens: any[]) {
-  const { data: clientes, error } = await admin.from(TABELA_CLIENTES).select('nome, pix_nome').not('pix_nome', 'is', null);
-  if (error) {
-    console.error('fiado clientes', error.message);
-    return 'erro';
-  }
-  const nomePorTitulo = new Map((clientes ?? []).map((cliente: any) => [normalizarNome(`Pix ${cliente.pix_nome}`), cliente.nome]));
-  const desde = Date.parse(FIADO_PIX_DESDE);
-  const pix = itens
-    .filter((item: any) => item?.direction === 'in' && item?.type === 'Pix' && !item?.striked
-      && nomePorTitulo.has(normalizarNome(item?.title)) && Date.parse(item?.dateTime) >= desde
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .sort((a: any, b: any) => Date.parse(a.dateTime) - Date.parse(b.dateTime));
-  if (!pix.length) return 0;
 
-  const [lancados, pendentes] = await Promise.all([
-    admin.from(TABELA_FIADO).select('pessoa_nome, tipo, valor, origem'),
-    admin.from(TABELA_FIADO_PENDENTES).select('id'),
-  ]);
-  if (lancados.error || pendentes.error) {
-    console.error('fiado leitura', lancados.error?.message ?? pendentes.error?.message);
-    return 'erro';
-  }
-  const linhasLancadas: any[] = lancados.data ?? [];
-  const vistos = new Set([
-    ...linhasLancadas.filter((linha: any) => linha.origem).map((linha: any) => linha.origem),
-    ...(pendentes.data ?? []).map((linha: any) => `pix:${linha.id}`),
-  ]);
-  // Saldo e grafia de cada pessoa, pela chave em minúsculas (a mesma do app).
-  const saldos = new Map<string, number>();
-  const grafias = new Map<string, string>();
-  for (const linha of linhasLancadas) {
-    const chave = linha.pessoa_nome.trim().toLowerCase();
-    saldos.set(chave, (saldos.get(chave) ?? 0) + (linha.tipo === 'venda' ? 1 : -1) * Number(linha.valor));
-    if (!grafias.has(chave)) grafias.set(chave, linha.pessoa_nome);
-  }
-
-  let tratados = 0;
-  for (const item of pix) {
-    const origem = `pix:${item.id}`;
-    if (vistos.has(origem)) continue;
-    const nome: string = nomePorTitulo.get(normalizarNome(item.title));
-    const chave = nome.trim().toLowerCase();
-    const centavos = Math.round(Number(item.rawAmount));
-    const destino = destinoPixDoFiado(centavos, saldos.get(chave) ?? 0, Date.parse(item.dateTime) >= Date.parse(FIADO_PIX_SEM_DIVIDA_DESDE));
-    if (!destino) continue;
-    const linha = {
-      pessoa_nome: grafias.get(chave) ?? nome,
-      valor: centavos / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-    };
-    // Todo Pix tratado fica em fiado_pix_pendentes (o automático já como 'confirmado'): assim, se o
-    // Victor apagar o pagamento, o Pix não volta na próxima leitura.
-    let { error: erroGravar } = await admin.from(TABELA_FIADO_PENDENTES).upsert(
-      { ...linha, id: String(item.id), situacao: destino === 'abater' ? 'confirmado' : 'pendente' },
-      { onConflict: 'id', ignoreDuplicates: true },
-    );
-    if (!erroGravar && destino === 'abater') {
-      ({ error: erroGravar } = await admin.from(TABELA_FIADO).upsert(
-        { ...linha, tipo: 'pagamento', descricao: 'Pagamento', origem },
-        { onConflict: 'origem', ignoreDuplicates: true },
-      ));
-    }
-    if (erroGravar) {
-      console.error('fiado pix', erroGravar.message);
-      return 'erro';
-    }
-    if (destino === 'abater') saldos.set(chave, (saldos.get(chave) ?? 0) - centavos / 100);
-    tratados += 1;
-  }
-  return tratados;
-}
-
-// Lança no Empréstimo cada movimento "Empréstimo Inteligente" do extrato feito depois do último
-// movimento manual (a âncora: o valor que o Victor informou): saída = pagamento (abatimento),
-// entrada = empréstimo novo creditado na conta (dívida). Origem 'extrato:<id>' evita repetir.
-// Falha aqui não derruba os Pix do Salário: só volta 'erro' no campo emprestimo.
-async function abaterEmprestimoPeloExtrato(itens: any[]) {
-  const { data: ancora, error } = await admin.from(TABELA_EMPRESTIMO).select('created_at')
-    .is('origem', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
-  if (error || !ancora) {
-    if (error) console.error('emprestimo ancora', error.message);
-    return error ? 'erro' : 0;
-  }
-  const desde = Date.parse(ancora.created_at);
-  const tipo = normalizarNome(EMPRESTIMO_TIPO_EXTRATO);
-  const linhas = itens
-    .filter((item: any) => ['in', 'out'].includes(item?.direction) && normalizarNome(item?.type) === tipo && !item?.striked
-      && Date.parse(item?.dateTime) > desde
-      && Number.isFinite(Number(item?.rawAmount)) && Number(item.rawAmount) > 0)
-    .map((item: any) => ({
-      tipo: item.direction === 'in' ? 'divida' : 'abatimento',
-      valor: Math.round(Number(item.rawAmount)) / 100,
-      data: new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(item.dateTime)),
-      origem: `extrato:${item.id}`,
-    }));
-  if (!linhas.length) return 0;
-  const { error: erroGravar } = await admin.from(TABELA_EMPRESTIMO).upsert(linhas, { onConflict: 'origem', ignoreDuplicates: true });
-  if (erroGravar) {
-    console.error('emprestimo extrato', erroGravar.message);
-    return 'erro';
-  }
-  return linhas.length;
-}
 
 // Copia os clientes da InfinitePay para fiado_clientes (upsert pelo id; nada é apagado), no máximo
 // uma vez por dia: o dia da última cópia boa fica em infinitepay_sessao.clientes_sincronizados_em.
@@ -1118,82 +735,7 @@ async function sincronizarClientes() {
   return { estado: 'ok', sincronizados: linhas.length };
 }
 
-// Vendas aprovadas ontem e hoje (fuso de SP): grava todas no espelho ip_vendas e devolve as do cartão
-// ([{ id, valor, data_hora }], sem dinheiro 'money'), que o app casa com as vendas do balcão.
-async function buscarVendasCartao() {
-  // Com o backend como dono de ip_vendas, a Edge Function não chama a InfinitePay nem grava o espelho.
-  if ((await donoDoEspelho('ip_vendas')).dono === 'backend') return { estado: 'ok', vendas: [], espelhadas: 0 };
-  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
-  const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
-  const url = `${VENDAS_LISTA_URL}?${new URLSearchParams({ from_date: ontem, to_date: hoje, status: 'approved', limit: '100', pg: 'false' })}`;
-  const { corpo, ...falha } = await buscarComSessao(url);
-  if (!corpo) return falha;
-  if (!Array.isArray(corpo)) {
-    const formato = estrutura(corpo);
-    console.log('sales lista formato', JSON.stringify(formato));
-    return { estado: 'formato_desconhecido', formato };
-  }
-  // Espelho ip_vendas: todas as vendas da lista (dinheiro incluído), pelo id da InfinitePay.
-  const agora = new Date().toISOString();
-  const linhas = corpo.filter((venda: any) => venda?.id != null && venda?.datetime && Number.isFinite(Number(venda?.amount))).map((venda: any) => ({
-    id: String(venda.id), data_hora: new Date(venda.datetime).toISOString(), valor: Math.round(Number(venda.amount)) / 100,
-    tipo: venda.type ?? null, status: venda.status ?? null, origem: venda.origin ?? null, dados: venda, atualizado_em: agora,
-  }));
-  if (linhas.length) {
-    const { error } = await admin.from('ip_vendas').upsert(linhas);
-    if (error) console.error('ip_vendas', error.message);
-    else await lerItensDosPedidos();
-  }
-  const vendas = linhas
-    .filter((venda) => !venda.dados?.order_id && venda.tipo !== 'money' && venda.status === 'approved' && venda.valor > 0)
-    .map((venda) => ({ id: venda.id, valor: venda.valor, data_hora: venda.data_hora }));
-  return { estado: 'ok', vendas, espelhadas: linhas.length };
-}
 
-// Itens das vendas do PDV da InfinitePay (com order_id): lê o detalhe de até PEDIDOS_POR_RODADA vendas
-// novas das últimas 24 h, uma única vez cada, e atualiza o espelho ip_produtos dos produtos vendidos
-// (o PDV já baixou o estoque lá). O painel mostra os itens a partir de `pdv_order.items` do detalhe da
-// venda. Confirmado no 2º HAR do Victor (12/12): GET /v1/orders/<order_id> devolve o pedido com
-// items[{ description, quantity, sold_price (centavos), product { id, name }, variation { id } }]
-// (e order_items com product_id/variation_id).
-const PEDIDOS_POR_RODADA = 3;
-const VENDAS_DETALHE_URL = 'https://infinitepay-sales.services.production.infinitepay.io/v1/orders';
-async function lerItensDosPedidos() {
-  const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { data: pendentes, error } = await admin.from('ip_vendas').select('id, dados')
-    .is('pedido_lido_em', null).not('dados->>order_id', 'is', null).gte('data_hora', desde).order('data_hora').limit(PEDIDOS_POR_RODADA);
-  if (error || !pendentes?.length) return;
-  for (const venda of pendentes) {
-    let corpo: any = null;
-    for (const url of [`${VENDAS_DETALHE_URL}/${venda.dados.order_id}`]) {
-      const leitura = await buscarComSessao(url);
-      if (leitura.corpo) {
-        corpo = leitura.corpo;
-        break;
-      }
-      // Sessão, limite ou bloqueio: para tudo e tenta na próxima rodada.
-      if (['sessao_expirada', 'sem_sessao', 'limite', 'bloqueado_cloudflare'].includes(leitura.estado ?? '')) return;
-    }
-    const pedido = corpo?.pdv_order ?? corpo;
-    const brutos = Array.isArray(pedido?.items) ? pedido.items : Array.isArray(pedido?.order_items) ? pedido.order_items : null;
-    if (!brutos) console.log('pedido formato', JSON.stringify(estrutura(corpo)));
-    const itens = (brutos ?? []).map((item: any) => ({
-      produto_id: Number(item?.product?.id ?? item?.product_id) || null,
-      variacao_id: Number(item?.variation?.id ?? item?.variation_id) || null,
-      nome: String(item?.description ?? item?.product?.name ?? item?.name ?? '').trim() || null,
-      quantidade: Number(item?.quantity) || 1,
-      preco: reaisDeCentavos(item?.sold_price),
-    }));
-    await admin.from('ip_vendas').update({ pedido_itens: brutos ? itens : null, pedido_lido_em: new Date().toISOString() }).eq('id', venda.id);
-    // O PDV já baixou o estoque na InfinitePay: relê esses produtos para o espelho ficar igual.
-    for (const produtoId of new Set(itens.map((item: any) => item.produto_id).filter(Boolean))) {
-      const leitura = await buscarComSessao(`${PRODUTOS_URL}/${produtoId}`);
-      const produto = Array.isArray(leitura.corpo?.variations) ? leitura.corpo : leitura.corpo?.data;
-      if (produto?.variations) await espelharProduto(produto);
-      else if (['sessao_expirada', 'sem_sessao', 'limite', 'bloqueado_cloudflare'].includes(leitura.estado ?? '')) return;
-    }
-  }
-}
 
 // Produto da InfinitePay no formato que a tela Vendas usa.
 function produtoResumido(produto: any) {
@@ -1261,50 +803,7 @@ async function espelharProduto(produto: any) {
 // PRODUTOS_ESPELHO_MS (ou se forcar), grava em ip_produtos e apaga o que sumiu de lá. Só apaga com a
 // leitura completa; qualquer recusa deixa o espelho como estava. O app lê sempre da tabela.
 const TABELA_PRODUTOS = 'ip_produtos';
-const PRODUTOS_ESPELHO_MS = 2 * 60 * 60 * 1000;
-async function sincronizarProdutos(forcar: boolean) {
-  // Com o backend como dono do catálogo, a Edge Function não chama a InfinitePay nem grava o espelho.
-  const espelho = await donoDoEspelho(TABELA_PRODUTOS);
-  if (espelho.dono === 'backend') return { estado: 'ok', sincronizado_em: espelho.sincronizado_em, releu: false };
-  const { data: sessao } = await admin.from(TABELA).select('produtos_sincronizados_em').eq('id', 1).maybeSingle();
-  const ultima = sessao?.produtos_sincronizados_em ? Date.parse(sessao.produtos_sincronizados_em) : 0;
-  if (!forcar && Date.now() - ultima < PRODUTOS_ESPELHO_MS) return { estado: 'ok', sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
-  const leitura: any = await buscarProdutos();
-  if (leitura.estado !== 'ok') return { ...leitura, sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
-  const linhas = leitura.produtos.filter((produto: any) => produto.id != null).flatMap(linhasDoEspelho);
-  for (let inicio = 0; inicio < linhas.length; inicio += 500) {
-    const { error } = await admin.from(TABELA_PRODUTOS).upsert(linhas.slice(inicio, inicio + 500));
-    if (error) return { estado: 'erro', sincronizado_em: sessao?.produtos_sincronizados_em ?? null, releu: false };
-  }
-  const inicioDaLeitura = linhas[0]?.atualizado_em;
-  if (inicioDaLeitura) await admin.from(TABELA_PRODUTOS).delete().lt('atualizado_em', inicioDaLeitura);
-  await espelharCategorias(leitura.produtos.flatMap((produto: any) => produto.categorias ?? []));
-  const agora = new Date().toISOString();
-  await admin.from(TABELA).update({ produtos_sincronizados_em: agora }).eq('id', 1);
-  console.log('produtos espelhados', linhas.length);
-  return { estado: 'ok', sincronizado_em: agora, releu: true };
-}
 
-// Espelha as categorias em ip_categorias: as que vieram nos produtos e, se der, a lista /v1/categories
-// (uma chamada a mais a cada releitura do catálogo, ~2 h; traz também as categorias vazias). Só apaga
-// do espelho o que sumiu quando a lista veio inteira.
-async function espelharCategorias(dosProdutos: { id: number; nome: string }[]) {
-  const nomes = new Map(dosProdutos.map((categoria) => [categoria.id, categoria.nome]));
-  const { corpo } = await buscarComSessao(CATEGORIAS_URL);
-  // SUPOSIÇÃO: lista, { data: [...] } ou { categories: [...] } com { id, name }; formato ainda não visto.
-  const itens = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo?.categories) ? corpo.categories : null;
-  if (corpo && !itens) console.log('categories formato', JSON.stringify(estrutura(corpo)));
-  (itens ?? []).forEach((categoria: any) => {
-    const id = Number(categoria?.id);
-    const nome = String(categoria?.name ?? '').trim();
-    if (Number.isInteger(id) && nome) nomes.set(id, nome);
-  });
-  if (!nomes.size) return;
-  const agora = new Date().toISOString();
-  const { error } = await admin.from(TABELA_CATEGORIAS).upsert([...nomes].map(([id, nome]) => ({ id, nome, atualizado_em: agora })));
-  if (!error && itens?.length) await admin.from(TABELA_CATEGORIAS).delete().lt('atualizado_em', agora);
-  console.log('categorias espelhadas', nomes.size, 'lista', itens?.length ?? 'sem');
-}
 
 // Troca as categorias de um produto na InfinitePay: relê o produto, pede o write-token e regrava o
 // produto inteiro igual, só com category_ids novos (a quantidade fica como está). O espelho é
@@ -1327,46 +826,6 @@ function reaisDeCentavos(valor: unknown): number | null {
   return typeof numero === 'number' && Number.isFinite(numero) ? numero / 100 : null;
 }
 
-// Lê o catálogo inteiro da InfinitePay, de 20 em 20, e devolve só o que a tela Vendas mostra.
-// Só leitura na InfinitePay (quem grava o espelho é sincronizarProdutos).
-async function buscarProdutos() {
-  const produtos: Record<string, unknown>[] = [];
-  // Tenta 100 por página (o painel usa 20). Se a InfinitePay recusar (erro comum, não 401/403/429) ou
-  // devolver só 20 na primeira página, volta para 20, que é o que o painel usa.
-  let tamanho = PRODUTOS_POR_PAGINA_TENTATIVA;
-  let offset = 0;
-  let chamadas = 0;
-  for (let pagina = 0; pagina < PRODUTOS_PAGINAS_MAXIMAS; pagina += 1) {
-    const url = `${PRODUTOS_URL}?${new URLSearchParams({
-      origin: 'social_commerce', includes: 'categories', sort_by: 'created_at', order_by: 'desc',
-      offset: String(offset), limit: String(tamanho),
-    })}`;
-    const { corpo, ...falha } = await buscarComSessao(url);
-    chamadas += 1;
-    if (!corpo) {
-      if (pagina === 0 && tamanho !== PRODUTOS_POR_PAGINA && falha.estado === 'erro') {
-        console.log('produtos limit', tamanho, 'recusado', falha.status);
-        tamanho = PRODUTOS_POR_PAGINA;
-        pagina = -1;
-        continue;
-      }
-      return falha;
-    }
-    // SUPOSIÇÃO: a resposta é uma lista ou { data: [...] }; o formato real ainda não foi visto.
-    const itens = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo?.products) ? corpo.products : null;
-    if (!itens) {
-      const formato = estrutura(corpo);
-      console.log('products formato', JSON.stringify(formato));
-      return { estado: 'formato_desconhecido', formato };
-    }
-    if (offset === 0 && tamanho !== PRODUTOS_POR_PAGINA && itens.length === PRODUTOS_POR_PAGINA) tamanho = PRODUTOS_POR_PAGINA;
-    itens.forEach((produto: any) => produtos.push(produtoResumido(produto)));
-    offset += itens.length;
-    if (itens.length < tamanho) break;
-  }
-  console.log('produtos lidos', produtos.length, 'por pagina', tamanho, 'chamadas', chamadas);
-  return { estado: 'ok', produtos };
-}
 
 // ===== Baixa de estoque das vendas do balcão =====
 // A InfinitePay não tem "dar baixa": o painel regrava o produto inteiro (PUT /v1/products/<id>) com a
@@ -1714,6 +1173,8 @@ async function salvarCookie(corpo: Record<string, unknown>) {
   return buscarSaldo();
 }
 
+const ACOES_NO_BACKEND = new Set(['pagamentos_pix', 'produtos', 'vendas_cartao']);
+
 Deno.serve(async (requisicao) => {
   if (requisicao.method === 'OPTIONS') return new Response('ok', { headers: cabecalhosCors });
 
@@ -1725,10 +1186,10 @@ Deno.serve(async (requisicao) => {
   try {
     const corpo = await requisicao.json().catch(() => ({}));
     if (corpo.acao === 'vendas') return responder(await buscarVendasDoDia(corpo.data));
-    if (corpo.acao === 'pagamentos_pix') return responder(await sincronizarPixDaGerente());
+    // Extrato (Salário, Fiado, Empréstimo, Contas, Aluguel, Pix do balcão), vendas da maquininha e catálogo passaram
+    // para o backend .NET (14/12/2026); estas ações não fazem mais nada aqui.
+    if (ACOES_NO_BACKEND.has(corpo.acao)) return responder({ estado: 'no_backend' });
     if (corpo.acao === 'clientes') return responder(await sincronizarClientes());
-    if (corpo.acao === 'produtos') return responder(await sincronizarProdutos(corpo.forcar === true));
-    if (corpo.acao === 'vendas_cartao') return responder(await buscarVendasCartao());
     if (corpo.acao === 'baixar_estoque') return responder(await baixarEstoqueDasVendas());
     if (corpo.acao === 'trocar_categoria') return responder(await trocarCategoria(corpo.produto_id, corpo.categoria_ids));
     const resultado = corpo.acao === 'salvar' ? await salvarSessao(corpo)

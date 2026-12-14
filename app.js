@@ -5252,24 +5252,23 @@ async function lerSaldoInfinitepay(manual) {
   return chamarInfinitepay(manual ? { acao: 'saldo', manual: true } : { acao: 'saldo' });
 }
 
-// Quem sincroniza o espelho ip_vendas também é decidido no banco (ip_sincronizacao.dono): o backend .NET
-// responde 'ignorado_dono_edge' enquanto a dona for a Edge Function, e aí o app pede a ela, como antes.
+// Vendas da maquininha (espelho ip_vendas): só o backend .NET (a Edge Function não faz mais, 14/12/2026).
+// Resposta 'ignorado_dono_edge' (dono trocado no banco) aparece como erro.
 async function sincronizarVendasInfinitepay(forcar = false) {
   try {
     marcarConsultaInfinitepay(1);
     const resposta = await chamarBackend('/infinitepay/vendas/sincronizar', { method: 'POST', body: JSON.stringify({ forcar }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não sincronizou as vendas', erro);
     return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
   }
-  return chamarInfinitepay({ acao: 'vendas_cartao' });
 }
 
-// Extrato (Salário, Fiado, Empréstimo, Aluguel, Contas e Pix do balcão): o backend .NET responde no mesmo
-// formato de 'pagamentos_pix' da Edge Function; 'ignorado_dono_edge' (a dona ainda é a Edge) manda o app pedir a ela.
+// Extrato (Salário, Fiado, Empréstimo, Aluguel, Contas e Pix do balcão): só o backend .NET, no formato da antiga
+// ação 'pagamentos_pix' da Edge Function (que não faz mais isso, 14/12/2026).
 // Com vendas (Atualizar do Salário, não a vigia do Pix), o backend também grava a venda do dia quando é o dono dela.
 async function lerExtratoInfinitepay(vendas = false) {
   try {
@@ -5277,28 +5276,25 @@ async function lerExtratoInfinitepay(vendas = false) {
     const resposta = await chamarBackend('/extrato/sincronizar', { method: 'POST', body: JSON.stringify({ vendas }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não leu o extrato', erro);
     return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
   }
-  return chamarInfinitepay({ acao: 'pagamentos_pix' });
 }
 
-// Quem sincroniza o espelho ip_produtos é decidido no banco (ip_sincronizacao.dono). O backend responde
-// 'ignorado_dono_edge' quando a dona ainda é a Edge Function; aí o app pede a ela, como antes.
+// Catálogo (espelho ip_produtos): só o backend .NET (a Edge Function não faz mais, 14/12/2026).
 async function sincronizarProdutosInfinitepay(forcar) {
   try {
     marcarConsultaInfinitepay(1);
     const resposta = await chamarBackend('/infinitepay/produtos/sincronizar', { method: 'POST', body: JSON.stringify({ forcar }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não sincronizou os produtos', erro);
     return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
   }
-  return chamarInfinitepay({ acao: 'produtos', forcar });
 }
 
 // Lê o espelho ip_produtos (de 1000 em 1000) e redesenha a lista.
@@ -6395,7 +6391,7 @@ async function conferirVendasDoBalcao(forma, recebidos, aguardando = null) {
   return pagas;
 }
 
-// Cartão: a cada rodada atualiza o espelho ip_vendas (ação 'vendas_cartao', uma chamada só, vendas de
+// Cartão: a cada rodada atualiza o espelho ip_vendas (backend, uma chamada só, vendas de
 // ontem e hoje) e casa as vendas no cartão aguardando com as da tabela pelo valor digitado.
 async function conferirCartaoDoBalcao() {
   // Atualiza o espelho ip_vendas a cada rodada (uma chamada) e casa lendo só da tabela.
