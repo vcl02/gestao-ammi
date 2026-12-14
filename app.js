@@ -1817,21 +1817,20 @@ async function consultarInfinitepayComNovaTentativa(partes = ['saldo', 'vendas']
 // Dia em que os clientes da InfinitePay já foram copiados nesta aba (o servidor também só copia 1x/dia).
 let fiadoClientesSincronizadosEm = null;
 
-// No primeiro acesso do dia, pede à Edge Function a cópia dos clientes da InfinitePay para o Fiado.
+// No primeiro acesso do dia, pede ao backend a cópia dos clientes da InfinitePay para o Fiado.
 // Não chama se o saldo já mostrou sessão caída, bloqueio ou limite.
-// Clientes da InfinitePay: o backend .NET copia 1x por dia; 'ignorado_dono_edge' (dono trocado no banco) manda o app pedir à Edge.
+// Clientes da InfinitePay: o backend .NET copia 1x por dia (resposta { estado, sincronizados?, ja_sincronizado? }).
 async function sincronizarClientesInfinitepay() {
   try {
     marcarConsultaInfinitepay(1);
     const resposta = await chamarBackend('/infinitepay/clientes/sincronizar', { method: 'POST', body: '{}' })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não copiou os clientes', erro);
     return { estado: 'erro' };
   }
-  return chamarInfinitepay({ acao: 'clientes' });
 }
 
 // Líquido de um dia (sales-index): pelo backend .NET, mesma resposta que a ação 'vendas' da Edge tinha.
@@ -5282,20 +5281,18 @@ async function carregarEstoque(forcar = false) {
   }
 }
 
-// Saldo, a receber e cartão: o backend .NET responde no mesmo formato da Edge Function e grava o histórico
-// ip_leituras; 'ignorado_dono_edge' (a dona ainda é a Edge) manda o app pedir a ela, como antes.
+// Saldo, a receber e cartão: o backend .NET lê na InfinitePay e grava o histórico ip_leituras.
 async function lerSaldoInfinitepay(manual) {
   try {
     marcarConsultaInfinitepay(1);
     const resposta = await chamarBackend('/infinitepay/saldo', { method: 'POST', body: JSON.stringify({ manual }) })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não leu o saldo', erro);
     return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
   }
-  return chamarInfinitepay(manual ? { acao: 'saldo', manual: true } : { acao: 'saldo' });
 }
 
 // Vendas da maquininha (espelho ip_vendas): só o backend .NET (a Edge Function não faz mais, 14/12/2026).
@@ -6227,20 +6224,18 @@ function estoqueDescontarBaixados(linhas, baixados) {
   });
 }
 
-// Baixa de estoque na InfinitePay: o backend .NET faz (mesma resposta da ação 'baixar_estoque' da Edge);
-// 'ignorado_dono_edge' (dono trocado no banco) manda o app pedir à Edge Function.
+// Baixa de estoque na InfinitePay: o backend .NET faz (PUT do produto); resposta { estado, baixados, falha? }.
 async function baixarEstoqueInfinitepay() {
   try {
     marcarConsultaInfinitepay(1);
     const resposta = await chamarBackend('/infinitepay/estoque/baixar', { method: 'POST', body: '{}' })
       .finally(() => marcarConsultaInfinitepay(-1));
     registrarLimiteInfinitepay(resposta);
-    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+    return resposta;
   } catch (erro) {
     console.warn('Backend não baixou o estoque', erro);
     return { estado: 'erro' };
   }
-  return chamarInfinitepay({ acao: 'baixar_estoque' });
 }
 
 // Pede a baixa das vendas pagas pendentes (uma chamada por vez nesta aba).
@@ -6639,9 +6634,8 @@ estoqueListaVendasElemento.addEventListener('click', (evento) => {
 });
 
 // ===================== INFINITEPAY =====================
-// Saldo da conta InfinitePay, buscado pelo backend .NET (a Edge Function infinitepay-saldo é só o fallback antigo).
+// Saldo da conta InfinitePay, buscado pelo backend .NET (sem Edge Function desde 14/12/2026).
 
-const INFINITEPAY_FUNCAO = 'infinitepay-saldo';
 const INFINITEPAY_ALERTA_SESSAO_MS = 3 * 24 * 60 * 60 * 1000;
 const INFINITEPAY_ALERTA_JWT_MS = 5 * 60 * 1000;
 const infinitepaySaldoBotoes = document.querySelectorAll('.infinitepay-saldo-botao');
@@ -7428,23 +7422,11 @@ function exibirSaldoInfinitepay(resposta) {
   }
 }
 
-// Chama a Edge Function; erros de rede ou de deploy viram o estado "erro".
 // Barrinha fina no topo da tela enquanto alguma consulta à InfinitePay está em andamento (não trava nada).
 let consultasInfinitepayEmAndamento = 0;
 function marcarConsultaInfinitepay(delta) {
   consultasInfinitepayEmAndamento = Math.max(consultasInfinitepayEmAndamento + delta, 0);
   document.documentElement.classList.toggle('atualizando', consultasInfinitepayEmAndamento > 0);
-}
-
-async function chamarInfinitepay(corpo) {
-  marcarConsultaInfinitepay(1);
-  const { data, error } = await supabase.functions.invoke(INFINITEPAY_FUNCAO, { body: corpo })
-    .catch((erro) => ({ data: null, error: erro }))
-    .finally(() => marcarConsultaInfinitepay(-1));
-  if (error) console.warn('InfinitePay:', error);
-  const resposta = error ? { estado: 'erro' } : data;
-  registrarLimiteInfinitepay(resposta);
-  return resposta;
 }
 
 // Busca o saldo atual ao abrir a Home.
