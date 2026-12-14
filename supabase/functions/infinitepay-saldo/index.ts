@@ -1654,8 +1654,11 @@ async function buscarSaldo(manual = false) {
     const aReceber = await buscarAReceber(jwt, navegador);
     const cartao = aReceber.estado === 'limite' ? { estado: 'limite' } : await buscarCartao(jwt, balance.headers, sessao.cartao_cache, manual ? CARTAO_CACHE_MANUAL_MS : CARTAO_CACHE_MS);
     // Espelho ip_leituras: guarda cada leitura boa (falha só vai para o log).
-    const { error: erroLeitura } = await admin.from('ip_leituras').insert({ saldo, a_receber: aReceber, cartao });
-    if (erroLeitura) console.error('ip_leituras', erroLeitura.message);
+    // Com o backend como dono de ip_leituras, a Edge não grava o histórico (um escritor só).
+    if ((await donoDoEspelho('ip_leituras')).dono !== 'backend') {
+      const { error: erroLeitura } = await admin.from('ip_leituras').insert({ saldo, a_receber: aReceber, cartao });
+      if (erroLeitura) console.error('ip_leituras', erroLeitura.message);
+    }
     return { estado: 'ok', saldo, a_receber: aReceber, cartao, validades: validades() };
   }
   return { estado: 'sessao_expirada', validades: validades() };
