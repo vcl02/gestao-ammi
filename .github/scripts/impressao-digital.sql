@@ -14,6 +14,7 @@ union all select 'grant '||table_name||' '||grantee||' '||string_agg(privilege_t
 union all select 'colgrant '||table_name||'.'||column_name||' '||grantee||' '||privilege_type from information_schema.column_privileges where table_schema in ('public','audit_private') and grantee='ammi_backend' and not exists (select 1 from information_schema.role_table_grants g where g.table_schema in ('public','audit_private') and g.table_name=column_privileges.table_name and g.grantee='ammi_backend' and g.privilege_type=column_privileges.privilege_type)
 union all select 'fngrant '||p.oid::regprocedure||' '||coalesce(p.proacl::text,'default') from pg_proc p where p.pronamespace in ('public'::regnamespace,'audit_private'::regnamespace)
 union all select 'role '||rolname||' login='||rolcanlogin||' bypass='||rolbypassrls from pg_roles where rolname='ammi_backend'
+union all select 'evt '||evtname||' '||evtevent||' '||evtfoid::regproc::text||' '||coalesce(evttags::text,'') from pg_event_trigger where evtname='ensure_rls'
 union all select 'ext '||extname from pg_extension where extname not in ('plpgsql')
 )
 select x from l order by x;
