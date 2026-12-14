@@ -2617,7 +2617,7 @@ function sincronizarSalarioComInfinitepay(falhaDoSaldo = null) {
     }
     // E as outras saídas (boletos pagos), que pagam as Contas a Pagar com o mesmo nome.
     if (pix?.estado === 'ok' && await pagarContasComExtrato(pix.saidas) > 0) carregarContasPagar();
-    // Backend dono de Contas pelo extrato (migration 067): ele já pagou e manda as listas vazias; só recarrega.
+    // Backend dono de Contas pelo extrato (ammi-db 20261214170917): ele já pagou e manda as listas vazias; só recarrega.
     if (pix?.contas > 0) {
       carregarContasPagar();
       carregarCaixaCasa();

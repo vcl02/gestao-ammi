@@ -1195,7 +1195,7 @@ o De/Para não é repaga sozinha depois de preenchê-lo; a ocorrência é marcad
 mão.
 
 **Quem paga (Aluguel e contas pelo extrato):** a linha `contas_extrato` de
-`ip_sincronizacao` (migration 067) decide, um escritor só. Com `dono = 'edge'`
+`ip_sincronizacao` (migration `20261214170917_contas_extrato_backend` do vcl02/ammi-db) decide, um escritor só. Com `dono = 'edge'`
 o **app** paga ao receber a leitura do extrato (listas `aluguel` e `saidas`), e
 o backend .NET só guarda em `contas_extrato_sombra` o que ele faria, logo antes
 de o app agir; a seção "Sombra Do Extrato" do `/painel` compara (efeito
