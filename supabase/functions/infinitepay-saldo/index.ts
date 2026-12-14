@@ -1119,6 +1119,8 @@ async function sincronizarClientes() {
 // Vendas aprovadas ontem e hoje (fuso de SP): grava todas no espelho ip_vendas e devolve as do cartão
 // ([{ id, valor, data_hora }], sem dinheiro 'money'), que o app casa com as vendas do balcão.
 async function buscarVendasCartao() {
+  // Com o backend como dono de ip_vendas, a Edge Function não chama a InfinitePay nem grava o espelho.
+  if ((await donoDoEspelho('ip_vendas')).dono === 'backend') return { estado: 'ok', vendas: [], espelhadas: 0 };
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
   const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
   const url = `${VENDAS_LISTA_URL}?${new URLSearchParams({ from_date: ontem, to_date: hoje, status: 'approved', limit: '100', pg: 'false' })}`;
