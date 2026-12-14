@@ -720,6 +720,15 @@ Em cada consulta à InfinitePay (veja *Quando a InfinitePay é
 consultada* em [Saldo da InfinitePay](#saldo-da-infinitepay)), o app sincroniza o
 Salário com a InfinitePay (uma sincronização por vez):
 
+- **Quem lê o extrato:** um escritor só, decidido em `ip_sincronizacao.dono`
+  da linha `ip_extrato` (migration 064). Com `dono = 'edge'`, a Edge Function
+  (ação `pagamentos_pix`) lê e grava, como descrito abaixo. Com
+  `dono = 'backend'`, o backend .NET (`POST /extrato/sincronizar` e um job a
+  cada 10 min) faz a mesma leitura com as mesmas regras, grava só as linhas
+  automáticas (origem `pix:`/`extrato:`) e devolve ao app o mesmo formato; a
+  Edge responde `ignorado_dono_backend` sem ler nem gravar. O app chama o
+  backend primeiro e só vai à Edge quando ele responde `ignorado_dono_edge`.
+  Voltar à Edge é o mesmo `update` com `dono = 'edge'`.
 - **Pix para a gerente:** a Edge Function (ação `pagamentos_pix`) lê a 1ª página
   do extrato (`cloudwalk-statement-api …/api/statements?limit=100`, os 100
   movimentos mais recentes) e grava como **pagamento** cada Pix com

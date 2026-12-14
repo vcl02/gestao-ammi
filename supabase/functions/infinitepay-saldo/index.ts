@@ -919,6 +919,8 @@ async function espelharExtrato(itens: any[]) {
 }
 
 async function sincronizarPixDaGerente() {
+  // Um escritor só: com o backend .NET dono do ip_extrato, a Edge não lê nem grava (o app chama o backend).
+  if ((await donoDoEspelho('ip_extrato')).dono === 'backend') return { estado: 'ignorado_dono_backend' };
   const { corpo, ...falha } = await buscarComSessao(EXTRATO_URL);
   if (!corpo) return falha;
   const pix = extrairPixDaGerente(corpo);
