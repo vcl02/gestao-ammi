@@ -1955,9 +1955,21 @@ function definirNomeDaSaudacao(session) {
   if (typeof atualizarSaudacao === 'function') atualizarSaudacao();
 }
 
+// O token guardado continua "válido" no aparelho mesmo depois de o usuário ser apagado no Supabase.
+// Perguntar ao servidor pega isso; erro de rede (offline) não derruba o login.
+async function sessaoRecusadaPeloServidor() {
+  const { error } = await supabase.auth.getUser();
+  return Boolean(error) && [401, 403].includes(error.status);
+}
+
 async function checkSession() {
   const { data: { session } } = await supabase.auth.getSession();
   definirNomeDaSaudacao(session);
+  if (session && await sessaoRecusadaPeloServidor()) {
+    await supabase.auth.signOut();
+    showView('login');
+    return;
+  }
   if (session) abrirTelaInicialAposLogin();
   else showView('login');
 }

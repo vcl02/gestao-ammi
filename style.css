@@ -660,10 +660,15 @@ button[type="submit"]:disabled {
 
 #login-formulario .login-google {
   margin-top: var(--espaco-linha);
-  background: transparent;
-  color: inherit;
-  border: 1px solid currentColor;
-  opacity: 0.85;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+#login-formulario .login-google svg {
+  display: block;
 }
 
 #login-formulario input[type="password"] {
