@@ -6375,7 +6375,7 @@ function avisarPagasDoBalcao(ids) {
 }
 
 // Marca como pagas as vendas do balcão da forma que casaram com os pagamentos recebidos. Devolve quantas mudaram.
-// Com pagasPeloBackend (o backend é o dono da conferência, ammi-db 20261214181000), o app não marca nada: só
+// Com pagasPeloBackend (o backend é o dono da conferência, ammi-db 20261214181432), o app não marca nada: só
 // mostra as dúvidas do cartão e avisa as que o backend marcou (um escritor só).
 async function conferirVendasDoBalcao(forma, recebidos, aguardando = null, pagasPeloBackend = null) {
   if (!recebidos?.length) return pagasPeloBackend ? avisarPagasDoBalcao(pagasPeloBackend) : 0;

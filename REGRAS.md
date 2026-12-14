@@ -2017,7 +2017,7 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
 - Venda no cartão Aguardando tem **Recebi** (marca paga na mão) e Cancelar.
 
 **Quem casa (Pix e cartão do balcão):** a linha `vendas_balcao_conferencia` de
-`ip_sincronizacao` (migration 20261214181000 do vcl02/ammi-db) decide, um
+`ip_sincronizacao` (migration 20261214181432 do vcl02/ammi-db) decide, um
 escritor só. Com `dono = 'edge'` o **app** casa como descrito acima, e o backend
 .NET só guarda em `vendas_balcao_sombra` o que ele ligaria a cada venda, logo
 antes de responder (efeito `balcao` na sombra do `/painel`). Com `dono =
