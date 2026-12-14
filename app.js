@@ -1632,22 +1632,31 @@ function abrirTelaInicialAposLogin() {
 }
 
 // Salva o cookie da extensão com a tela travada (blur e "Atualizando Sessão") até a resposta.
-// O backend .NET recebe o mesmo cookie para a sessão própria dele (em segundo plano).
+// A sessão é só do backend .NET (a Edge Function não guarda mais cookie nem cURL, 14/12/2026).
 async function salvarCookieInfinitepay(cookie) {
   const carregandoElemento = document.getElementById('infinitepay-carregando');
   carregandoElemento.showModal();
+  let estado;
   try {
-    await salvarSessaoInfinitepay({ acao: 'salvar_cookie', cookie });
+    estado = await entregarCookieAoBackend(cookie);
   } finally {
     carregandoElemento.close();
   }
-  entregarCookieAoBackend(cookie);
+  if (estado === 'ok') {
+    infinitepayJanelaElemento.close();
+    // Com a sessão nova, o saldo, as vendas e os Pix vêm agora (com a nova tentativa, se faltar).
+    infinitepayUltimaConsultaMs = Date.now();
+    consultarInfinitepayComNovaTentativa(['saldo', 'vendas']);
+    return;
+  }
+  exibirErrosInfinitepay([INFINITEPAY_MENSAGENS[estado] || INFINITEPAY_MENSAGENS.erro]);
+  if (!infinitepayJanelaElemento.open) infinitepayJanelaElemento.showModal();
 }
 
 // ===== Sessão própria do backend .NET (repo vcl02/ammi-backend) =====
 // O backend tem a sessão dele na InfinitePay (decisão do Victor, 13/12): o app entrega o cookie que a
 // extensão lê e o backend guarda criptografado. Nada aqui trava a tela nem mostra erro: falha só vai
-// para o console, e a Edge Function segue funcionando igual.
+// para o console.
 const BACKEND_URL = 'https://ammi-backend-production.up.railway.app';
 const BACKEND_ESTADOS_PEDIR_COOKIE = new Set(['sem_sessao', 'sessao_expirada']);
 let backendSessaoVerificada = false;
@@ -1663,12 +1672,15 @@ async function chamarBackend(caminho, opcoes = {}) {
   return resposta.json();
 }
 
+// Devolve o estado da sessão do backend depois do cookie ('ok' = JWT novo em mãos) ou 'erro'.
 async function entregarCookieAoBackend(cookie) {
   try {
     const resposta = await chamarBackend('/infinitepay/sessao', { method: 'POST', body: JSON.stringify({ cookie }) });
     console.info('Sessão do backend:', resposta?.estado);
+    return resposta?.estado ?? 'erro';
   } catch (erro) {
     console.warn('Sessão do backend não entregue', erro);
+    return 'erro';
   }
 }
 
@@ -6597,8 +6609,7 @@ estoqueListaVendasElemento.addEventListener('click', (evento) => {
 });
 
 // ===================== INFINITEPAY =====================
-// Saldo da conta InfinitePay, buscado pela Edge Function infinitepay-saldo.
-// Os cURLs com o cookie de sessão só são enviados (nunca lidos): ficam no servidor.
+// Saldo da conta InfinitePay, buscado pelo backend .NET (a Edge Function infinitepay-saldo é só o fallback antigo).
 
 const INFINITEPAY_FUNCAO = 'infinitepay-saldo';
 const INFINITEPAY_ALERTA_SESSAO_MS = 3 * 24 * 60 * 60 * 1000;
@@ -6610,7 +6621,6 @@ const infinitepaySessaoBotoes = document.querySelectorAll('.infinitepay-sessao-b
 const infinitepayJanelaElemento = document.getElementById('infinitepay-janela');
 const infinitepayJanelaSituacaoElemento = document.getElementById('infinitepay-janela-situacao');
 const infinitepayJanelaValidadesElemento = document.getElementById('infinitepay-janela-validades');
-const infinitepayFormularioElemento = document.getElementById('infinitepay-formulario');
 const infinitepayFormularioErroElemento = document.getElementById('infinitepay-formulario-erro');
 let infinitepaySaldoAtual = null;
 // Acumulado a receber até cada dia ({ 'AAAA-MM-DD': valor }); null sem resposta completa.
@@ -6619,8 +6629,10 @@ let infinitepayAReceberAcumulado = null;
 let infinitepayCartaoAtual = null;
 
 const INFINITEPAY_MENSAGENS = {
-  sem_sessao: 'Cole O cURL Da Sessão',
-  curl_invalido: 'cURL Inválido',
+  sem_sessao: 'Renove A Sessão',
+  sem_modelo: 'Sessão Sem Modelo',
+  sem_chave: 'Sessão Sem Chave',
+  cookie_invalido: 'Cookie Inválido',
   sessao_expirada: 'Sessão Expirada',
   limite: 'Muitas Consultas, Aguarde',
   bloqueado_cloudflare: 'Bloqueado Pela Cloudflare',
@@ -7507,7 +7519,7 @@ const PUXAR_LIMITE = 70;
 
 document.getElementById('infinitepay-janela-fechar').addEventListener('click', () => infinitepayJanelaElemento.close());
 
-// Lista os problemas encontrados no cURL (texto puro, sem HTML).
+// Lista os problemas da renovação da sessão (texto puro, sem HTML).
 function exibirErrosInfinitepay(erros) {
   infinitepayFormularioErroElemento.replaceChildren(...erros.map((erro) => {
     const item = document.createElement('li');
@@ -7517,33 +7529,16 @@ function exibirErrosInfinitepay(erros) {
   infinitepayFormularioErroElemento.hidden = false;
 }
 
-bloquearDuranteSubmit(infinitepayFormularioElemento, async (e) => {
-  e.preventDefault();
-  const curl = document.getElementById('infinitepay-curl').value.trim();
-  if (!/\bcurl\b/i.test(curl)) {
-    exibirErrosInfinitepay(['Cole ao menos um comando curl.']);
+// Renovar pela extensão do Chrome (o cookie HttpOnly só ela lê); sem ela ou sem login na InfinitePay, mostra o motivo.
+document.getElementById('infinitepay-renovar').addEventListener('click', async () => {
+  infinitepayFormularioErroElemento.hidden = true;
+  const cookie = await pedirCookieAExtensaoInfinitepay();
+  if (cookie) {
+    await salvarCookieInfinitepay(cookie);
     return;
   }
-
-  // Limpa sempre: o texto colado não fica na tela.
-  infinitepayFormularioElemento.reset();
-  await salvarSessaoInfinitepay({ acao: 'salvar', curl });
+  exibirErrosInfinitepay(['Entre Na InfinitePay No Chrome Com A Extensão.']);
 });
-
-// Grava a sessão nova (cURL colado ou cookie da extensão); se der errado, mostra o motivo na janela.
-async function salvarSessaoInfinitepay(corpo) {
-  const resposta = await chamarInfinitepay(corpo);
-  if (resposta?.estado !== 'curl_invalido') exibirSaldoInfinitepay(resposta);
-  if (resposta?.estado === 'ok') {
-    infinitepayJanelaElemento.close();
-    // O salvar já trouxe o saldo; as vendas e os Pix vêm agora (com a nova tentativa, se faltar).
-    infinitepayUltimaConsultaMs = Date.now();
-    consultarInfinitepayComNovaTentativa(resposta.a_receber?.estado === 'ok' ? ['vendas'] : ['saldo', 'vendas']);
-    return;
-  }
-  exibirErrosInfinitepay(resposta?.erros || [textoSaldoInfinitepay(resposta).texto]);
-  if (!infinitepayJanelaElemento.open) infinitepayJanelaElemento.showModal();
-}
 
 // ===================== INIT =====================
 
