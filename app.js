@@ -2377,7 +2377,7 @@ aplicarMascaraMoney(salarioPagamentoValorCampo);
 
 const DESCRICAO_PADRAO_PAGAMENTO_SALARIO = 'Pagamento';
 // Descrição que vem no formulário manual do painel Pagamento (descontos que não são Pix).
-const DESCRICAO_PADRAO_DESCONTO_SALARIO = 'Mercado';
+const DESCRICAO_PADRAO_DESCONTO_SALARIO = 'Almoço';
 let salarioComissaoPorMes = new Map();
 // Resposta da InfinitePay com as vendas de hoje; null até a primeira consulta.
 let salarioVendasHoje = null;
@@ -8665,7 +8665,7 @@ function executarTestes() {
     igual(document.getElementById('fiado-pagamento-formulario').classList.contains('aba-painel-ativo'), true);
     igual(Boolean(document.getElementById('salario-pagamento-formulario')), true);
     igual(document.getElementById('salario-pagamento-data').type, 'date');
-    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Mercado');
+    igual(document.getElementById('salario-pagamento-descricao').defaultValue, 'Almoço');
     igual(document.getElementById('salario-venda-formulario'), null);
   });
   teste('Salário — venda esquecida de R$ 0 marca o dia como loja fechada', () => {

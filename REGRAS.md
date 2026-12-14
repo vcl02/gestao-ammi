@@ -264,7 +264,7 @@ ligados.
 
 **Exportar Mês (CSV):** botão no fim de Salário e de Contas baixa as linhas do mês atual (Salário: lançamentos; Contas: ocorrências do calendário com situação). Separador ";" e vírgula decimal, abre direto no Excel.
 
-**Repetir Último (Salário):** botão acima do Salvar com o último desconto lançado à mão (sem origem automática), ex.: "Repetir Mercado R$ 20,00"; toca e valor, descrição e data (hoje) vão para o formulário, sem salvar.
+**Repetir Último (Salário):** botão acima do Salvar com o último desconto lançado à mão (sem origem automática), ex.: "Repetir Almoço R$ 20,00"; toca e valor, descrição e data (hoje) vão para o formulário, sem salvar.
 
 **Sininho, vence amanhã:** Contas soma "N Contas Vencem Amanhã" (em aberto, vencimento amanhã) às pendências.
 
@@ -709,7 +709,7 @@ Não há como alterar pela interface — mudar exige editar o código.
   já está gravado.
 - **Formulário (manual):** para pagamento ou desconto que **não** foi Pix
   (almoço, metrô...). **Valor** (vem vazio), **Data** (vem hoje) e
-  **Descrição** (vem `Mercado`; vazia grava `Mercado`). **Salvar** grava só
+  **Descrição** (vem `Almoço`; vazia grava `Almoço`). **Salvar** grava só
   o pagamento, com valor maior que zero. Não grava venda.
 - **Últimos Lançamentos:** os 50 mais recentes, com lixeira para excluir. Os
   Pix automáticos aparecem com a descrição `Pagamento`; a venda automática, com
