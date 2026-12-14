@@ -96,6 +96,14 @@ jobs:
           ls -la *.sql
           echo "DUMP_S=$(( $(date +%s) - INICIO ))" >> "$GITHUB_ENV"
 
+      - name: Igualar grants de anon/authenticated aos de PROD
+        if: inputs.modo == 'so_dados'
+        working-directory: ${{ runner.temp }}
+        run: |
+          psql "$ORIGEM" -At -v ON_ERROR_STOP=1 -f igualar-grants.sql > grants.sql
+          echo "$(wc -l < grants.sql) comandos de grant/revoke"
+          psql "$DESTINO" --single-transaction -v ON_ERROR_STOP=1 -q -f grants.sql
+
       - name: Schema igual antes de copiar os dados (so_dados)
         if: inputs.modo == 'so_dados'
         working-directory: ${{ runner.temp }}
@@ -131,6 +139,14 @@ jobs:
               --file data.sql
           fi
           echo "RESTAURAR_S=$(( $(date +%s) - INICIO ))" >> "$GITHUB_ENV"
+
+      - name: Igualar grants de anon/authenticated aos de PROD (depois da restauração)
+        if: inputs.modo == 'completo'
+        working-directory: ${{ runner.temp }}
+        run: |
+          psql "$ORIGEM" -At -v ON_ERROR_STOP=1 -f igualar-grants.sql > grants.sql
+          echo "$(wc -l < grants.sql) comandos de grant/revoke"
+          psql "$DESTINO" --single-transaction -v ON_ERROR_STOP=1 -q -f grants.sql
 
       - name: Conferir cópia
         working-directory: ${{ runner.temp }}
