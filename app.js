@@ -5218,6 +5218,22 @@ async function carregarEstoque(forcar = false) {
   }
 }
 
+// Saldo, a receber e cartão: o backend .NET responde no mesmo formato da Edge Function e grava o histórico
+// ip_leituras; 'ignorado_dono_edge' (a dona ainda é a Edge) manda o app pedir a ela, como antes.
+async function lerSaldoInfinitepay(manual) {
+  try {
+    marcarConsultaInfinitepay(1);
+    const resposta = await chamarBackend('/infinitepay/saldo', { method: 'POST', body: JSON.stringify({ manual }) })
+      .finally(() => marcarConsultaInfinitepay(-1));
+    registrarLimiteInfinitepay(resposta);
+    if (resposta?.estado !== 'ignorado_dono_edge') return resposta;
+  } catch (erro) {
+    console.warn('Backend não leu o saldo', erro);
+    return { estado: 'erro', detalhe: String(erro?.message ?? erro) };
+  }
+  return chamarInfinitepay(manual ? { acao: 'saldo', manual: true } : { acao: 'saldo' });
+}
+
 // Quem sincroniza o espelho ip_vendas também é decidido no banco (ip_sincronizacao.dono): o backend .NET
 // responde 'ignorado_dono_edge' enquanto a dona for a Edge Function, e aí o app pede a ela, como antes.
 async function sincronizarVendasInfinitepay(forcar = false) {
@@ -7315,7 +7331,7 @@ async function chamarInfinitepay(corpo) {
 
 // Busca o saldo atual ao abrir a Home.
 async function carregarSaldoInfinitepay(manual = false) {
-  const resposta = await chamarInfinitepay(manual ? { acao: 'saldo', manual: true } : { acao: 'saldo' });
+  const resposta = await lerSaldoInfinitepay(manual);
   infinitepayUltimoEstadoSaldo = resposta?.estado ?? null;
   exibirSaldoInfinitepay(resposta);
   return resposta;
