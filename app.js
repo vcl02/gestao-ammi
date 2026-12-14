@@ -1952,6 +1952,8 @@ function primeiroNomeDoEmail(email) {
 }
 function definirNomeDaSaudacao(session) {
   saudacaoNome = primeiroNomeDoEmail(session?.user?.email);
+  // A bolinha do menu mostra a inicial de quem está logado.
+  if (saudacaoNome) document.querySelector('.avatar-botao').textContent = saudacaoNome[0];
   if (typeof atualizarSaudacao === 'function') atualizarSaudacao();
 }
 
