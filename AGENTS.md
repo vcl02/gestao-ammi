@@ -117,7 +117,8 @@ Só existe o banco de PROD. As queries devem ser sempre **idempotentes**, e
 **nunca edite uma migration já aplicada**.
 
 Toda tabela nova precisa de RLS habilitado e a policy `auth_all`, seguindo
-o padrão das existentes. Sem isso, a tabela fica inacessível pelo app. Tabelas
+o padrão das existentes, mas com `using/with check (public.usuario_permitido())` em vez de `true`
+(só os e-mails do Victor e da Isabella passam; veja REGRAS.md, "Acesso"). Sem isso, a tabela fica inacessível pelo app. Tabelas
 deliberadamente somente leitura, como auditoria, usam policy apenas de `select`
 e removem as permissões de escrita dos usuários do aplicativo.
 
