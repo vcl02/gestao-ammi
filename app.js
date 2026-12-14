@@ -914,17 +914,6 @@ document.querySelectorAll('[data-espelho]').forEach((copia) => {
   new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 
-// Início: cada [data-espelho-texto] copia o texto do elemento do módulo e some junto com ele (hidden).
-document.querySelectorAll('[data-espelho-texto]').forEach((copia) => {
-  const original = document.getElementById(copia.dataset.espelhoTexto);
-  const copiar = () => {
-    copia.textContent = original.textContent;
-    copia.hidden = original.hidden;
-  };
-  copiar();
-  new MutationObserver(copiar).observe(original, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-});
-
 // Números que contam: quando um valor dos cards do Início/Home ou dos blocos da InfinitePay muda, ele
 // sobe ou desce até o novo número (~0,6 s) e pisca verde (subiu) ou vermelho (desceu). Só nesses
 // elementos de exibição: ninguém lê o texto deles, então os números intermediários não afetam contas.
@@ -8675,7 +8664,7 @@ function executarTestes() {
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
   });
-  teste('Interface — Salário pago a mais mostra "Adiantado" no painel e no card do Início', () => {
+  teste('Interface — Salário pago a mais mostra "Adiantado" no painel', () => {
     const anterior = salarioSaldoAtual;
     try {
       salarioSaldoAtual = -10.56;
