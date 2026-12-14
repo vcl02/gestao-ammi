@@ -941,18 +941,16 @@
     <ul id="pendencias-lista" class="pendencias-lista"></ul>
   </dialog>
 
-  <!-- Sessão da InfinitePay: só escrita. Os cURLs vão para o servidor e nunca voltam ao app -->
+  <!-- Sessão da InfinitePay: o cookie vai para o backend e nunca volta ao app -->
   <dialog id="infinitepay-janela" class="modal-aviso" aria-labelledby="infinitepay-janela-titulo">
     <button type="button" id="infinitepay-janela-fechar" class="botao-icone modal-aviso-fechar" aria-label="Fechar">×</button>
     <h2 id="infinitepay-janela-titulo">Sessão InfinitePay</h2>
     <p id="infinitepay-janela-situacao" class="modal-venda-progresso" hidden></p>
     <ul id="infinitepay-janela-validades" class="infinitepay-janela-validades"></ul>
-    <form id="infinitepay-formulario" class="modal-venda-form">
-      <label for="infinitepay-curl">cURL Do Read-Token</label>
-      <textarea id="infinitepay-curl" class="infinitepay-curl" rows="6" autocomplete="off" spellcheck="false"></textarea>
-      <button type="submit">Salvar</button>
+    <div id="infinitepay-formulario" class="modal-venda-form">
+      <button type="button" id="infinitepay-renovar">Renovar Pela Extensão</button>
       <ul id="infinitepay-formulario-erro" class="erro infinitepay-erros" hidden></ul>
-    </form>
+    </div>
   </dialog>
 
   <!-- Enquanto o cookie da extensão é salvo: trava a tela com blur -->

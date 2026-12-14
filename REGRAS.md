@@ -412,7 +412,7 @@ de Saldo InfinitePay, A receber e Vendas hoje.
   boletos das Contas), vendas da maquininha (`ip_vendas`), clientes (1x por dia)
   e produtos/categorias (na tela Vendas, na hora; nas outras, só se a última
   releitura tiver mais de 2 h). Fora disso, só chamam a
-  InfinitePay ações do próprio usuário: colar o cURL da sessão e o aviso de
+  InfinitePay ações do próprio usuário: renovar a sessão pela extensão e o aviso de
   pagamentos não registrados. Não há consulta por tempo nem cron.
 - **Proteção contra bloqueio:**
   - **Uma chamada por vez:** o app pede o saldo e só depois os Pix e as vendas.
@@ -539,27 +539,19 @@ a API devolve em centavos e a função converte para reais.
   só são clicáveis quando é preciso trocar os tokens: a consulta deu errado (sessão expirada, sem sessão, bloqueio, erro)
   ou a sessão vence em até 3 dias. Com a sessão em dia, eles são só leitura.
   Tocar abre a janela *Sessão InfinitePay*, que mostra só o problema (sem o
-  saldo) e as validades. Cola-se no campo de texto o cURL da requisição
-  `read-token` (DevTools → Network → *Copy as cURL*, bash ou cmd). Ele basta:
-  é com ele que o servidor gera os tokens novos. O cURL do `balance` continua
-  aceito (sozinho ou junto) e traz o primeiro token pronto e o user-agent do
-  navegador; sem ele, vale o último balance guardado. O
-  servidor valida o básico: só endereços `https://app.infinitepay.io`, o
-  read-token precisa de cookie (o corpo com `user_id` é opcional: desde
-  08/12 o painel o manda vazio), e o balance de Bearer.
-  O que não for colado mantém o que já estava guardado; na primeira vez o
-  read-token é obrigatório.
+  saldo), as validades e o botão *Renovar Pela Extensão*. **Não existe mais colar
+  cURL** (14/12/2026): a sessão é só o cookie que a extensão do Chrome lê, e
+  quem a guarda é o backend .NET (`POST /infinitepay/sessao`, cifrada).
 - **Extensão do Chrome (`extensao-chrome/`):** atalho para não usar o DevTools.
   Clicar no ícone lê os cookies de `app.infinitepay.io` pela API do Chrome (o
   `ipdashboard_session` é HttpOnly: favorito ou script na página não o
   enxergam; a permissão cobre `*.infinitepay.io`, senão os cookies do domínio
   pai, como `ifp_session` e `ifp_token_exp`, ficam de fora) e abre o app com `#infinitepay-cookie=…` no endereço, reaproveitando
   a aba do app se ela já estiver aberta. Ao entrar (ou, já logado, quando o
-  endereço muda), o app tira o cookie do endereço, segura a consulta automática, trava a tela (blur e *Atualizando Sessão*) e manda a ação
-  `salvar_cookie`, que troca só o cookie do read-token guardado (corpo,
-  user-agent e demais cabeçalhos ficam). Sem `ipdashboard_session`, a extensão
-  abre a InfinitePay para entrar; sem read-token guardado, é preciso colar o
-  cURL na primeira vez. A extensão não chama a InfinitePay. Se der errado, a
+  endereço muda), o app tira o cookie do endereço, segura a consulta automática, trava a tela (blur e *Atualizando Sessão*) e entrega o cookie ao backend,
+  que troca só o cookie guardado (o modelo do read-token fica em
+  `ip_sessao_backend.modelo`). Sem `ipdashboard_session`, a extensão
+  abre a InfinitePay para entrar. A extensão não chama a InfinitePay. Se der errado, a
   janela *Sessão InfinitePay* abre com o motivo.
 - **Renovação automática:** quando a consulta do saldo volta *Sessão Expirada*,
   o app pede o cookie direto à extensão (`externally_connectable`, id fixo pela
@@ -570,13 +562,12 @@ a API devolve em centavos e a função converte para reais.
   extensão em vez de repetir o saldo (que daria o mesmo 401): no máximo uma vez
   a cada 30 s e nunca durante a pausa do 429. Sem cookie, consulta como sempre.
   Com a sessão caída no Saldo, o bloco Vendas fica vermelho na mesma hora.
-- **Sigilo:** as requisições e o token ficam só na tabela `infinitepay_sessao`,
-  que o app não consegue ler (RLS sem policy e sem permissões para os
-  usuários) e que fica fora da auditoria. A função devolve só o saldo e as
-  datas. O campo é limpo após salvar.
+- **Sigilo:** o cookie e o token ficam cifrados em `ip_sessao_backend`, que o app
+  não consegue ler (RLS sem policy para os usuários). O backend devolve só o
+  saldo e as datas.
 - **Expiração:** a sessão da InfinitePay dura cerca de 7 a 14 dias. Quando ela
-  recusa o cookie, o lugar do saldo mostra em vermelho *Sessão expirada, cole o
-  cURL de novo*. Outros avisos possíveis: cURL inválido, bloqueio pela
+  recusa o cookie, o lugar do saldo mostra em vermelho *Sessão Expirada* e o app
+  pede o cookie à extensão. Outros avisos possíveis: sem sessão, bloqueio pela
   Cloudflare, resposta em formato desconhecido ou erro na consulta.
 
 ---

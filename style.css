@@ -3120,18 +3120,6 @@ input[readonly] {
   font-size: var(--fonte-rotulo);
 }
 
-.infinitepay-curl {
-  width: 100%;
-  padding: 12px;
-  font-family: monospace;
-  font-size: var(--fonte-pequena);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-pequeno);
-  background: var(--fundo-bloco);
-  color: var(--texto);
-  resize: vertical;
-}
-
 .infinitepay-erros {
   padding-left: var(--espaco-bloco);
   text-align: left;
