@@ -1,6 +1,6 @@
 # Publica as Edge Functions no Supabase de PROD quando algo em
 # supabase/functions/ chega na main (merge de PR ou push direto).
-# Migrations continuam manuais: veja "Migrations" no AGENTS.md.
+# Migrations não ficam aqui: vivem no repo vcl02/ammi-db (veja "Migrations" no AGENTS.md).
 name: Deploy Supabase
 
 on:

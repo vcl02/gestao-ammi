@@ -10,11 +10,11 @@ código, documentação e commits).
 
 - `index.html`, `style.css`, `app.js` — toda a aplicação (e a suíte de testes)
 - `REGRAS.md` — regras de negócio, fonte de verdade
-- `migrations/` — SQL do banco, numerado em sequência
+- Migrations do banco **não ficam aqui**: vivem no repo `vcl02/ammi-db` (`supabase/migrations/`)
 - `manifest.webmanifest`, `sw.js`, `pwa-icon-*.png` — PWA e logo (os ícones também são a logo da tela de login)
 - `extensao-chrome/` — extensão do Chrome que manda a sessão da InfinitePay ao app (não é servida pelo app)
 - `BACKUP.md` e `.github/workflows/backup-banco.yml` — backup diário criptografado do banco e como restaurar
-- Backend .NET novo (migração aos poucos) vive em outro repo, `vcl02/ammi-backend`; as migrations dele continuam aqui em `migrations/`
+- Backend .NET novo (migração aos poucos) vive em outro repo, `vcl02/ammi-backend`; as migrations dele também ficam no `vcl02/ammi-db`
 
 ## Leia isto antes de mexer em qualquer lógica
 
@@ -106,19 +106,15 @@ a linha de atribuição do modelo que o sistema indicar na sessão.
 
 ## Migrations — cuidado redobrado
 
-`migrations/` contém os arquivos SQL do banco, e só existe o banco de PROD.
-Ao criar uma migration, **mostre o SQL e peça confirmação antes de aplicar**.
-Confirmado, **aplique pelo MCP do Supabase** (`apply_migration`), em vez de
-pedir que o usuário rode no SQL Editor. Se o MCP não estiver disponível, avise
-e peça ao usuário.
+As migrations saíram deste repo em 14/12/2026 e vivem em **`vcl02/ammi-db`**, no
+formato do CLI do Supabase (`supabase/migrations/<AAAAMMDDHHMMSS>_<nome>.sql`).
+Não crie mais `migrations/NNN_*.sql` aqui nem numere pelo "próximo NNN": crie a
+migration no `ammi-db` seguindo o `AGENTS.md` de lá (versão = horário UTC; depois de
+aplicar pelo MCP, renomeie o arquivo para a versão que o `list_migrations` mostrar).
+Um PR que mude o app e o banco vira dois PRs: o da migration no `ammi-db` e o do app aqui.
 
-As queries devem ser sempre **idempotentes** (`if not exists`, `create or
-replace`, etc.), para poderem rodar mais de uma vez sem erro.
-
-**Nunca edite uma migration já aplicada.** Para mudar algo, crie uma nova com
-o próximo número da sequência. As migrations 001 a 019 foram rodadas à mão pelo
-usuário e não aparecem no histórico do MCP; da 020 em diante, confira o que já
-foi aplicado com `list_migrations`. Na dúvida, pergunte.
+Só existe o banco de PROD. As queries devem ser sempre **idempotentes**, e
+**nunca edite uma migration já aplicada**.
 
 Toda tabela nova precisa de RLS habilitado e a policy `auth_all`, seguindo
 o padrão das existentes. Sem isso, a tabela fica inacessível pelo app. Tabelas
