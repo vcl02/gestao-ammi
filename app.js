@@ -2653,15 +2653,14 @@ function exibirSalarioHoje() {
   const comissaoHoje = round2(salarioLancamentosTodos
     .filter((lancamento) => lancamento.tipo === 'venda' && lancamento.data === hojeISO())
     .reduce((total, lancamento) => total + Number(lancamento.valor || 0), 0));
-  const quitadoHoje = salarioSaldoAtual <= 0.005 && comissaoHoje > 0;
+  const adiantado = salarioSaldoAtual < -0.005 ? Math.abs(salarioSaldoAtual) : 0;
+  const quitadoHoje = salarioSaldoAtual <= 0.005 && salarioSaldoAtual >= -0.005 && comissaoHoje > 0;
   salarioHojeValorElemento.textContent = formatMoney(quitadoHoje ? comissaoHoje : salarioSaldoAtual);
   salarioHojeValorElemento.classList.toggle('valor-coberto', quitadoHoje);
-  // Sem vermelho: zero ou negativo (pago adiantado) é bom, como nos outros cards.
-  salarioHojeValorElemento.classList.remove('negativo');
-  // Saldo negativo = pagamos mais do que as comissões: mostra quanto ela já tem adiantado.
-  const adiantado = salarioSaldoAtual < -0.005 ? Math.abs(salarioSaldoAtual) : 0;
-  salarioHojeAdiantadoElemento.textContent = `Adiantado ${formatMoney(adiantado)}`;
-  salarioHojeAdiantadoElemento.hidden = !(adiantado > 0);
+  // Saldo negativo = pagamos mais do que as comissões (adiantado): o próprio valor fica vermelho, no
+  // painel e no card do Início (que copia a classe), e não há subtítulo. Zero ou positivo não é vermelho.
+  salarioHojeValorElemento.classList.toggle('negativo', adiantado > 0);
+  salarioHojeAdiantadoElemento.hidden = true;
   // Só aparece quando a gerente devolveu algo hoje (Pix dela).
   salarioHojeDevolvidoElemento.textContent = `Devolvido Hoje: ${formatMoney(salarioDevolvidoHoje)}`;
   salarioHojeDevolvidoElemento.hidden = !(salarioDevolvidoHoje > 0);
@@ -8664,16 +8663,17 @@ function executarTestes() {
     igual(document.getElementById('salario-hoje-valor').nextElementSibling, null);
     igual(document.querySelector('#view-salario .alternador'), null);
   });
-  teste('Interface — Salário pago a mais mostra "Adiantado" no painel', () => {
+  teste('Interface — Salário pago a mais fica vermelho, sem subtítulo, no painel e no card do Início', () => {
     const anterior = salarioSaldoAtual;
     try {
       salarioSaldoAtual = -10.56;
       exibirSalarioHoje();
-      igual(salarioHojeAdiantadoElemento.hidden, false);
-      igual(salarioHojeAdiantadoElemento.textContent.startsWith('Adiantado'), true);
+      igual(salarioHojeAdiantadoElemento.hidden, true);
+      igual(salarioHojeValorElemento.classList.contains('negativo'), true);
+      igual(salarioHojeValorElemento.classList.contains('valor-coberto'), false);
       salarioSaldoAtual = 25;
       exibirSalarioHoje();
-      igual(salarioHojeAdiantadoElemento.hidden, true);
+      igual(salarioHojeValorElemento.classList.contains('negativo'), false);
     } finally {
       salarioSaldoAtual = anterior;
       exibirSalarioHoje();

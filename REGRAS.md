@@ -274,8 +274,7 @@ ligados.
 
 **Deslizar entre telas:** no celular, arrastar o dedo para o lado troca de tela; no computador, deslizar dois dedos no touchpad ou as setas ← →. Ordem: Início, Fiado, Caixa Casa, Contas, Salário, Estoque (para no começo e no fim). Não vale começando num campo, numa faixa que rola para o lado ou num item que desliza para apagar.
 
-**Salário sem vermelho:** o valor do Salário (módulo e cards do Início) nunca fica vermelho; zero ou negativo (pago adiantado) é bom.
-Com saldo negativo, uma linha discreta **Adiantado R$ X** (X = saldo em módulo) aparece em vermelho abaixo do valor, só no painel Salário (não no card do Início); some quando o saldo deixa de ser negativo. É só exibição: o cálculo do saldo não muda.
+**Salário negativo em vermelho (15/12):** com saldo negativo (pago adiantado), o valor do Salário fica vermelho no painel e no card do Início, e não há subtítulo "Adiantado" (a linha foi removida). Zero ou positivo nunca é vermelho; dia quitado (saldo zero com comissão) segue verde com check. É só exibição: o cálculo do saldo não muda.
 
 **Fiado, pessoas zeradas:** na lista de pessoas, quem tem crédito com a loja vem primeiro (maior crédito antes), depois quem deve (do maior para o menor); os zerados vão para o fim, em ordem alfabética, com fonte menor e mais apagados.
 
