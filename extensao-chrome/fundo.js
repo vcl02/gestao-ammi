@@ -6,6 +6,12 @@
 
 // Endereço do Gestão Ammi aberto no Chrome.
 const ENDERECO_APP = 'https://vcl02.github.io/gestao-ammi/';
+// Origens que podem pedir o cookie (app antigo, front novo no workers.dev e domínio próprio).
+const ORIGENS_PERMITIDAS = [
+  'https://vcl02.github.io/gestao-ammi/',
+  'https://ammi-front.victor-cabrera0209.workers.dev/',
+  'https://ammi-loja.com/',
+];
 const ENDERECO_INFINITEPAY = 'https://app.infinitepay.io/';
 
 // Precisa da permissão em *.infinitepay.io: sem ela o Chrome esconde os cookies do domínio pai
@@ -35,9 +41,9 @@ chrome.action.onClicked.addListener(async () => {
 });
 
 // Pedido do app (sessão expirada): responde com o cookie, ou null se não houver sessão na InfinitePay.
-// O manifest libera o domínio vcl02.github.io; aqui só o Gestão Ammi recebe o cookie.
+// O manifest libera os domínios do app (antigo e novo); aqui só eles recebem o cookie.
 chrome.runtime.onMessageExternal.addListener((mensagem, remetente, responder) => {
-  if (mensagem?.tipo !== 'cookie-infinitepay' || !remetente.url?.startsWith(ENDERECO_APP)) return false;
+  if (mensagem?.tipo !== 'cookie-infinitepay' || !ORIGENS_PERMITIDAS.some((origem) => remetente.url?.startsWith(origem))) return false;
   cookieDaInfinitepay().then((cookie) => responder({ cookie: cookie.includes('ipdashboard_session=') ? cookie : null }));
   return true;
 });
