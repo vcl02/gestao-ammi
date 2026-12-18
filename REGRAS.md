@@ -1860,9 +1860,10 @@ por QR, o cartão casado com a maquininha e a baixa de estoque.
   aviso "Nome · N No Carrinho" (+ "Sem Estoque" se zerado). Não achou: "Código
   Não Encontrado · <código>"; sem preço: não entra. Leitura dentro de um campo
   devolve o campo ao valor anterior e o Enter do leitor não envia o formulário.
-  Atalhos de dígito e N do PC esperam ~80 ms e não disparam se vier outra tecla
-  logo (era o leitor). Ajuste em `LEITOR_INTERVALO_MS` (maior se o leitor não for
-  reconhecido; menor se digitação rápida virar leitura).
+  Enter ou Tab podem finalizar a leitura; Tab não tira o foco para outro controle.
+  Atalhos de dígito e N do PC esperam cerca de 180 ms e não disparam se vier outra
+  tecla logo (era o leitor). Ajuste em `LEITOR_INTERVALO_MS` (maior se o leitor não
+  for reconhecido; menor se digitação rápida virar leitura).
 - **Limpar** (13/12, pedido do Victor), ao lado do título Carrinho, só com
   itens: esvazia o carrinho em montagem (itens, desconto/acréscimo, Recebido e
   Cliente) sem pergunta, com Desfazer por 6 s. Vendas já registradas não mudam.

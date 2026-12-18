@@ -1075,7 +1075,7 @@ function atalhoIgnorado(evento) {
 }
 
 // Dígitos e N esperam um instante: se outra tecla chegar logo (leitor de código de barras bipando),
-// não era atalho e nada acontece.
+// não era atalho e nada acontece. A espera cobre leitores cujo intervalo passa de 80 ms.
 document.addEventListener('keydown', (evento) => {
   if (atalhoIgnorado(evento)) return;
   const tela = evento.key === 'Escape' ? 'home' : TELAS_POR_ATALHO[evento.key];
@@ -1098,7 +1098,7 @@ document.addEventListener('keydown', (evento) => {
   }
   setTimeout(() => {
     if (leitorUltimaTeclaMs <= momento) executar();
-  }, LEITOR_INTERVALO_MS + 30);
+  }, LEITOR_PAUSA_MS + 60);
 });
 
 // Busca rápida (Ctrl+K ou lupa): procura nas listas dos módulos; escolher abre o módulo e pisca o item.
@@ -5890,7 +5890,8 @@ estoqueCarrinhoLimparBotao.addEventListener('click', () => {
 // O leitor USB funciona como teclado: "digita" o código muito rápido e (quase sempre) aperta Enter.
 // Em qualquer tela, com o app aberto, uma rajada de LEITOR_MINIMO+ teclas com no máximo
 // LEITOR_INTERVALO_MS entre elas vira leitura: o produto com esse código de barras (ou SKU) entra no
-// carrinho (+1) e, se estiver em outra tela, o app vai para Vendas. Sem Enter, a leitura acaba numa pausa de LEITOR_PAUSA_MS.
+// carrinho (+1) e, se estiver em outra tela, o app vai para Vendas. A leitura pode terminar com Enter,
+// Tab ou numa pausa de LEITOR_PAUSA_MS.
 // Digitação de gente é bem mais lenta e não é tocada; se a leitura cair num campo, o campo volta ao
 // que tinha antes e o Enter do leitor não envia o formulário.
 // Ajuste: se o leitor não for reconhecido, aumente LEITOR_INTERVALO_MS (ex.: 80); se digitar rápido
@@ -5907,7 +5908,7 @@ let leitorPausaTimer = null;
 // Tecla lenta (mais de LEITOR_INTERVALO_MS depois da anterior) começa uma rajada nova.
 function leitorTecla(estado, tecla, agoraMs) {
   if (tecla === 'Enter') {
-    const rapido = agoraMs - estado.ultimaMs <= LEITOR_INTERVALO_MS * 2;
+    const rapido = agoraMs - estado.ultimaMs <= LEITOR_INTERVALO_MS * 3;
     return { estado: { texto: '', ultimaMs: agoraMs }, codigo: rapido && estado.texto.length >= LEITOR_MINIMO ? estado.texto : null };
   }
   if (tecla.length !== 1) return { estado: { texto: '', ultimaMs: 0 }, codigo: null };
@@ -5983,14 +5984,22 @@ document.addEventListener('keydown', (evento) => {
   if (['Shift', 'CapsLock'].includes(evento.key)) return;
   const agora = performance.now();
   const anterior = leitorEstado;
+  if (evento.key === 'Tab' && anterior.texto.length >= LEITOR_MINIMO) {
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    clearTimeout(leitorPausaTimer);
+    leitorEstado = { texto: '', ultimaMs: 0 };
+    leitorCodigoLido(anterior.texto);
+    return;
+  }
   const { estado, codigo } = leitorTecla(anterior, evento.key, agora);
   leitorEstado = estado;
   clearTimeout(leitorPausaTimer);
   if (evento.key === 'Enter') {
-    if (!codigo) return;
+    if (!codigo && anterior.texto.length < LEITOR_MINIMO) return;
     evento.preventDefault();
     evento.stopImmediatePropagation();
-    leitorCodigoLido(codigo);
+    if (codigo) leitorCodigoLido(codigo);
     return;
   }
   if (!estado.texto) return;
@@ -8565,6 +8574,12 @@ function executarTestes() {
     igual(leitorAcharProduto(linhas, '0012345678905')?.nome, 'Copo');
     igual(leitorAcharProduto(linhas, 'plx9068')?.nome, 'Pote');
     igual(leitorAcharProduto(linhas, '9999999'), null);
+  });
+
+  teste('Leitor — Enter aceita rajada um pouco mais lenta e Tab termina a rajada', () => {
+    igual(leitorTecla({ texto: '7891234567895', ultimaMs: 1000 }, 'Enter', 1150).codigo, '7891234567895');
+    igual(leitorTecla({ texto: '7891234567895', ultimaMs: 1000 }, 'Enter', 1140).codigo, '7891234567895');
+    igual(leitorTecla({ texto: '7891234567895', ultimaMs: 1000 }, 'Tab', 1150).estado.texto, '');
   });
 
   teste('Vendas — categorias tiradas dos produtos quando ip_categorias está vazia', () => {
